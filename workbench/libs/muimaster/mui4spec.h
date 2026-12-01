@@ -26,4 +26,10 @@ int mui4_gradient(const char *s, unsigned long *angle,
  * name ("/-2/cace6e6", "/c88b2d3") becomes "" (unset). */
 void mui4_font_cut(char *name);
 
+/* MUI 4 picture frame ":SLRTB:dir/name.png": the frame type digit is ':'
+ * and the five hex digits are state and inner spacing left, right, top,
+ * bottom, as in a plain "TSLRTB" frame spec. Fills v[] and returns the
+ * offset of the image path; 0 when the string is not of that form. */
+int mui4_picture_frame(const char *s, unsigned char v[5]);
+
 #endif

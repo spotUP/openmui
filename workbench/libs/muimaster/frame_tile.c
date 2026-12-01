@@ -296,8 +296,9 @@ AROS_UFH3S(void, FrameTileBackFillFunc, AROS_UFHA(struct Hook *, Hook, A0),
 }
 
 /* A custom frame's draw function (struct dt_custom_frame's table entries):
- * the frame's picture, up or down, tiled into the box; nothing if the box
- * is smaller than the picture's corners */
+ * the frame's picture, up or down, tiled into the box. A box smaller than
+ * the picture's corners (an 18 pixel button, 12 pixel corners) draws the
+ * corners cut to half the box each, so the frame still closes. */
 static void frame_custom_draw(const struct ZuneFrameGfx *zf,
     struct dt_frame_image *unused, struct MUI_RenderInfo *mri, int left,
     int top, int width, int height)
@@ -306,11 +307,28 @@ static void frame_custom_draw(const struct ZuneFrameGfx *zf,
         (zf - zf->ul) - offsetof(struct dt_custom_frame, gfx));
     struct dt_frame_image *fi = &cf->fi;
     struct NewImage *ni = zf->ul ? fi->img_down : fi->img_up;
+    struct dt_frame_image cut;
 
-    if (ni && fi->tile_left + fi->tile_right <= width
-        && fi->tile_top + fi->tile_bottom <= height)
-        dt_do_frame_rects(mri->mri_RastPort, fi, ni, left, top, width,
-            height, left, top, width, height);
+    if (!ni || width < 2 || height < 2)
+        return;
+    if (fi->tile_left + fi->tile_right > width
+        || fi->tile_top + fi->tile_bottom > height)
+    {
+        cut = *fi;
+        if (cut.tile_left + cut.tile_right > width)
+        {
+            cut.tile_left = width / 2;
+            cut.tile_right = width - width / 2;
+        }
+        if (cut.tile_top + cut.tile_bottom > height)
+        {
+            cut.tile_top = height / 2;
+            cut.tile_bottom = height - height / 2;
+        }
+        fi = &cut;
+    }
+    dt_do_frame_rects(mri->mri_RastPort, fi, ni, left, top, width,
+        height, left, top, width, height);
 }
 
 void dt_custom_frame_init(struct dt_custom_frame *cf)

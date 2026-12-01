@@ -373,11 +373,11 @@ static void png_free(struct png_pic *pic)
 
 /* decode, then make the screen copy: true colour written as it is, a planar
  * screen remapped to pens obtained as the picture datatype does */
+static void png_screen_copy(struct png_pic *pic, ULONG w, ULONG h, struct Screen *scr);
+
 static struct png_pic *png_load(CONST_STRPTR name, struct Screen *scr, UWORD *pw, UWORD *ph)
 {
     struct png_pic *pic;
-    struct RastPort trp;
-    ULONG w, h, n, x, y, mbpr, depth;
     ULONG *argb = png_decode(name, pw, ph);
 
     if (!argb) return NULL;
@@ -387,7 +387,17 @@ static struct png_pic *png_load(CONST_STRPTR name, struct Screen *scr, UWORD *pw
         return NULL;
     }
     pic->argb = argb;
-    w = *pw; h = *ph; n = w * h;
+    png_screen_copy(pic, *pw, *ph, scr);
+    return pic;
+}
+
+/* the mask plane and, with a screen, the bitmap of pic->argb (w x h) */
+static void png_screen_copy(struct png_pic *pic, ULONG w, ULONG h, struct Screen *scr)
+{
+    struct RastPort trp;
+    ULONG n = w * h, x, y, mbpr, depth;
+    ULONG *argb = pic->argb;
+
     mbpr = ((w + 15) >> 4) << 1;
     if ((pic->mask = AllocVec(mbpr * h, MEMF_CHIP | MEMF_CLEAR)))
         for (y = 0; y < h; y++)
@@ -402,7 +412,7 @@ static struct png_pic *png_load(CONST_STRPTR name, struct Screen *scr, UWORD *pw
         FreeVec(pic->mask);
         pic->mask = NULL;
     }
-    if (!scr) return pic;
+    if (!scr) return;
 
     depth = GetBitMapAttr(scr->RastPort.BitMap, BMA_DEPTH);
     InitRastPort(&trp);
@@ -448,7 +458,6 @@ static struct png_pic *png_load(CONST_STRPTR name, struct Screen *scr, UWORD *pw
         FreeVec(chunky);
         FreeVec(map);
     }
-    return pic;
 }
 
 /* the picture's bitmap and mask plane, decoded here or by datatypes */
@@ -1023,9 +1032,96 @@ void dispose_custom_frame(struct dt_frame_image *fi)
 {
     if (fi != NULL)
     {
+        struct dt_custom_frame *cf = (struct dt_custom_frame *)fi;
+
+        png_free(cf->png[0]);
+        png_free(cf->png[1]);
         FreeFrameConfig(fi);
         FreeVec(fi);
     }
+}
+
+/* A MUI 4 picture frame ":SLRTB:dir/name.png" (configdata.c gives it a
+ * custom frame slot). Reading of the MUI 4 image, from the FlatPapillon
+ * skin: three square cells side by side, the normal frame, the pressed
+ * (selected) frame and an opaque shape mask; the corners are a third of a
+ * cell, the rest tiles. The path is relative to MUI:Images/ (or the other
+ * image directories load_brush() tries).
+ * shortcut: the third cell (the shape the background is clipped to) is not
+ * used; use it if a skin's background shows outside the frame's corners. */
+static struct dt_frame_image *load_picture_frame(CONST_STRPTR spec,
+    struct Screen *scr)
+{
+    static CONST_STRPTR const dirs[] = { "", IMSPEC_EXTERNAL_PREFIX,
+#ifdef IMSPEC_EXTERNAL_PREFIX2
+        IMSPEC_EXTERNAL_PREFIX2,
+#endif
+#ifdef IMSPEC_EXTERNAL_PREFIX3
+        IMSPEC_EXTERNAL_PREFIX3,
+#endif
+    };
+    struct dt_custom_frame *cf;
+    char name[256];
+    ULONG *argb = NULL;
+    UWORD w = 0, h = 0, c, s, y;
+    int len, i;
+
+    spec += 7; /* ":SLRTB:" */
+    for (len = 0; spec[len] && (UBYTE)spec[len] != 0xa7; len++)
+        ; /* MUI 4 modifiers after '\xa7' */
+    for (i = 0; !argb && i < sizeof(dirs) / sizeof(dirs[0]); i++)
+        if (strlen(dirs[i]) + len < sizeof(name))
+        {
+            strcpy(name, dirs[i]);
+            strncat(name, spec, len);
+            argb = png_decode(name, &w, &h);
+        }
+    if (!argb)
+        return NULL;
+    if (w < 3 * h || h < 3
+        || !(cf = AllocVec(sizeof(*cf), MEMF_ANY | MEMF_CLEAR)))
+    {
+        FreeVec(argb);
+        return NULL;
+    }
+    /* a planar screen draws the bitmap and mask, true colour the ARGB */
+    if (scr && GetBitMapAttr(scr->RastPort.BitMap, BMA_DEPTH) > 8)
+        scr = NULL;
+    for (s = 0; s < 2; s++)
+    {
+        struct NewImage *ni = NewImageContainer(h, h);
+        struct png_pic *pic = AllocVec(sizeof(*pic), MEMF_CLEAR);
+
+        if (!ni || !pic)
+        {
+            DisposeImageContainer(ni);
+            FreeVec(pic);
+            break;
+        }
+        for (y = 0; y < h; y++)
+            CopyMem(argb + y * w + s * h, ni->data + y * h, h * 4);
+        pic->argb = ni->data;
+        png_screen_copy(pic, h, h, scr);
+        pic->argb = NULL; /* the NewImage owns it */
+        ni->bitmap = pic->bm;
+        ni->mask = pic->mask;
+        cf->png[s] = pic;
+        if (s)
+            cf->fi.img_down = ni;
+        else
+            cf->fi.img_up = ni;
+    }
+    FreeVec(argb);
+    if (!cf->fi.img_down)
+    {
+        dispose_custom_frame(&cf->fi);
+        return NULL;
+    }
+    c = h / 3;
+    cf->fi.tile_left = cf->fi.tile_right = c;
+    cf->fi.tile_top = cf->fi.tile_bottom = c;
+    dt_custom_frame_init(cf);
+    return &cf->fi;
 }
 
 struct dt_frame_image *load_custom_frame(CONST_STRPTR filename,
@@ -1038,6 +1134,8 @@ struct dt_frame_image *load_custom_frame(CONST_STRPTR filename,
      * Decide on the name before allocating anything. */
     if (!filename || !filename[0])
         return NULL;
+    if (filename[0] == ':')
+        return load_picture_frame(filename, scr);
     /* Keep nested library calls separate: FilePart uses DOSBase,
      * while the outer inline Stricmp needs UtilityBase in A6. */
     part = FilePart(filename);

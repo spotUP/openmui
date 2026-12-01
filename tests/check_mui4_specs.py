@@ -61,6 +61,17 @@ FONTS = [
 ]
 
 
+PICTURE_FRAMES = [
+    (b":02264:FlatPapillon/Button.png", 7, (0, 2, 2, 6, 4)),
+    (b":0BBD7:FlatPapillon/Tabulation.png", 7, (0, 11, 11, 13, 7)),
+    (b":055AA:FlatPapillon/group_Shadow.png" + MOD + b"VIS=20", 7, (0, 5, 5, 10, 10)),
+    (b"302211", 0, None),
+    (b":0226:x.png", 0, None),
+    (b":02264:", 0, None),
+    (b":0226G:x.png", 0, None),
+]
+
+
 def main():
     with tempfile.TemporaryDirectory() as tmp:
         lib = Path(tmp) / "mui4spec.so"
@@ -96,7 +107,15 @@ def main():
                 print("[ERROR] font", value, buf.value, "want", want)
                 fails += 1
 
-    total = len(GRADIENTS) + len(BAD_GRADIENTS) + len(SPECS) + len(FONTS)
+        u5 = ctypes.c_ubyte * 5
+        for value, off, digits in PICTURE_FRAMES:
+            v = u5()
+            got = so.mui4_picture_frame(value, v)
+            if got != off or (off and tuple(v) != digits):
+                print("[ERROR] picture frame", value, got, tuple(v))
+                fails += 1
+
+    total = len(PICTURE_FRAMES) + len(GRADIENTS) + len(BAD_GRADIENTS) + len(SPECS) + len(FONTS)
     print(("[OK]" if not fails else "[ERROR]"), f"{total - fails}/{total} MUI 4 values")
     return 1 if fails else 0
 

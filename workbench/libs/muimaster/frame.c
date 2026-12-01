@@ -476,7 +476,7 @@ BOOL zune_frame_spec_to_intern(CONST_STRPTR spec,
     /* shortcut: MUI 4 tint and opacity ("\xa7TI=1fa6ff VIS=50") are
      * ignored, the frame draws in the usual pens; upgrade when alpha blits
      * are cheap enough on the chipset. Picture frames (":00000:x.png")
-     * still fail here and keep the default frame. */
+     * fail here: configdata.c maps them to custom frame slots. */
     len = mui4_spec_len(spec);
     if (len < 6 || len > 8)
         return FALSE;

@@ -26,6 +26,7 @@
 #include "support.h"
 #include "prefs.h"
 #include "imspec.h"
+#include "mui4spec.h"
 #include "modules.h"
 #include "classes/configdata_private.h"
 
@@ -230,6 +231,48 @@ static void init_framespecs(struct IClass *cl, Object *obj,
             &data->prefs->frames[fcfg->muiv]))
             zune_frame_spec_to_intern(fcfg->defspec,
                 &data->prefs->frames[fcfg->muiv]);
+    }
+}
+
+/* MUI 4 picture frames (":02264:FlatPapillon/Button.png") have no frame
+ * type of their own here: give each image a free custom frame slot, which
+ * load_custom_frame() turns into a 9-slice frame per window. Runs after
+ * the custom frame slots are read, so it only takes slots left empty. */
+static void init_picture_frames(struct IClass *cl, Object *obj,
+    struct MUI_ConfigdataData *data)
+{
+    CONST_STRPTR *slots = &data->prefs->customframe_config_1;
+    int i, n;
+
+    for (i = 0; DefFramespecValues[i].defspec; i++)
+    {
+        const struct spec_cfg *fcfg = DefFramespecValues + i;
+        CONST_STRPTR spec = cfg_get(cl, obj, fcfg->cfgid);
+        struct MUI_FrameSpec_intern *fs = &data->prefs->frames[fcfg->muiv];
+        unsigned char v[5];
+        int off, len;
+
+        if (!spec || !(off = mui4_picture_frame(spec, v)))
+            continue;
+        len = mui4_spec_len(spec);
+        /* same image as an earlier frame: share its slot */
+        for (n = 0; n < 16; n++)
+            if (slots[n] && slots[n][0] == ':'
+                && mui4_spec_len(slots[n]) == len
+                && !strncmp(slots[n] + off, spec + off, len - off))
+                break;
+        if (n == 16)
+            for (n = 0; n < 16 && slots[n]; n++)
+                ;
+        if (n == 16)
+            continue; /* all slots used: keep the default frame */
+        slots[n] = spec;
+        fs->type = FST_CUSTOM1 + n;
+        fs->state = v[0];
+        fs->innerLeft = v[1];
+        fs->innerRight = v[2];
+        fs->innerTop = v[3];
+        fs->innerBottom = v[4];
     }
 }
 
@@ -841,6 +884,7 @@ static __attribute__((noinline)) void cfg_build(struct IClass *cl,
     for (i = 0; i < 16; i++)
         (&data->prefs->customframe_config_1)[i] =
             cfg_get(cl, obj, MUICFG_CustomFrame_1 + i);
+    init_picture_frames(cl, obj, data);
 
     /*---------- Special ----------*/
     /* all taken care of in frames and images */

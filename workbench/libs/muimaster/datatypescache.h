@@ -54,6 +54,7 @@ struct dt_custom_frame
 {
     struct dt_frame_image fi;
     struct ZuneFrameGfx gfx[2];
+    APTR png[2];    /* a MUI 4 picture frame's screen copies, up and down */
 };
 void dt_custom_frame_init(struct dt_custom_frame *cf);
 
