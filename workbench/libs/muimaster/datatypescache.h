@@ -73,6 +73,7 @@ struct dt_node
     struct BackFillInfo *bfi;
     UBYTE mask;
     UWORD mode;
+    struct png_pic *png;  /* set when OpenMUI decoded a PNG itself (o is NULL) */
     struct NewImage *img_verticalcontainer;
     struct NewImage *img_verticalknob;
     struct NewImage *img_horizontalcontainer;

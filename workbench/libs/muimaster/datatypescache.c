@@ -189,6 +189,287 @@ VOID MyBltMaskBitMapRastPort(struct BitMap *srcBitMap, LONG xSrc, LONG ySrc,
 #endif /* DTC_LIBRARY */
 
 #if DTC_PICTURES
+
+/* OpenMUI reads PNG pictures itself: the png.datatype on a 3.x system may
+ * drop the alpha channel (44.6 gives no mask and alpha 0), and theme images
+ * then draw their transparent pixels black. Non-interlaced PNG of every
+ * colour type and bit depth; an interlaced one, or any other file, still
+ * goes through datatypes. The inflate is the one Pixmap.mui uses. */
+#include <string.h>
+#include <cybergraphx/cybergraphics.h>
+#include "classes/zinflate.c"
+
+struct png_pic
+{
+    ULONG *argb;            /* width * height pixels, 0xAARRGGBB */
+    struct BitMap *bm;      /* a copy for the screen: blits and tiling */
+    PLANEPTR mask;          /* alpha >= 128, the masked blit's plane */
+    struct ColorMap *cm;    /* pens obtained on a planar screen */
+    UWORD npens;
+    UBYTE pens[256];
+    UBYTE translucent;      /* some alpha below 255 */
+};
+
+static ULONG png_be32(const UBYTE *p)
+{
+    return ((ULONG)p[0] << 24) | ((ULONG)p[1] << 16) | ((ULONG)p[2] << 8) | p[3];
+}
+
+/* sample k of an unfiltered row, of d bits (1, 2, 4, 8 or 16) */
+static UWORD png_sample(const UBYTE *l, ULONG k, UBYTE d)
+{
+    if (d == 8) return l[k];
+    if (d == 16) return (l[k << 1] << 8) | l[(k << 1) + 1];
+    k *= d;
+    return (l[k >> 3] >> (8 - d - (k & 7))) & ((1 << d) - 1);
+}
+
+static UBYTE png_to8(UWORD v, UBYTE d)
+{
+    return d == 16 ? v >> 8 : d == 8 ? v : d == 4 ? v * 17 : d == 2 ? v * 85 : v * 255;
+}
+
+/* the whole file decoded to ARGB, or NULL: not a PNG, or one this reader
+ * leaves to datatypes */
+static ULONG *png_decode(CONST_STRPTR name, UWORD *pw, UWORD *ph)
+{
+    static const UBYTE sig[8] = { 137, 'P', 'N', 'G', 13, 10, 26, 10 };
+    struct Process *me = (struct Process *)FindTask(NULL);
+    APTR oldwin = me->pr_WindowPtr;
+    UBYTE *buf = NULL, *p, *end, *raw = NULL, *row, *prev;
+    ULONG *out = NULL, *o, pal[256], w = 0, h = 0, idat = 0, len, rb, x, y, i;
+    UWORD key[3] = { 0, 0, 0 };
+    UBYTE d = 0, ct = 0, ch, bpp, trns = 0, ok = 0;
+    LONG size;
+    BPTR fh;
+
+    me->pr_WindowPtr = (APTR)-1;
+    fh = Open(name, MODE_OLDFILE);
+    me->pr_WindowPtr = oldwin;
+    if (!fh) return NULL;
+    if (Seek(fh, 0, OFFSET_END) >= 0 && (size = Seek(fh, 0, OFFSET_BEGINNING)) > 8 + 25
+        && (buf = AllocVec(size, MEMF_ANY)) && Read(fh, buf, size) == size
+        && !memcmp(buf, sig, 8))
+        ok = 1;
+    Close(fh);
+    if (!ok) goto done;
+
+    for (i = 0; i < 256; i++) pal[i] = 0xff000000;
+    /* len is kept: gathering IDAT data may overwrite this chunk's header */
+    for (p = buf + 8, end = buf + size; end - p >= 12; p += 12 + len)
+    {
+        ULONG type = png_be32(p + 4);
+        UBYTE *c = p + 8;
+        len = png_be32(p);
+        if (len > (ULONG)(end - c) - 4) break;
+        if (type == 0x49484452 && len >= 13)                       /* IHDR */
+        {
+            w = png_be32(c); h = png_be32(c + 4); d = c[8]; ct = c[9];
+            if (c[10] || c[11] || c[12]) goto done;                 /* interlaced: datatypes */
+        }
+        else if (type == 0x504c5445)                                /* PLTE */
+        {
+            for (i = 0; i < len / 3 && i < 256; i++)
+                pal[i] = 0xff000000 | ((ULONG)c[i * 3] << 16) | (c[i * 3 + 1] << 8) | c[i * 3 + 2];
+        }
+        else if (type == 0x74524e53)                                /* tRNS */
+        {
+            if (ct == 3)
+                for (i = 0; i < len && i < 256; i++)
+                    pal[i] = (pal[i] & 0xffffff) | ((ULONG)c[i] << 24);
+            else if (len >= (ct == 2 ? 6 : 2))
+            {
+                trns = 1;
+                for (i = 0; i < 3 && i * 2 < len; i++) key[i] = (c[i * 2] << 8) | c[i * 2 + 1];
+            }
+        }
+        else if (type == 0x49444154)                                /* IDAT */
+        {
+            /* gather the IDAT data at the start of the buffer (the chunks
+               before it were read already) */
+            memmove(buf + idat, c, len);
+            idat += len;
+        }
+        else if (type == 0x49454e44) break;                         /* IEND */
+    }
+
+    ch = ct == 0 || ct == 3 ? 1 : ct == 2 ? 3 : ct == 4 ? 2 : ct == 6 ? 4 : 0;
+    /* shortcut: up to 8192 x 8192, enough for theme pictures and backdrops */
+    if (!ch || !w || !h || w > 8192 || h > 8192 || !idat
+        || (d != 8 && d != 16 && ((ct != 0 && ct != 3) || d > 8 || (d & (d - 1))))
+        || (ct == 3 && d == 16))
+        goto done;
+    rb = (w * ch * d + 7) >> 3;
+    bpp = (ch * d + 7) >> 3;
+    if (!(raw = AllocVec(h * (rb + 1), MEMF_ANY)) || !zune_inflate(buf, idat, raw, h * (rb + 1))
+        || !(out = AllocVec(w * h * 4, MEMF_ANY)))
+        goto done;
+
+    for (y = 0, o = out, prev = NULL; y < h; y++, prev = row)
+    {
+        UBYTE f = raw[y * (rb + 1)];
+        row = raw + y * (rb + 1) + 1;
+        for (i = 0; i < rb; i++)
+        {
+            UWORD a = i >= bpp ? row[i - bpp] : 0, b = prev ? prev[i] : 0;
+            UWORD c = i >= bpp && prev ? prev[i - bpp] : 0;
+            if (f == 1) row[i] += a;
+            else if (f == 2) row[i] += b;
+            else if (f == 3) row[i] += (a + b) >> 1;
+            else if (f == 4)
+            {
+                WORD pa = b - c, pb = a - c, pc = pa + pb;
+                if (pa < 0) pa = -pa;
+                if (pb < 0) pb = -pb;
+                if (pc < 0) pc = -pc;
+                row[i] += pa <= pb && pa <= pc ? a : pb <= pc ? b : c;
+            }
+            else if (f) goto fail;
+        }
+        for (x = 0; x < w; x++)
+        {
+            ULONG k = x * ch;
+            UWORD s0 = png_sample(row, k, d);
+            ULONG v;
+            if (ct == 3)
+                v = pal[s0 & 255];
+            else if (ct == 0 || ct == 4)
+            {
+                v = png_to8(s0, d) * 0x10101UL;
+                v |= ct == 4 ? (ULONG)png_to8(png_sample(row, k + 1, d), d) << 24
+                    : trns && s0 == key[0] ? 0 : 0xff000000;
+            }
+            else
+            {
+                UWORD s1 = png_sample(row, k + 1, d), s2 = png_sample(row, k + 2, d);
+                v = ((ULONG)png_to8(s0, d) << 16) | (png_to8(s1, d) << 8) | png_to8(s2, d);
+                v |= ct == 6 ? (ULONG)png_to8(png_sample(row, k + 3, d), d) << 24
+                    : trns && s0 == key[0] && s1 == key[1] && s2 == key[2] ? 0 : 0xff000000;
+            }
+            *o++ = v;
+        }
+    }
+    *pw = w; *ph = h;
+    goto done;
+fail:
+    FreeVec(out);
+    out = NULL;
+done:
+    FreeVec(raw);
+    FreeVec(buf);
+    return out;
+}
+
+static void png_free(struct png_pic *pic)
+{
+    UWORD i;
+    if (!pic) return;
+    for (i = 0; i < pic->npens; i++) ReleasePen(pic->cm, pic->pens[i]);
+    if (pic->bm) { WaitBlit(); FreeBitMap(pic->bm); }
+    FreeVec(pic->mask);
+    FreeVec(pic->argb);
+    FreeVec(pic);
+}
+
+/* decode, then make the screen copy: true colour written as it is, a planar
+ * screen remapped to pens obtained as the picture datatype does */
+static struct png_pic *png_load(CONST_STRPTR name, struct Screen *scr, UWORD *pw, UWORD *ph)
+{
+    struct png_pic *pic;
+    struct RastPort trp;
+    ULONG w, h, n, x, y, mbpr, depth;
+    ULONG *argb = png_decode(name, pw, ph);
+
+    if (!argb) return NULL;
+    if (!(pic = AllocVec(sizeof(*pic), MEMF_CLEAR)))
+    {
+        FreeVec(argb);
+        return NULL;
+    }
+    pic->argb = argb;
+    w = *pw; h = *ph; n = w * h;
+    mbpr = ((w + 15) >> 4) << 1;
+    if ((pic->mask = AllocVec(mbpr * h, MEMF_CHIP | MEMF_CLEAR)))
+        for (y = 0; y < h; y++)
+            for (x = 0; x < w; x++)
+            {
+                UBYTE a = argb[y * w + x] >> 24;
+                if (a != 255) pic->translucent = 1;
+                if (a >= 128) pic->mask[y * mbpr + (x >> 3)] |= 0x80 >> (x & 7);
+            }
+    if (!pic->translucent)
+    {
+        FreeVec(pic->mask);
+        pic->mask = NULL;
+    }
+    if (!scr) return pic;
+
+    depth = GetBitMapAttr(scr->RastPort.BitMap, BMA_DEPTH);
+    InitRastPort(&trp);
+    if (depth > 8)
+    {
+        if (ZuneOpenCyberGfx() && (pic->bm = AllocBitMap(w, h, depth, BMF_MINPLANES, scr->RastPort.BitMap)))
+        {
+            trp.BitMap = pic->bm;
+            WritePixelArray(argb, 0, 0, w * 4, &trp, 0, 0, w, h, RECTFMT_ARGB);
+        }
+    }
+    else
+    {
+        /* pens per colour at 4 bits a gun: one ObtainBestPen per such colour */
+        UWORD *map = AllocVec(4096 * sizeof(UWORD), MEMF_CLEAR);
+        UBYTE *chunky = AllocVec(n, MEMF_ANY), used[256];
+        if (map && chunky && (pic->bm = AllocBitMap(w, h, depth, BMF_CLEAR, scr->RastPort.BitMap)))
+        {
+            pic->cm = scr->ViewPort.ColorMap;
+            memset(used, 0, sizeof(used));
+            for (x = 0; x < n; x++)
+            {
+                ULONG c = argb[x];
+                UWORD k = ((c >> 12) & 0xf00) | ((c >> 8) & 0xf0) | ((c >> 4) & 0xf);
+                if (!map[k])
+                {
+                    ULONG r = ((c >> 16) & 255) * 0x01010101, g = ((c >> 8) & 255) * 0x01010101,
+                        b = (c & 255) * 0x01010101;
+                    LONG pen = ObtainBestPen(pic->cm, r, g, b, OBP_Precision, PRECISION_IMAGE, TAG_DONE);
+                    if (pen < 0)
+                        pen = FindColor(pic->cm, r, g, b, -1);
+                    else if (used[pen])
+                        ReleasePen(pic->cm, pen);
+                    else
+                        used[pen] = 1, pic->pens[pic->npens++] = pen;
+                    map[k] = pen + 1;
+                }
+                chunky[x] = map[k] - 1;
+            }
+            trp.BitMap = pic->bm;
+            WriteChunkyPixels(&trp, 0, 0, w - 1, h - 1, chunky, w);
+        }
+        FreeVec(chunky);
+        FreeVec(map);
+    }
+    return pic;
+}
+
+/* the picture's bitmap and mask plane, decoded here or by datatypes */
+static struct BitMap *dt_node_bitmap(struct dt_node *node, APTR *mask)
+{
+    struct BitMap *bitmap = NULL;
+
+    *mask = NULL;
+    if (node->png)
+    {
+        *mask = node->png->mask;
+        return node->png->bm;
+    }
+    GetDTAttrs(node->o, PDTA_DestBitMap, (IPTR) & bitmap, TAG_DONE);
+    if (NULL == bitmap)
+        GetDTAttrs(node->o, PDTA_BitMap, (IPTR) & bitmap, TAG_DONE);
+    if (bitmap)
+        GetDTAttrs(node->o, PDTA_MaskPlane, (IPTR) mask, TAG_DONE);
+    return bitmap;
+}
+
 static Object *LoadDTPicture(CONST_STRPTR filename, struct Screen *scr, BOOL dtDoRemap, BOOL dtBMFree)
 {
     struct Process *myproc = (struct Process *)FindTask(NULL);
@@ -420,7 +701,28 @@ struct NewImage *GetImageFromFile(char *name, struct Screen *scr)
     UWORD w, h;
     ULONG a, depth;
     UBYTE mask;
+    ULONG *png;
     ni = NULL;
+
+    /* a PNG is read here, so its alpha is kept whatever datatypes are
+       installed; a planar screen still gets the remapped copy below */
+    if ((png = png_decode(name, &w, &h)))
+    {
+        if ((ni = NewImageContainer(w, h)))
+            CopyMem(png, ni->data, w * h * 4);
+        FreeVec(png);
+        if (ni && scr != NULL
+            && GetBitMapAttr(scr->RastPort.BitMap, BMA_DEPTH) < 15
+            && (ni->o = LoadDTPicture(name, scr, FALSE, FALSE)))
+        {
+            GetDTAttrs(ni->o, PDTA_DestBitMap, (IPTR) & ni->bitmap, TAG_DONE);
+            if (ni->bitmap == NULL)
+                GetDTAttrs(ni->o, PDTA_BitMap, (IPTR) & ni->bitmap, TAG_DONE);
+            if (ni->bitmap)
+                GetDTAttrs(ni->o, PDTA_MaskPlane, (IPTR) & ni->mask, TAG_DONE);
+        }
+        return ni;
+    }
 
     pic = !ZUNE_DATATYPES() ? NULL : NewDTObject(name, DTA_SourceType, DTST_FILE,
         DTA_GroupID, GID_PICTURE,
@@ -806,6 +1108,19 @@ struct dt_node *dt_load_picture(CONST_STRPTR filename, struct Screen *scr)
             }
             else
             {
+                UWORD pw, ph;
+
+                if ((node->png = png_load(filename, scr, &pw, &ph)))
+                {
+                    node->width = pw;
+                    node->height = ph;
+                    node->mask = node->png->translucent ? mskHasAlpha : mskNone;
+                    node->scr = scr;
+                    node->count = 1;
+                    AddTail((struct List *)&dt_list, (struct Node *)node);
+                    ReleaseSemaphore(&MUIMB(MUIMasterBase)->ZuneSemaphore);
+                    return node;
+                }
                 if ((node->o = LoadDTPicture(filename, scr, TRUE, TRUE)))
                 {
                     struct BitMapHeader *bmhd = NULL;
@@ -856,6 +1171,8 @@ void dt_dispose_picture(struct dt_node *node)
             }
             if (node->mode == MODE_PROP)
                 FreePropConfig(node);
+            else if (node->png)
+                png_free(node->png);
             else
                 DisposeDTObject(node->o);
             FreeVec(node->filename);
@@ -895,7 +1212,7 @@ void dt_put_on_rastport(struct dt_node *node, struct RastPort *rp, int x,
     BOOL doAlpha = TRUE;
 
     o = node->o;
-    if (NULL == o)
+    if (NULL == o && NULL == node->png)
         return;
 
 #ifdef __mc68000
@@ -905,7 +1222,10 @@ void dt_put_on_rastport(struct dt_node *node, struct RastPort *rp, int x,
     doAlpha = GetBitMapAttr(rp->BitMap, BMA_DEPTH) > 8;
 #endif
 
-    if (doAlpha && node->mask == mskHasAlpha)
+    if (doAlpha && node->mask == mskHasAlpha && node->png)
+        WritePixelArrayAlpha(node->png->argb, 0, 0, dt_width(node) * 4, rp, x, y,
+            dt_width(node), dt_height(node), 0xffffffff);
+    else if (doAlpha && node->mask == mskHasAlpha)
     {
         img =
             (ULONG *) AllocVec(dt_width(node) * dt_height(node) * 4,
@@ -928,15 +1248,11 @@ void dt_put_on_rastport(struct dt_node *node, struct RastPort *rp, int x,
     }
     else
     {
-        GetDTAttrs(o, PDTA_DestBitMap, (IPTR) & bitmap, TAG_DONE);
-        if (NULL == bitmap)
-            GetDTAttrs(o, PDTA_BitMap, (IPTR) & bitmap, TAG_DONE);
+        APTR mask;
 
+        bitmap = dt_node_bitmap(node, &mask);
         if (bitmap)
         {
-            APTR mask = NULL;
-
-            GetDTAttrs(o, PDTA_MaskPlane, (IPTR) & mask, TAG_DONE);
             if (mask)
             {
 #ifndef __AROS__
@@ -964,7 +1280,7 @@ void dt_put_mim_on_rastport(struct dt_node *node, struct RastPort *rp,
     Object *o;
 
     o = node->o;
-    if (NULL == o)
+    if (NULL == o && NULL == node->png)
         return;
     int width = dt_width(node) >> 1;
     BOOL doAlpha = TRUE;
@@ -976,7 +1292,10 @@ void dt_put_mim_on_rastport(struct dt_node *node, struct RastPort *rp,
      * bitmap and mask below draw it. */
     doAlpha = GetBitMapAttr(rp->BitMap, BMA_DEPTH) > 8;
 #endif
-    if (doAlpha && node->mask == mskHasAlpha)
+    if (doAlpha && node->mask == mskHasAlpha && node->png)
+        WritePixelArrayAlpha(node->png->argb, state * width, 0, dt_width(node) * 4,
+            rp, x, y, width, dt_height(node), 0xffffffff);
+    else if (doAlpha && node->mask == mskHasAlpha)
     {
         img =
             (ULONG *) AllocVec(width * dt_height(node) * 4, MEMF_ANY);
@@ -1000,16 +1319,11 @@ void dt_put_mim_on_rastport(struct dt_node *node, struct RastPort *rp,
     }
     else
     {
-        GetDTAttrs(o, PDTA_DestBitMap, (IPTR) & bitmap, TAG_DONE);
-        if (NULL == bitmap)
-            GetDTAttrs(o, PDTA_BitMap, (IPTR) & bitmap, TAG_DONE);
+        APTR mask;
 
-
+        bitmap = dt_node_bitmap(node, &mask);
         if (bitmap)
         {
-            APTR mask = NULL;
-
-            GetDTAttrs(o, PDTA_MaskPlane, (IPTR) & mask, TAG_DONE);
             if (mask)
             {
 #ifndef __AROS__
@@ -1169,14 +1483,14 @@ void dt_put_on_rastport_tiled(struct dt_node *node, struct RastPort *rp,
     struct BitMap *bitmap = NULL;
     Object *o;
 
+    APTR mask;
+
     o = node->o;
-    if (!o || dt_width(node) <= 0 || dt_height(node) <= 0
+    if ((!o && !node->png) || dt_width(node) <= 0 || dt_height(node) <= 0
         || x2 < x1 || y2 < y1)
         return;
 
-    GetDTAttrs(o, PDTA_DestBitMap, (IPTR) & bitmap, TAG_DONE);
-    if (NULL == bitmap)
-        GetDTAttrs(o, PDTA_BitMap, (IPTR) & bitmap, TAG_DONE);
+    bitmap = dt_node_bitmap(node, &mask);
     if (NULL == bitmap)
         return;
 
