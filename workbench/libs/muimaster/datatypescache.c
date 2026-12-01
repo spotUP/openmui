@@ -27,6 +27,7 @@
 #include "support.h"
 #include "muimaster_intern.h"
 #include "datatypescache.h"
+#include "mui4spec.h"
 
 extern struct Library *MUIMasterBase;
 
@@ -1042,13 +1043,14 @@ void dispose_custom_frame(struct dt_frame_image *fi)
 }
 
 /* A MUI 4 picture frame ":SLRTB:dir/name.png" (configdata.c gives it a
- * custom frame slot). Reading of the MUI 4 image, from the FlatPapillon
- * skin: three square cells side by side, the normal frame, the pressed
- * (selected) frame and an opaque shape mask; the corners are a third of a
- * cell, the rest tiles. The path is relative to MUI:Images/ (or the other
- * image directories load_brush() tries).
- * shortcut: the third cell (the shape the background is clipped to) is not
- * used; use it if a skin's background shows outside the frame's corners. */
+ * custom frame slot). The image (MUI 5 Images/frames/Readme_frames.txt):
+ * three square cells side by side, the normal frame, the pressed
+ * (selected) frame and the thickness map, black and white only: the outer
+ * white band is the frame thickness per side, the inner black rectangle
+ * the content area. Corners are a third of a cell, sides tile. The path is
+ * relative to MUI:Images/frames/ (each image directory load_brush() tries,
+ * plus "frames/"); the directory itself is the fallback for older
+ * installs. The spec's L/R/T/B digits add to the thickness (configdata.c). */
 static struct dt_frame_image *load_picture_frame(CONST_STRPTR spec,
     struct Screen *scr)
 {
@@ -1064,18 +1066,13 @@ static struct dt_frame_image *load_picture_frame(CONST_STRPTR spec,
     char name[256];
     ULONG *argb = NULL;
     UWORD w = 0, h = 0, c, s, y;
-    int len, i;
+    int i;
+    const int n = sizeof(dirs) / sizeof(dirs[0]);
+    unsigned short t[4];
 
-    spec += 7; /* ":SLRTB:" */
-    for (len = 0; spec[len] && (UBYTE)spec[len] != 0xa7; len++)
-        ; /* MUI 4 modifiers after '\xa7' */
-    for (i = 0; !argb && i < sizeof(dirs) / sizeof(dirs[0]); i++)
-        if (strlen(dirs[i]) + len < sizeof(name))
-        {
-            strcpy(name, dirs[i]);
-            strncat(name, spec, len);
+    for (i = 0; !argb && i < 2 * n; i++)
+        if (mui4_frame_name(name, sizeof(name), dirs[i % n], i < n, spec))
             argb = png_decode(name, &w, &h);
-        }
     if (!argb)
         return NULL;
     if (w < 3 * h || h < 3
@@ -1111,7 +1108,12 @@ static struct dt_frame_image *load_picture_frame(CONST_STRPTR spec,
         else
             cf->fi.img_up = ni;
     }
+    mui4_frame_thickness((const unsigned int *)argb, w, h, t);
     FreeVec(argb);
+    cf->fi.inner_left = t[0];
+    cf->fi.inner_right = t[1];
+    cf->fi.inner_top = t[2];
+    cf->fi.inner_bottom = t[3];
     if (!cf->fi.img_down)
     {
         dispose_custom_frame(&cf->fi);

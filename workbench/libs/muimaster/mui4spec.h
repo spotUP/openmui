@@ -32,4 +32,17 @@ void mui4_font_cut(char *name);
  * offset of the image path; 0 when the string is not of that form. */
 int mui4_picture_frame(const char *s, unsigned char v[5]);
 
+/* The file of picture frame spec s: dir, "frames/" when frames is set
+ * (MUI 4 keeps them in MUI:Images/frames/), then the path without the
+ * modifiers. Returns 0 when it does not fit in size bytes. */
+int mui4_frame_name(char *name, int size, const char *dir, int frames,
+    const char *s);
+
+/* Frame thickness from the third (thickness) cell of a picture frame
+ * image, argb w x h pixels 0xAARRGGBB with cells h x h: the outer white
+ * band is the frame, the inner black (red < 128) rectangle the content
+ * area. t[] = left, right, top, bottom; all 0 when the cell has no black. */
+void mui4_frame_thickness(const unsigned int *argb, int w, int h,
+    unsigned short t[4]);
+
 #endif

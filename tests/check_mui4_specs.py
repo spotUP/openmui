@@ -72,6 +72,39 @@ PICTURE_FRAMES = [
 ]
 
 
+# spec, image dir, frames/ subdir, file name
+FRAME_NAMES = [
+    (b":02264:FlatPapillon/Button.png", b"MUI:Images/", 1, b"MUI:Images/frames/FlatPapillon/Button.png"),
+    (b":02264:FlatPapillon/Button.png", b"MUI:Images/", 0, b"MUI:Images/FlatPapillon/Button.png"),
+    (b":00000:gelb/square/BlackLight.png" + MOD + b"TI=008eff", b"LIBS:OpenMUI/Images/", 1,
+     b"LIBS:OpenMUI/Images/frames/gelb/square/BlackLight.png"),
+    (b":00000:", b"MUI:Images/", 1, None),
+    (b":00000:" + b"x" * 300, b"MUI:Images/", 1, None),
+]
+
+
+def thickness_image(cell, left, right, top, bottom):
+    """3 cells of cell x cell, 0xAARRGGBB: two grey frame cells, then the
+    thickness map, white with a black content rectangle (none if left < 0)."""
+    w = 3 * cell
+    px = [0xff808080] * (w * cell)
+    for y in range(cell):
+        for x in range(cell):
+            black = left >= 0 and left <= x < cell - right and top <= y < cell - bottom
+            px[y * w + 2 * cell + x] = 0xff000000 if black else 0xffffffff
+    return px
+
+
+# cell, black inset left, right, top, bottom (-1: all white), want
+THICKNESS = [
+    (36, 4, 4, 4, 4, (4, 4, 4, 4)),        # FlatPapillon Button.png
+    (54, 13, 13, 13, 13, (13, 13, 13, 13)),  # group_Shadow.png
+    (24, 0, 0, 0, 0, (0, 0, 0, 0)),          # Tabulation.png: all black
+    (24, 2, 5, 1, 4, (2, 5, 1, 4)),          # Readme_frames.txt example
+    (24, -1, 0, 0, 0, (0, 0, 0, 0)),         # no content area
+]
+
+
 def main():
     with tempfile.TemporaryDirectory() as tmp:
         lib = Path(tmp) / "mui4spec.so"
@@ -115,7 +148,23 @@ def main():
                 print("[ERROR] picture frame", value, got, tuple(v))
                 fails += 1
 
-    total = len(PICTURE_FRAMES) + len(GRADIENTS) + len(BAD_GRADIENTS) + len(SPECS) + len(FONTS)
+        for value, d, frames, want in FRAME_NAMES:
+            buf = ctypes.create_string_buffer(256)
+            ok = so.mui4_frame_name(buf, 256, d, frames, value)
+            if (buf.value if ok else None) != want:
+                print("[ERROR] frame name", value, d, frames, ok, buf.value)
+                fails += 1
+
+        for cell, l, r, t, b, want in THICKNESS:
+            px = thickness_image(cell, l, r, t, b)
+            arr = (ctypes.c_uint * len(px))(*px)
+            out = (ctypes.c_ushort * 4)()
+            so.mui4_frame_thickness(arr, 3 * cell, cell, out)
+            if tuple(out) != want:
+                print("[ERROR] thickness", cell, (l, r, t, b), tuple(out), "want", want)
+                fails += 1
+
+    total = len(PICTURE_FRAMES) + len(FRAME_NAMES) + len(THICKNESS) + len(GRADIENTS) + len(BAD_GRADIENTS) + len(SPECS) + len(FONTS)
     print(("[OK]" if not fails else "[ERROR]"), f"{total - fails}/{total} MUI 4 values")
     return 1 if fails else 0
 

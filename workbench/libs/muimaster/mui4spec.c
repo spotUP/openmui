@@ -138,3 +138,39 @@ int mui4_picture_frame(const char *s, unsigned char v[5])
         return 0;
     return 7;
 }
+
+int mui4_frame_name(char *name, int size, const char *dir, int frames,
+    const char *s)
+{
+    const char *sub = frames ? "frames/" : "";
+    int len = mui4_spec_len(s) - 7; /* after ":SLRTB:" */
+
+    if (len <= 0 || (int)(strlen(dir) + strlen(sub)) + len >= size)
+        return 0;
+    strcpy(name, dir);
+    strcat(name, sub);
+    strncat(name, s + 7, len);
+    return 1;
+}
+
+void mui4_frame_thickness(const unsigned int *argb, int w, int h,
+    unsigned short t[4])
+{
+    int x, y, x0 = h, x1 = -1, y0 = h, y1 = -1;
+
+    for (y = 0; y < h; y++)
+        for (x = 0; x < h; x++)
+            if (((argb[y * w + 2 * h + x] >> 16) & 0xff) < 128)
+            {
+                if (x < x0) x0 = x;
+                if (x > x1) x1 = x;
+                if (y < y0) y0 = y;
+                if (y > y1) y1 = y;
+            }
+    if (x1 < 0)
+        x0 = y0 = 0, x1 = y1 = h - 1;
+    t[0] = x0;
+    t[1] = h - 1 - x1;
+    t[2] = y0;
+    t[3] = h - 1 - y1;
+}
