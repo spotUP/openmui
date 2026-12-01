@@ -223,10 +223,13 @@ static void init_framespecs(struct IClass *cl, Object *obj,
         const struct spec_cfg *fcfg = DefFramespecValues + i;
 
         framespec = cfg_get(cl, obj, fcfg->cfgid);
-        if (!framespec)
-            framespec = fcfg->defspec;
-        zune_frame_spec_to_intern(framespec,
-            &data->prefs->frames[fcfg->muiv]);
+        /* A spec this parser rejects (a MUI 4 picture frame
+         * ":02264:x/Button.png") would leave the cleared prefs at type 0,
+         * no frame at all: draw the default frame instead. */
+        if (!framespec || !zune_frame_spec_to_intern(framespec,
+            &data->prefs->frames[fcfg->muiv]))
+            zune_frame_spec_to_intern(fcfg->defspec,
+                &data->prefs->frames[fcfg->muiv]);
     }
 }
 
