@@ -18,6 +18,7 @@
 #include "mui.h"
 #include "imspec_intern.h"
 #include "support.h"
+#include "mui4spec.h"
 /* No MYDEBUG here: the two _to_string functions below are only for
  * imspec.c's zune_imspec_to_string, a debugging aid under its own
  * MYDEBUG (define it in both files to have them) */
@@ -43,6 +44,23 @@ BOOL zune_gradient_string_to_intern(CONST_STRPTR str,
 
     if (!str || !spec)
         return FALSE;
+
+    /* MUI 4 form "1|r010102|r2c3031|H" */
+    if (str[0] >= '0' && str[0] <= '9' && str[1] == '|')
+    {
+        unsigned long a, s3[3], e3[3];
+        int i;
+
+        if (!mui4_gradient(str, &a, s3, e3))
+            return FALSE;
+        spec->u.gradient.angle = a;
+        for (i = 0; i < 3; i++)
+        {
+            spec->u.gradient.start_rgb[i] = s3[i];
+            spec->u.gradient.end_rgb[i] = e3[i];
+        }
+        return TRUE;
+    }
 
     /* Find out about the gradient angle */
     switch (str[0])

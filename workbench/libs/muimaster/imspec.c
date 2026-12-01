@@ -37,6 +37,7 @@
 #include <clib/alib_protos.h>
 
 #include "mui.h"
+#include "mui4spec.h"
 
 #include "datatypescache.h"
 #include "imspec.h"
@@ -230,6 +231,28 @@ static struct MUI_ImageSpec_intern *zune_image_spec_to_structure(IPTR in)
         return get_pattern_imspec(in);
     if (!(s = (CONST_STRPTR)in) || !s[0] || !s[1])
         return NULL;
+    if (s[mui4_spec_len(s)])
+    {
+        /* MUI 4 modifiers after the spec: "\xa7BR=11", "5:x.png\xa7BR=4 C=2".
+         * shortcut: BR (rounded corners), C and SC are parsed off and
+         * ignored, the plain spec is drawn; upgrade when area backgrounds
+         * get the round clip arearound.c has.
+         * Only the modifier: "0:128" is what each such id defaults to. */
+        int len = mui4_spec_len(s);
+        STRPTR base;
+        struct MUI_ImageSpec_intern *spec;
+
+        if (!len)
+            return get_pattern_imspec(MUII_BACKGROUND);
+        if (!(base = AllocVec(len + 1, MEMF_ANY)))
+            return NULL;
+        CopyMem((APTR)s, base, len);
+        base[len] = 0;
+        /* every parser copies or converts what it keeps */
+        spec = zune_image_spec_to_structure((IPTR)base);
+        FreeVec(base);
+        return spec;
+    }
     switch (*s)
     {
     case '0':              /* builtin pattern */

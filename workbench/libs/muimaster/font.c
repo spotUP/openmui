@@ -13,6 +13,7 @@
 #include "muimaster_intern.h"
 #include "font.h"
 #include "prefs.h"
+#include "mui4spec.h"
 
 /*  #define MYDEBUG 1 */
 #include "debug.h"
@@ -132,6 +133,7 @@ struct TextFont *zune_font_get(Object *obj, IPTR font)
                 LONG size = 8;
 
                 strcpy(ta.ta_Name, name);
+                mui4_font_cut(ta.ta_Name);
                 p = FilePart(ta.ta_Name);
                 if (StrToLong(p, &size) <= 0 || size < 1 || size > 65535)
                     size = 8;
@@ -142,7 +144,9 @@ struct TextFont *zune_font_get(Object *obj, IPTR font)
                 if ((p = PathPart(ta.ta_Name)))
                     strcpy(p, ".font");
                 D(bug("zune_font_get : OpenDiskFont(%s)\n", ta.ta_Name));
-                mri->mri_Fonts[-preset] = zune_open_font(&ta);
+                /* a MUI 4 spec with no font name left ".font": unset */
+                if (ta.ta_Name[0] != '.')
+                    mri->mri_Fonts[-preset] = zune_open_font(&ta);
 
                 FreeVec(ta.ta_Name);
             }

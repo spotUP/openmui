@@ -14,6 +14,7 @@
 #include "mui.h"
 #include "muimaster_intern.h"
 #include "modules.h"
+#include "mui4spec.h"
 
 extern struct Library *MUIMasterBase;
 
@@ -472,7 +473,11 @@ BOOL zune_frame_spec_to_intern(CONST_STRPTR spec,
 
     if (!intern || !spec)
         return FALSE;
-    len = strlen(spec);
+    /* shortcut: MUI 4 tint and opacity ("\xa7TI=1fa6ff VIS=50") are
+     * ignored, the frame draws in the usual pens; upgrade when alpha blits
+     * are cheap enough on the chipset. Picture frames (":00000:x.png")
+     * still fail here and keep the default frame. */
+    len = mui4_spec_len(spec);
     if (len < 6 || len > 8)
         return FALSE;
     for (i = 0; i < len; i++)
