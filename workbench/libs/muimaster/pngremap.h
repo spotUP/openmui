@@ -1,0 +1,19 @@
+#ifndef _MUIMASTER_PNGREMAP_H
+#define _MUIMASTER_PNGREMAP_H
+
+/* alpha below this is transparent on a planar screen (mask bit clear) */
+#define PNG_ALPHA_MIN 32
+/* set in a pen() result: keep the pen, carry no dither error from it */
+#define PNG_PEN_FORCED 0x100
+
+/* the pen for opaque 0xRRGGBB; opaque: the source pixel had alpha 255 */
+typedef long (*png_pen_fn)(void *ctx, unsigned long rgb, int opaque);
+/* the 0xRRGGBB a pen shows */
+typedef unsigned long (*png_rgb_fn)(void *ctx, long pen);
+
+unsigned long png_blend(unsigned long argb, unsigned long bg);
+void png_remap(const unsigned long *argb, unsigned long w, unsigned long h,
+    unsigned long bg, unsigned char *out, short *err,
+    png_pen_fn pen, png_rgb_fn rgb, void *ctx);
+
+#endif
