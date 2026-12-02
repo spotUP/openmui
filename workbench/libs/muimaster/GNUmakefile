@@ -161,7 +161,7 @@ CLASSFILES ?= balance boopsi coloradjust colorfield dirlist floattext \
   zlist zmui45 zprefs zapp zstring
 CF_SOURCES = $(addprefix classes/,$(CLASSFILES:=.c))
 CF_OBJECTS = $(addprefix $(BUILD)/cf/,$(CLASSFILES:=.o))
-CF_FILES = $(foreach c,$(CLASSFILES),$(BUILD)/OpenMUI/$(shell echo $(c) | sed 's/^./\U&/').mui)
+CF_FILES = $(foreach c,$(CLASSFILES),$(BUILD)/OpenMUI/$(shell echo $(c) | cut -c1 | tr a-z A-Z)$(shell echo $(c) | cut -c2-).mui)
 CF_OFF = $(foreach c,$(CLASSFILES),-DZUNE_BUILTIN_$(shell echo $(c) | tr a-z A-Z)=0)
 SOURCES := $(filter-out $(CF_SOURCES),$(SOURCES))
 CPPFLAGS += $(CF_OFF)
@@ -439,7 +439,7 @@ $(BUILD)/cf/libclassstubs.a: $(BUILD)/cf/classtable.c
 	$(CROSS)ar rcs $@ $(BUILD)/cf/stubs/*.o
 
 define classfile_rule
-$(BUILD)/OpenMUI/$(shell echo $(1) | sed 's/^./\U&/').mui: $(BUILD)/start.o \
+$(BUILD)/OpenMUI/$(shell echo $(1) | cut -c1 | tr a-z A-Z)$(shell echo $(1) | cut -c2-).mui: $(BUILD)/start.o \
   $(BUILD)/cf/classfile-$(1).o $(BUILD)/cf/$(1).o $(BUILD)/cf/cfbases.o \
   $(BUILD)/cf/libclassstubs.a
 	@mkdir -p $$(@D)
