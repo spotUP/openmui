@@ -373,6 +373,8 @@ static void png_free(struct png_pic *pic)
 
 /* decode, then make the screen copy: true colour written as it is, a planar
  * screen remapped to pens obtained as the picture datatype does */
+static void png_screen_copy(struct png_pic *pic, ULONG w, ULONG h, struct Screen *scr);
+
 static struct png_pic *png_load(CONST_STRPTR name, struct Screen *scr, UWORD *pw, UWORD *ph)
 {
     struct png_pic *pic;
@@ -387,7 +389,36 @@ static struct png_pic *png_load(CONST_STRPTR name, struct Screen *scr, UWORD *pw
         return NULL;
     }
     pic->argb = argb;
-    w = *pw; h = *ph; n = w * h;
+    png_screen_copy(pic, *pw, *ph, scr);
+    return pic;
+}
+
+/* the pen nearest r,g,b (32 bit guns) among pens 0..ncol-1 other than skip */
+static LONG png_pen_except(struct ColorMap *cm, ULONG ncol, LONG skip, ULONG r, ULONG g, ULONG b)
+{
+    ULONG rgb[3], i, d, best = ~0UL;
+    LONG pen = skip, dr, dg, db;
+
+    for (i = 0; i < ncol; i++)
+    {
+        if ((LONG)i == skip) continue;
+        GetRGB32(cm, i, 1, rgb);
+        dr = (LONG)(rgb[0] >> 24) - (LONG)(r >> 24);
+        dg = (LONG)(rgb[1] >> 24) - (LONG)(g >> 24);
+        db = (LONG)(rgb[2] >> 24) - (LONG)(b >> 24);
+        d = dr * dr + dg * dg + db * db;
+        if (d < best) best = d, pen = i;
+    }
+    return pen;
+}
+
+/* the mask plane and, with a screen, the bitmap of pic->argb (w x h) */
+static void png_screen_copy(struct png_pic *pic, ULONG w, ULONG h, struct Screen *scr)
+{
+    struct RastPort trp;
+    ULONG n = w * h, x, y, mbpr, depth;
+    ULONG *argb = pic->argb;
+
     mbpr = ((w + 15) >> 4) << 1;
     if ((pic->mask = AllocVec(mbpr * h, MEMF_CHIP | MEMF_CLEAR)))
         for (y = 0; y < h; y++)
@@ -421,8 +452,14 @@ static struct png_pic *png_load(CONST_STRPTR name, struct Screen *scr, UWORD *pw
         UBYTE *chunky = AllocVec(n, MEMF_ANY), used[256];
         if (map && chunky && (pic->bm = AllocBitMap(w, h, depth, BMF_CLEAR, scr->RastPort.BitMap)))
         {
+            ULONG bg[3];
+            UWORD bgk;
+
             pic->cm = scr->ViewPort.ColorMap;
             memset(used, 0, sizeof(used));
+            /* frames draw on pen 0: a visible colour other than pen 0's must not land on it */
+            GetRGB32(pic->cm, 0, 1, bg);
+            bgk = ((bg[0] >> 20) & 0xf00) | ((bg[1] >> 24) & 0xf0) | (bg[2] >> 28);
             for (x = 0; x < n; x++)
             {
                 ULONG c = argb[x];
@@ -432,8 +469,18 @@ static struct png_pic *png_load(CONST_STRPTR name, struct Screen *scr, UWORD *pw
                     ULONG r = ((c >> 16) & 255) * 0x01010101, g = ((c >> 8) & 255) * 0x01010101,
                         b = (c & 255) * 0x01010101;
                     LONG pen = ObtainBestPen(pic->cm, r, g, b, OBP_Precision, PRECISION_IMAGE, TAG_DONE);
+                    BOOL lift = k != bgk; /* masked pixels share the cache, lifting them is harmless */
+                    if (pen == 0 && lift)
+                    {
+                        ReleasePen(pic->cm, pen);
+                        pen = -1;
+                    }
                     if (pen < 0)
+                    {
                         pen = FindColor(pic->cm, r, g, b, -1);
+                        if (pen == 0 && lift)
+                            pen = png_pen_except(pic->cm, 1UL << depth, 0, r, g, b);
+                    }
                     else if (used[pen])
                         ReleasePen(pic->cm, pen);
                     else
