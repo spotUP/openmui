@@ -98,6 +98,13 @@ def main():
         # pale lines: an opaque d7d7d7 line kept off pen 0 stays one solid pen
         line = remap(so, [0xffd7d7d7] * 16, 16, 1)
         check(len(set(line)) == 1 and line[0] != 0, "opaque d7d7d7 line on e8e8e8 stays solid, off pen 0")
+
+        # near pen: on a 256 colour Workbench d7d7d7 shares a dedede pen
+        # (PRECISION_IMAGE); dithering that small error dotted the line with cecece
+        PAL.extend([0xdedede, 0xcecece])
+        line = remap(so, [0xffd7d7d7] * 32, 32, 1)
+        check(set(line) == {len(PAL) - 2}, "opaque d7d7d7 line with a dedede pen draws solid dedede (got %s)" % sorted(set(line)))
+        del PAL[-2:]
     if failed:
         sys.exit(1)
 

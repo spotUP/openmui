@@ -3,6 +3,8 @@
 
 /* alpha below this is transparent on a planar screen (mask bit clear) */
 #define PNG_ALPHA_MIN 32
+/* a pen this close (per gun) to a pixel draws it undithered */
+#define PNG_DITHER_MIN 12
 /* set in a pen() result: keep the pen, carry no dither error from it */
 #define PNG_PEN_FORCED 0x100
 
