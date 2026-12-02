@@ -174,3 +174,24 @@ void mui4_frame_thickness(const unsigned int *argb, int w, int h,
     t[2] = y0;
     t[3] = h - 1 - y1;
 }
+
+int mui4_mod_value(const char *mods, const char *key)
+{
+    const char *p;
+
+    for (p = mods; *p; p++)
+    {
+        int n = 0, v = 0;
+
+        if (p != mods && p[-1] != ' ' && (unsigned char)p[-1] != MUI4_MOD)
+            continue;
+        while (key[n] && p[n] == key[n])
+            n++;
+        if (key[n] || p[n] != '=')
+            continue;
+        for (p += n + 1; *p >= '0' && *p <= '9'; p++)
+            v = v * 10 + (*p - '0');
+        return v;
+    }
+    return -1;
+}

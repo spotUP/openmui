@@ -159,6 +159,10 @@ const static struct spec_cfg DefImspecValues[] =
     /* MUI 4 has a setting for the font popup; MUI 3.9 has none and draws
      * it like the popup arrow (tests/native/imgspec.c), see init_imspecs */
     { MUII_PopFont,       MUICFG_Image_PopFont,         "1:7" },
+    /* MUI 4 menu (cycle popup) backgrounds; the defaults are the stock
+     * look: popup background and fill pen */
+    { MUII_MenuBack,      MUICFG_Background_Menu,       "0:130" },
+    { MUII_MenuActiveBack, MUICFG_Background_MenuActive, "2:m6" },
     { 0,                  0,                            NULL },
 };
 
@@ -209,6 +213,11 @@ const static struct spec_cfg DefFramespecValues[] =
     { MUIV_Frame_Slider,      MUICFG_Frame_Slider,      "400000" }, /* slider container         */
     { MUIV_Frame_Knob,        MUICFG_Frame_Knob,        "202200" }, /* slider knob              */
     { MUIV_Frame_Drag,        MUICFG_Frame_Drag,        "300000" }, /* dnd frame                */
+    /* MUI 4 picture frames: drawn only when the skin sets a picture */
+    { MUIV_Frame_Menu,        MUICFG_Frame_Menu,        "000000" },
+    { MUIV_Frame_Register,    MUICFG_Frame_Register,    "000000" },
+    { MUIV_Frame_RegisterTab, MUICFG_Frame_RegisterTab, "000000" },
+    { MUIV_Frame_ListCursor,  MUICFG_Frame_ListCursor,  "000000" },
     { -1,                     -1,                       NULL     },
 };
 

@@ -251,6 +251,9 @@ static struct MUI_ImageSpec_intern *zune_image_spec_to_structure(IPTR in)
         /* every parser copies or converts what it keeps */
         spec = zune_image_spec_to_structure((IPTR)base);
         FreeVec(base);
+        /* C=1 centres a picture (the MUI 4 slider track) */
+        if (spec && spec->type == IST_BITMAP)
+            spec->u.bitmap.centre = mui4_mod_value(s + len, "C") == 1;
         return spec;
     }
     switch (*s)
@@ -683,6 +686,17 @@ void zune_imspec_draw(struct MUI_ImageSpec_intern *spec,
     zune_imspec_drawbuffered(spec, mri->mri_RastPort, mri, left, top, width,
         height, xoffset, yoffset, state, 0, 0, 0, left, top, left + width,
         top + height);
+}
+
+BOOL zune_imspec_centred_size(struct MUI_ImageSpec_intern *spec, LONG *w,
+    LONG *h)
+{
+    if (!spec || spec->type != IST_BITMAP || !spec->u.bitmap.centre
+        || !spec->u.bitmap.dt)
+        return FALSE;
+    *w = dt_width(spec->u.bitmap.dt);
+    *h = dt_height(spec->u.bitmap.dt);
+    return TRUE;
 }
 
 void zune_imspec_draw_at(struct MUI_ImageSpec_intern *spec,

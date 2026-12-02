@@ -45,4 +45,8 @@ int mui4_frame_name(char *name, int size, const char *dir, int frames,
 void mui4_frame_thickness(const unsigned int *argb, int w, int h,
     unsigned short t[4]);
 
+/* Value of the MUI 4 modifier key ("C" in "\xa7BR=4 C=1") in the modifier
+ * text mods (from the first \xa7 on); -1 when the key is absent. */
+int mui4_mod_value(const char *mods, const char *key);
+
 #endif
