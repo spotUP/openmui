@@ -132,6 +132,8 @@ struct TextFont *zune_font_get(Object *obj, IPTR font)
             mri->mri_Tail->FontPen[-preset] =
                 rgb < 0 ? -1 : zune_obtain_rgb_pen(mri, rgb);
             mri->mri_Tail->FontPenDone |= 1UL << -preset;
+            if (mri->mri_Tail->FontPen[-preset] != -1)
+                mri->mri_Tail->AnyFontPen = 1;
         }
         if (name != NULL && name[0] != 0)
         {
@@ -216,12 +218,14 @@ LONG zune_font_pen(Object *obj)
     SIPTR preset = MUIV_Font_Inherit;
     Object *o;
 
+    /* no font of this window names a colour: skip the parent walk */
+    if (!mri || !mri->mri_Tail || !mri->mri_Tail->AnyFontPen)
+        return -1;
     for (o = obj; o && preset == (SIPTR)MUIV_Font_Inherit; o = _parent(o))
         preset = (SIPTR)muiAreaData(o)->mad_FontPreset;
     if (preset == (SIPTR)MUIV_Font_Inherit)
         preset = MUIV_Font_Normal;
-    if (!mri || !mri->mri_Tail || preset > 0
-        || preset <= (SIPTR)MUIV_Font_NegCount
+    if (preset > 0 || preset <= (SIPTR)MUIV_Font_NegCount
         || !(mri->mri_Tail->FontPenDone & (1UL << -preset)))
         return -1;
     return mri->mri_Tail->FontPen[-preset];

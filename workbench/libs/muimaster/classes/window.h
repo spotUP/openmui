@@ -379,6 +379,10 @@ struct MUI_RenderInfoTail
     ULONG FontPenDone;
     /* MUI 4 frame tints (TI=, VIS=) per configured frame, -1 untinted */
     LONG FramePen[24];  /* MUIV_Frame_Count, asserted in area.c */
+    /* set up once per window so programs without MUI 4 art skip the
+     * lookups: some FramePen is not -1; some FontPen is not -1 */
+    UBYTE AnyFramePen;
+    UBYTE AnyFontPen;
     LONG ActivePen;     /* the settings' colour of the active object
                          * (Navigation page), a MUI_ObtainPen token or -1 */
 };

@@ -2538,24 +2538,33 @@ static void area_frame_draw(Object *obj, const struct ZuneFrameGfx *zframe,
     WORD l, WORD t, WORD w, WORD h)
 {
     struct MUI_RenderInfo *mri = muiRenderInfo(obj);
-    const struct MUI_FrameSpec_intern *frames =
-        muiGlobalInfo(obj)->mgi_Prefs->frames;
+    const struct MUI_FrameSpec_intern *frames;
     LONG pen = -1;
-    UWORD pens[MPEN_COUNT], *save = mri->mri_Pens;
 
     if (framespec->fade >= 100)
         return;
+    /* no frame of the window's prefs is tinted: the plain MUI3 path */
+    if (!mri->mri_Tail->AnyFramePen)
+    {
+        ZFRAME_DRAW(zframe, frame_img, mri, l, t, w, h);
+        return;
+    }
+    frames = muiGlobalInfo(obj)->mgi_Prefs->frames;
     if (framespec >= frames && framespec < frames + MUIV_Frame_Count)
         pen = mri->mri_Tail->FramePen[framespec - frames];
     if (pen != -1)
     {
+        UWORD pens[MPEN_COUNT], *save = mri->mri_Pens;
+
         CopyMem(save, pens, sizeof(pens));
         pens[MPEN_SHINE] = pens[MPEN_HALFSHINE] = pens[MPEN_HALFSHADOW]
             = pens[MPEN_SHADOW] = MUIPEN(pen);
         mri->mri_Pens = pens;
+        ZFRAME_DRAW(zframe, frame_img, mri, l, t, w, h);
+        mri->mri_Pens = save;
+        return;
     }
     ZFRAME_DRAW(zframe, frame_img, mri, l, t, w, h);
-    mri->mri_Pens = save;
 }
 
 static __attribute__((noinline)) void Area_Draw_handle_frame(Object *obj, struct MUI_AreaData *data,

@@ -1444,6 +1444,8 @@ static __attribute__((noinline)) void InitRenderInfoPens(Object *obj, struct MUI
                 zune_pen_rgb(mri, mri->mri_PensStorage[MPEN_BACKGROUND]),
                 100 - fs->fade))
             : -1;
+        if (mri->mri_Tail->FramePen[i] != -1)
+            mri->mri_Tail->AnyFramePen = 1;
     }
 }
 
@@ -1609,11 +1611,13 @@ static void CleanupRenderInfoPens(struct MUI_RenderInfo *mri,
             MUI_ReleasePen(mri, mri->mri_Tail->FramePen[i]);
         mri->mri_Tail->FramePen[i] = -1;
     }
+    mri->mri_Tail->AnyFramePen = 0;
     for (i = 0; i < -MUIV_Font_NegCount; i++)
         if ((mri->mri_Tail->FontPenDone & (1UL << i))
             && mri->mri_Tail->FontPen[i] != -1)
             MUI_ReleasePen(mri, mri->mri_Tail->FontPen[i]);
     mri->mri_Tail->FontPenDone = 0;
+    mri->mri_Tail->AnyFontPen = 0;
 }
 
 static void CloseRenderInfoFonts(struct MUI_RenderInfo *mri)
