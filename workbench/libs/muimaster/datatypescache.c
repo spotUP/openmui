@@ -201,6 +201,9 @@ VOID MyBltMaskBitMapRastPort(struct BitMap *srcBitMap, LONG xSrc, LONG ySrc,
 #include "classes/zinflate.c"
 #include "pngremap.c"
 
+/* remapped copies a planar picture keeps, one per background pen */
+#define PNG_VARIANTS 4
+
 struct png_pic
 {
     ULONG *argb;            /* width * height pixels, 0xAARRGGBB */
@@ -209,7 +212,16 @@ struct png_pic
     struct ColorMap *cm;    /* pens obtained on a planar screen */
     UWORD npens;
     UBYTE pens[256];
+    UBYTE used[256];        /* pens[] holds this pen */
     UBYTE translucent;      /* some alpha below 255 */
+    /* planar: soft pixels are blended onto the pen under the picture, read
+     * at (bgx, bgy) when it is drawn; one remapped copy per such pen */
+    const ULONG *src;       /* the ARGB to remap (a frame's NewImage owns it) */
+    struct BitMap *friend;
+    UWORD w, h, depth;
+    UBYTE cell, nvar, nextvar;
+    LONG bgx, bgy;          /* bgx < 0: nothing to blend, pen 0 */
+    struct { LONG pen; struct BitMap *bm; } var[PNG_VARIANTS];
 };
 
 static ULONG png_be32(const UBYTE *p)
@@ -367,7 +379,9 @@ static void png_free(struct png_pic *pic)
     UWORD i;
     if (!pic) return;
     for (i = 0; i < pic->npens; i++) ReleasePen(pic->cm, pic->pens[i]);
-    if (pic->bm) { WaitBlit(); FreeBitMap(pic->bm); }
+    WaitBlit();
+    if (!pic->nvar && pic->bm) FreeBitMap(pic->bm);
+    for (i = 0; i < pic->nvar; i++) FreeBitMap(pic->var[i].bm);
     FreeVec(pic->mask);
     FreeVec(pic->argb);
     FreeVec(pic);
@@ -375,7 +389,7 @@ static void png_free(struct png_pic *pic)
 
 /* decode, then make the screen copy: true colour written as it is, a planar
  * screen remapped to pens obtained as the picture datatype does */
-static void png_screen_copy(struct png_pic *pic, ULONG w, ULONG h, struct Screen *scr);
+static void png_screen_copy(struct png_pic *pic, ULONG w, ULONG h, struct Screen *scr, BOOL cell);
 
 static struct png_pic *png_load(CONST_STRPTR name, struct Screen *scr, UWORD *pw, UWORD *ph)
 {
@@ -389,7 +403,7 @@ static struct png_pic *png_load(CONST_STRPTR name, struct Screen *scr, UWORD *pw
         return NULL;
     }
     pic->argb = argb;
-    png_screen_copy(pic, *pw, *ph, scr);
+    png_screen_copy(pic, *pw, *ph, scr, FALSE);
     return pic;
 }
 
@@ -417,7 +431,7 @@ struct png_pens
     struct png_pic *pic;
     UWORD *map;             /* 4 bit a gun colour -> pen + 1, PNG_PEN_FORCED kept */
     ULONG ncol, bg;
-    UBYTE used[256];
+    LONG bgpen;
 };
 
 /* png_remap's pen for 0xRRGGBB: ObtainBestPen as the picture datatype does,
@@ -431,14 +445,14 @@ static long png_pen_get(void *ctx, unsigned long c, int opaque)
     ULONG r = ((c >> 16) & 255) * 0x01010101, g = ((c >> 8) & 255) * 0x01010101,
         b = (c & 255) * 0x01010101;
     LONG pen;
-    /* frames draw on pen 0: an opaque colour other than pen 0's must not
-     * vanish on it; blended edge pixels may */
+    /* an opaque colour other than the background's must not vanish on the
+     * background's pen; blended edge pixels may */
     BOOL lift = opaque && k != bgk;
 
     if (pp->map[k])
         return pp->map[k] - 1;
     pen = ObtainBestPen(pic->cm, r, g, b, OBP_Precision, PRECISION_IMAGE, TAG_DONE);
-    if (pen == 0 && lift)
+    if (pen == pp->bgpen && lift)
     {
         ReleasePen(pic->cm, pen);
         pen = -1;
@@ -446,13 +460,13 @@ static long png_pen_get(void *ctx, unsigned long c, int opaque)
     if (pen < 0)
     {
         pen = FindColor(pic->cm, r, g, b, -1);
-        if (pen == 0 && lift)
-            pen = png_pen_except(pic->cm, pp->ncol, 0, r, g, b) | PNG_PEN_FORCED;
+        if (pen == pp->bgpen && lift)
+            pen = png_pen_except(pic->cm, pp->ncol, pp->bgpen, r, g, b) | PNG_PEN_FORCED;
     }
-    else if (pp->used[pen])
+    else if (pic->used[pen])
         ReleasePen(pic->cm, pen);
     else
-        pp->used[pen] = 1, pic->pens[pic->npens++] = pen;
+        pic->used[pen] = 1, pic->pens[pic->npens++] = pen;
     /* shortcut: a forced pen is cached for its 4 bit colour, also when a
      * blended pixel asks for it later; fine for frame art, revisit if it shows */
     pp->map[k] = pen + 1;
@@ -468,11 +482,48 @@ static unsigned long png_pen_rgb(void *ctx, long pen)
     return ((rgb[0] >> 8) & 0xff0000) | ((rgb[1] >> 16) & 0xff00) | (rgb[2] >> 24);
 }
 
-/* the mask plane and, with a screen, the bitmap of pic->argb (w x h) */
-static void png_screen_copy(struct png_pic *pic, ULONG w, ULONG h, struct Screen *scr)
+/* pic->src remapped to the screen's pens, soft pixels blended onto bgpen's
+ * colour: one ObtainBestPen per colour at 4 bits a gun, Floyd-Steinberg
+ * dithered over the pens the screen can give (a frame cell seam free) */
+static struct BitMap *png_planar_copy(struct png_pic *pic, LONG bgpen)
+{
+    struct png_pens pp;
+    struct RastPort trp;
+    struct BitMap *bm = NULL;
+    ULONG w = pic->w, h = pic->h;
+    UBYTE *chunky = AllocVec(w * h, MEMF_ANY);
+    WORD *err = AllocVec(6 * (w + 2) * sizeof(WORD), MEMF_ANY);
+
+    pp.map = AllocVec(4096 * sizeof(UWORD), MEMF_CLEAR);
+    if (pp.map && chunky && err
+        && (bm = AllocBitMap(w, h, pic->depth, BMF_CLEAR, pic->friend)))
+    {
+        pp.pic = pic;
+        pp.ncol = 1UL << pic->depth;
+        pp.bgpen = bgpen;
+        pp.bg = png_pen_rgb(&pp, bgpen);
+        if (pic->cell)
+            png_remap_cell((const unsigned long *)pic->src, w, pp.bg, chunky,
+                (short *)err, png_pen_get, png_pen_rgb, &pp);
+        else
+            png_remap((const unsigned long *)pic->src, w, w, h, pp.bg, chunky,
+                (short *)err, png_pen_get, png_pen_rgb, &pp);
+        InitRastPort(&trp);
+        trp.BitMap = bm;
+        WriteChunkyPixels(&trp, 0, 0, w - 1, h - 1, chunky, w);
+    }
+    FreeVec(err);
+    FreeVec(chunky);
+    FreeVec(pp.map);
+    return bm;
+}
+
+/* the mask plane and, with a screen, the bitmap of pic->argb (w x h);
+ * cell: a picture frame's cell, whose sides and centre repeat */
+static void png_screen_copy(struct png_pic *pic, ULONG w, ULONG h, struct Screen *scr, BOOL cell)
 {
     struct RastPort trp;
-    ULONG n = w * h, x, y, mbpr, depth;
+    ULONG x, y, mbpr, depth;
     ULONG *argb = pic->argb;
 
     mbpr = ((w + 15) >> 4) << 1;
@@ -503,36 +554,62 @@ static void png_screen_copy(struct png_pic *pic, ULONG w, ULONG h, struct Screen
     }
     else
     {
-        /* pens per colour at 4 bits a gun: one ObtainBestPen per such colour,
-         * alpha blended onto pen 0 (the background frames draw on) and
-         * Floyd-Steinberg dithered over the pens the screen can give */
-        struct png_pens pp;
-        UBYTE *chunky = AllocVec(n, MEMF_ANY);
-        WORD *err = AllocVec(6 * (w + 2) * sizeof(WORD), MEMF_ANY);
-        pp.map = AllocVec(4096 * sizeof(UWORD), MEMF_CLEAR);
-        if (pp.map && chunky && err && (pic->bm = AllocBitMap(w, h, depth, BMF_CLEAR, scr->RastPort.BitMap)))
+        pic->cm = scr->ViewPort.ColorMap;
+        pic->src = argb;
+        pic->friend = scr->RastPort.BitMap;
+        pic->w = w, pic->h = h, pic->depth = depth, pic->cell = cell;
+        pic->bgx = -1;
+        /* a frame cell's top left corner, or the left half (the first
+         * state of a two state image) */
+        if (pic->translucent)
+            png_bg_sample((const unsigned long *)argb, w, h, cell ? w / 3 : (w + 1) / 2, cell ? h / 3 : h,
+                &pic->bgx, &pic->bgy);
+        pic->bm = png_planar_copy(pic, 0);
+        if (pic->bm)
         {
-            ULONG bg[3];
-
-            pp.pic = pic;
-            pp.ncol = 1UL << depth;
-            pic->cm = scr->ViewPort.ColorMap;
-            memset(pp.used, 0, sizeof(pp.used));
-            GetRGB32(pic->cm, 0, 1, bg);
-            pp.bg = ((bg[0] >> 8) & 0xff0000) | ((bg[1] >> 16) & 0xff00) | (bg[2] >> 24);
-            png_remap((const unsigned long *)argb, w, h, pp.bg, chunky, (short *)err,
-                png_pen_get, png_pen_rgb, &pp);
-            trp.BitMap = pic->bm;
-            WriteChunkyPixels(&trp, 0, 0, w - 1, h - 1, chunky, w);
+            pic->var[0].pen = 0, pic->var[0].bm = pic->bm;
+            pic->nvar = 1, pic->nextvar = 1;
         }
-        FreeVec(err);
-        FreeVec(chunky);
-        FreeVec(pp.map);
     }
 }
 
-/* the picture's bitmap and mask plane, decoded here or by datatypes */
-static struct BitMap *dt_node_bitmap(struct dt_node *node, APTR *mask)
+/* the copy of a planar picture for drawing at x, y of rp: soft pixels
+ * blended onto the pen under it. One ReadPixel a draw; a pen not seen
+ * before remaps once (PNG_VARIANTS kept, oldest dropped). */
+static struct BitMap *png_bitmap_for(struct png_pic *pic, struct RastPort *rp,
+    LONG x, LONG y)
+{
+    LONG pen;
+    UWORD i;
+    struct BitMap *bm;
+
+    if (!pic->cm || pic->bgx < 0 || !pic->nvar)
+        return pic->bm;
+    pen = ReadPixel(rp, x + pic->bgx, y + pic->bgy);
+    if (pen < 0)
+        return pic->bm;
+    for (i = 0; i < pic->nvar; i++)
+        if (pic->var[i].pen == pen)
+            return pic->bm = pic->var[i].bm;
+    if (!(bm = png_planar_copy(pic, pen)))
+        return pic->bm;
+    if (pic->nvar < PNG_VARIANTS)
+        i = pic->nvar++;
+    else
+    {
+        i = pic->nextvar;
+        pic->nextvar = (i + 1) % PNG_VARIANTS;
+        WaitBlit();
+        FreeBitMap(pic->var[i].bm);
+    }
+    pic->var[i].pen = pen, pic->var[i].bm = bm;
+    return pic->bm = bm;
+}
+
+/* the picture's bitmap and mask plane, decoded here or by datatypes;
+ * with rp, a decoded one blended for drawing at x, y of rp */
+static struct BitMap *dt_node_bitmap(struct dt_node *node, APTR *mask,
+    struct RastPort *rp, LONG x, LONG y)
 {
     struct BitMap *bitmap = NULL;
 
@@ -540,7 +617,7 @@ static struct BitMap *dt_node_bitmap(struct dt_node *node, APTR *mask)
     if (node->png)
     {
         *mask = node->png->mask;
-        return node->png->bm;
+        return rp ? png_bitmap_for(node->png, rp, x, y) : node->png->bm;
     }
     GetDTAttrs(node->o, PDTA_DestBitMap, (IPTR) & bitmap, TAG_DONE);
     if (NULL == bitmap)
@@ -1168,8 +1245,8 @@ static struct dt_frame_image *load_picture_frame(CONST_STRPTR spec,
         for (y = 0; y < h; y++)
             CopyMem(argb + y * w + s * h, ni->data + y * h, h * 4);
         pic->argb = ni->data;
-        png_screen_copy(pic, h, h, scr);
-        pic->argb = NULL; /* the NewImage owns it */
+        png_screen_copy(pic, h, h, scr, TRUE);
+        pic->argb = NULL; /* the NewImage owns it (pic->src) */
         ni->bitmap = pic->bm;
         ni->mask = pic->mask;
         cf->png[s] = pic;
@@ -1194,6 +1271,15 @@ static struct dt_frame_image *load_picture_frame(CONST_STRPTR spec,
     cf->fi.tile_top = cf->fi.tile_bottom = c;
     dt_custom_frame_init(cf);
     return &cf->fi;
+}
+
+void dt_custom_frame_blend(struct dt_custom_frame *cf, int state,
+    struct RastPort *rp, LONG left, LONG top)
+{
+    struct NewImage *ni = state ? cf->fi.img_down : cf->fi.img_up;
+
+    if (ni && cf->png[state & 1])
+        ni->bitmap = png_bitmap_for(cf->png[state & 1], rp, left, top);
 }
 
 struct dt_frame_image *load_custom_frame(CONST_STRPTR filename,
@@ -1420,7 +1506,7 @@ void dt_put_on_rastport(struct dt_node *node, struct RastPort *rp, int x,
     {
         APTR mask;
 
-        bitmap = dt_node_bitmap(node, &mask);
+        bitmap = dt_node_bitmap(node, &mask, rp, x, y);
         if (bitmap)
         {
             if (mask)
@@ -1491,7 +1577,8 @@ void dt_put_mim_on_rastport(struct dt_node *node, struct RastPort *rp,
     {
         APTR mask;
 
-        bitmap = dt_node_bitmap(node, &mask);
+        /* the sample point lies in the first state, so x + bgx is in the box for either */
+        bitmap = dt_node_bitmap(node, &mask, rp, x, y);
         if (bitmap)
         {
             if (mask)
@@ -1660,7 +1747,7 @@ void dt_put_on_rastport_tiled(struct dt_node *node, struct RastPort *rp,
         || x2 < x1 || y2 < y1)
         return;
 
-    bitmap = dt_node_bitmap(node, &mask);
+    bitmap = dt_node_bitmap(node, &mask, NULL, 0, 0);
     if (NULL == bitmap)
         return;
 

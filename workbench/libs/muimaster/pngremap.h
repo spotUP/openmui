@@ -14,8 +14,14 @@ typedef long (*png_pen_fn)(void *ctx, unsigned long rgb, int opaque);
 typedef unsigned long (*png_rgb_fn)(void *ctx, long pen);
 
 unsigned long png_blend(unsigned long argb, unsigned long bg);
-void png_remap(const unsigned long *argb, unsigned long w, unsigned long h,
+void png_remap(const unsigned long *argb, unsigned long stride,
+    unsigned long w, unsigned long h,
     unsigned long bg, unsigned char *out, short *err,
     png_pen_fn pen, png_rgb_fn rgb, void *ctx);
+void png_remap_cell(const unsigned long *argb, unsigned long s,
+    unsigned long bg, unsigned char *out, short *err,
+    png_pen_fn pen, png_rgb_fn rgb, void *ctx);
+int png_bg_sample(const unsigned long *argb, unsigned long w, unsigned long h,
+    unsigned long sw, unsigned long sh, long *sx, long *sy);
 
 #endif

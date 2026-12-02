@@ -27,8 +27,10 @@ unsigned long png_blend(unsigned long c, unsigned long bg)
  * carried on. err holds 6 * (w + 2) shorts. A pen with PNG_PEN_FORCED set
  * was chosen on purpose (a colour kept off the background pen), its error
  * is dropped so the pixels around it do not wash out. A pixel whose own
- * pen is within PNG_DITHER_MIN a gun is drawn with it and carries no error. */
-void png_remap(const unsigned long *argb, unsigned long w, unsigned long h,
+ * pen is within PNG_DITHER_MIN a gun is drawn with it and carries no error.
+ * argb and out are w x h inside rows of stride pixels. */
+void png_remap(const unsigned long *argb, unsigned long stride,
+    unsigned long w, unsigned long h,
     unsigned long bg, unsigned char *out, short *err,
     png_pen_fn pen, png_rgb_fn rgb, void *ctx)
 {
@@ -43,20 +45,20 @@ void png_remap(const unsigned long *argb, unsigned long w, unsigned long h,
             nxt[i] = 0;
         for (x = 0; x < w; x++)
         {
-            unsigned long c = argb[y * w + x], want = 0, got;
+            unsigned long c = argb[y * stride + x], want = 0, got;
             short *e = cur + 3 * (x + 1);
             long p;
             int s, k, v[3];
 
             if ((c >> 24) < PNG_ALPHA_MIN)
             {
-                out[y * w + x] = 0; /* masked out, carries no error */
+                out[y * stride + x] = 0; /* masked out, carries no error */
                 continue;
             }
             c = png_blend(c, bg);
             /* a pen this close draws solid: dithering a 1-2 pixel frame line
              * over a near pen only sprinkles dots into it */
-            p = pen(ctx, c, (argb[y * w + x] >> 24) == 255);
+            p = pen(ctx, c, (argb[y * stride + x] >> 24) == 255);
             got = (p & PNG_PEN_FORCED) ? c : rgb(ctx, p);
             for (k = 0, s = 16; k < 3; k++, s -= 8)
             {
@@ -66,7 +68,7 @@ void png_remap(const unsigned long *argb, unsigned long w, unsigned long h,
             }
             if (k == 3)
             {
-                out[y * w + x] = (unsigned char)p;
+                out[y * stride + x] = (unsigned char)p;
                 continue;
             }
             for (k = 0, s = 16; k < 3; k++, s -= 8)
@@ -76,8 +78,8 @@ void png_remap(const unsigned long *argb, unsigned long w, unsigned long h,
                 if (v[k] > 255) v[k] = 255;
                 want |= (unsigned long)v[k] << s;
             }
-            p = pen(ctx, want, (argb[y * w + x] >> 24) == 255);
-            out[y * w + x] = (unsigned char)p;
+            p = pen(ctx, want, (argb[y * stride + x] >> 24) == 255);
+            out[y * stride + x] = (unsigned char)p;
             if (p & PNG_PEN_FORCED)
                 continue;
             got = rgb(ctx, p);
@@ -92,4 +94,68 @@ void png_remap(const unsigned long *argb, unsigned long w, unsigned long h,
         }
         t = cur, cur = nxt, nxt = t;
     }
+}
+
+/* A frame cell (s x s, corners s / 3) as frame_tile.c draws it: the sides
+ * and the centre repeat, so error carried along a repeating side would
+ * break at every repeat (a seam). Corners dither as a whole; each line of
+ * a side across its repeat direction dithers on its own; the centre takes
+ * the nearest pens. A repeat then puts the art's own columns side by side. */
+void png_remap_cell(const unsigned long *argb, unsigned long s,
+    unsigned long bg, unsigned char *out, short *err,
+    png_pen_fn pen, png_rgb_fn rgb, void *ctx)
+{
+    unsigned long c = s / 3, o[3], n[3], ix, iy, x, y;
+
+    o[0] = 0, n[0] = c, o[1] = c, n[1] = s - 2 * c, o[2] = s - c, n[2] = c;
+    for (iy = 0; iy < 3; iy++)
+        for (ix = 0; ix < 3; ix++)
+        {
+            unsigned long bw = ix == 1 ? 1 : n[ix], bh = iy == 1 ? 1 : n[iy];
+            for (y = o[iy]; y < o[iy] + n[iy]; y += bh)
+                for (x = o[ix]; x < o[ix] + n[ix]; x += bw)
+                    png_remap(argb + y * s + x, s, bw, bh, bg, out + y * s + x,
+                        err, pen, rgb, ctx);
+        }
+}
+
+/* A pixel in the top left sw x sh of a w x h picture that stays
+ * transparent (never drawn), beside one blended onto what is under the
+ * picture: reading the screen there at draw time gives that background.
+ * Returns 0 when no pixel is blended, or none is transparent. */
+int png_bg_sample(const unsigned long *argb, unsigned long w, unsigned long h,
+    unsigned long sw, unsigned long sh, long *sx, long *sy)
+{
+    unsigned long x, y, a;
+    int any = 0;
+
+    for (y = 0; y < h; y++)
+        for (x = 0; x < w; x++)
+            if ((a = argb[y * w + x] >> 24) >= PNG_ALPHA_MIN && a < 255)
+                any = 1;
+    if (!any)
+        return 0;
+    *sx = -1;
+    for (y = 0; y < sh && y < h; y++)
+        for (x = 0; x < sw && x < w; x++)
+        {
+            long d;
+            if ((argb[y * w + x] >> 24) >= PNG_ALPHA_MIN)
+                continue;
+            if (*sx < 0)
+                *sx = x, *sy = y;
+            for (d = 0; d < 4; d++)
+            {
+                long nx = (long)x + (d == 0) - (d == 1), ny = (long)y + (d == 2) - (d == 3);
+                if (nx < 0 || ny < 0 || nx >= (long)w || ny >= (long)h)
+                    continue;
+                a = argb[ny * w + nx] >> 24;
+                if (a >= PNG_ALPHA_MIN && a < 255)
+                {
+                    *sx = x, *sy = y;
+                    return 1;
+                }
+            }
+        }
+    return *sx >= 0;
 }

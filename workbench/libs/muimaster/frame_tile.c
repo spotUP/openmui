@@ -327,6 +327,7 @@ static void frame_custom_draw(const struct ZuneFrameGfx *zf,
         }
         fi = &cut;
     }
+    dt_custom_frame_blend(cf, zf->ul, mri->mri_RastPort, left, top);
     dt_do_frame_rects(mri->mri_RastPort, fi, ni, left, top, width,
         height, left, top, width, height);
 }
