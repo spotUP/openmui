@@ -60,7 +60,10 @@ IPTR zune_configdata_set(Object *obj, Msg msg, const struct ZuneCfgTables *t)
         break;
 
     case MUIM_Configdata_SetImspec:
-        if (!val || !*val || *val == '6')
+        /* "" is ignored, except where it is the default (the hover
+         * background: no hover), so that it removes a spec set before */
+        if (!val || (!*val && !is_default_str(t->strvals, m->id, val))
+            || *val == '6')
             return 0;
         def = is_default_spec(t->imspecs, m->id, val)
             || is_default_str(t->strvals, m->id, val);

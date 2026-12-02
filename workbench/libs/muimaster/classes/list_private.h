@@ -152,6 +152,9 @@ struct MUI_ListData
     struct MUI_ImageSpec_intern *list_cursor;
     struct MUI_ImageSpec_intern *list_select;
     struct MUI_ImageSpec_intern *list_selcur;
+    struct MUI_ImageSpec_intern *list_hover;    /* MUICFG_Background_Hover,
+                                                 * NULL when that is "" */
+    LONG hover_pos;             /* the row under the pointer, or -1 */
 
     /* Render optimization */
     int update_pos;

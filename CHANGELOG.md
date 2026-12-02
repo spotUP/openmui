@@ -30,6 +30,13 @@ OpenMUI is not MUI and is not affiliated with MUI's authors.
   rounded corners. Going inactive, such an object is redrawn once, so the
   corners inside its box get the parent's background back. Every other
   frame keeps the square outline and its erase.
+- Hover background: a button (RelVerify or Toggle, with its own
+  background) and a list row under the pointer can show a background of
+  their own, set in the settings, Buttons page (spotUP). Off by default:
+  unset, nothing is tracked and the look is as before. On, only the object
+  or row the pointer leaves and the one it enters are redrawn.
+  `MUIA_Window_MouseObject` now returns the hovered object. OpenMUI's own
+  setting id 0x517.
 - The MUI pens (shine, half shine, background, half shadow, shadow, text,
   fill, mark) can be set in the settings, Special page (spotUP). Unset, each
   is the screen's pen as before; set, a dark theme on a plain Workbench

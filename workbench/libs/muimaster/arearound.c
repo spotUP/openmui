@@ -48,6 +48,8 @@ UBYTE zune_area_round_background(Object *obj, ULONG flags,
     if ((data->mad_Flags & (MADF_SELECTED | MADF_SHOWSELSTATE))
         == (MADF_SELECTED | MADF_SHOWSELSTATE) && background)
         background = AREA_SELBACK(data);
+    else
+        background = AREA_HOVER(data, background);
 
     bgtop = data->mad_TitleHeightAbove;
     bgleft = _left(obj);

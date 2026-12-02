@@ -83,6 +83,11 @@ void zune_window_handler_events(Object *window,
 void ZuneUnwatchWindow(Object *window, struct ZuneWindowGuard *guard);
 
 void ZuneResetWindowPointer(Object *window);
+/* Hover (MUICFG_Background_Hover): obj stops being the window's mouse
+ * object (hidden); List_Hover moves a list's hovered row to the row at
+ * x,y (-1,-1 for none), redrawing the two rows when draw is set */
+void ZuneWindowMouseObjectGone(Object *window, Object *obj);
+void List_Hover(Object *obj, LONG x, LONG y, BOOL draw);
 IPTR DoLayoutMethod(Object *obj);
 /* Back buffer (MUICFG_Window_Buffered): copy a rectangle drawn outside
  * MUI_Redraw from the buffer to the window, or (to_window FALSE) copy what

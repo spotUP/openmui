@@ -172,6 +172,7 @@
  * settings; "" (def) = none, the stock look. 0x514 and 0x515 are taken
  * by other changes in review. Zune's own id */
 #define MUICFG_Theme                    0x516
+#define MUICFG_Background_Hover         0x517   /* imspec, "" = no hover (def); Zune's own id */
 
 #define MUICFG_CustomFrame_1            0x600
 #define MUICFG_CustomFrame_2            0x601

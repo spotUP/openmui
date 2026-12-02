@@ -960,4 +960,7 @@ OpenMUI som standard
 MSG_THEME_HELP
 Ett tema från ENV:OpenMUI/Themes under dina egna inställningar.\nDet du själv ställer in vinner över temat.
 ; A theme from ENV:OpenMUI/Themes under your own settings.\nWhat you set yourself wins over the theme.
+MSG_BACKGROUND_HOVER
+Bakgrund under\npekaren:
+; Background under\nthe pointer:
 ;

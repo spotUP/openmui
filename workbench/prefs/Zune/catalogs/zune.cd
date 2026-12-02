@@ -762,4 +762,6 @@ Stock OpenMUI
 ;
 MSG_THEME_HELP (//)
 A theme from ENV:OpenMUI/Themes under your own settings.\nWhat you set yourself wins over the theme.
+MSG_BACKGROUND_HOVER (//)
+Background under\nthe pointer:
 ;

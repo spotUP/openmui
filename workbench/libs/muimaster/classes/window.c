@@ -1012,15 +1012,18 @@ extern struct Library *MUIMasterBase;
 *       MUIA_Window_MouseObject
 *
 *   FUNCTION
-*       Declared in window.h, but not implemented by Window.
+*       The object under the pointer that shows a hover background, or
+*       NULL. Window tracks it from the pointer moves only while a hover
+*       background (MUICFG_Background_Hover) is set in the prefs, and only
+*       for objects that show it: RelVerify and Toggle buttons with their
+*       own background, and lists (row hover).
 *
 *   INPUTS
-*       Object pointer; declared get only.
+*       Object pointer; get only.
 *
 *   NOTES
-*       There is no matching constructor, setter or getter behavior. Setter tags
-*       can still reach Notify. The declaration alone does not provide the named
-*       capability.
+*       MUIA_Window_NeedsMouseObject is not implemented, so with no hover
+*       background set this stays NULL.
 *
 */
 /****** Window.mui/MUIA_Window_NeedsMouseObject ************
@@ -1170,6 +1173,7 @@ struct MUI_WindowData
     Object *wd_MUIGadget;
 
     Object *wd_HelpObject;
+    Object *wd_MouseObject;     /* the hovered object (MADF2_HOVERED) */
     APTR wd_HelpBubble;
     WORD wd_HelpTicker;
 
@@ -2816,6 +2820,85 @@ static __attribute__((noinline)) BOOL UpdatePointer(Object *oWin,
     return TRUE;
 }
 
+/* Hover (MUICFG_Background_Hover): an object that shows a hover
+ * background, a button (MADF2_HOVER) or a list (MADF2_HOVERROWS) */
+static BOOL HoverUnderCheck(Object *obj)
+{
+    struct MUI_AreaData *ad = muiAreaData(obj);
+
+    return (ad->mad_Flags2 & (MADF2_HOVER | MADF2_HOVERROWS))
+        && !(ad->mad_Flags & MADF_DISABLED);
+}
+
+/* Redraw obj for its hover state: a list redraws only its hovered row
+ * (x,y -1,-1 when it loses the hover) */
+static void RedrawHover(Object *obj, LONG x, LONG y)
+{
+    if (muiAreaData(obj)->mad_Flags2 & MADF2_HOVERROWS)
+        List_Hover(obj, x, y, TRUE);
+    else
+        MUI_Redraw(obj, MADF_DRAWOBJECT);
+}
+
+/* Make obj (or NULL) the window's mouse object. Only the old and the new
+ * object are redrawn, and only when the object changes; on the same list
+ * only the row may change. */
+static void SetMouseObject(struct MUI_WindowData *data, Object *obj,
+    LONG x, LONG y)
+{
+    Object *old = data->wd_MouseObject;
+
+    if (obj == old)
+    {
+        if (obj && (muiAreaData(obj)->mad_Flags2 & MADF2_HOVERROWS))
+            List_Hover(obj, x, y, TRUE);
+        return;
+    }
+    data->wd_MouseObject = obj;
+    if (old)
+    {
+        muiAreaData(old)->mad_Flags2 &= ~MADF2_HOVERED;
+        RedrawHover(old, -1, -1);
+    }
+    if (obj)
+    {
+        muiAreaData(obj)->mad_Flags2 |= MADF2_HOVERED;
+        RedrawHover(obj, x, y);
+    }
+}
+
+void ZuneWindowMouseObjectGone(Object *window, Object *obj)
+{
+    struct MUI_WindowData *data = muiWindowData(window);
+
+    muiAreaData(obj)->mad_Flags2 &= ~MADF2_HOVERED;
+    if (data->wd_MouseObject == obj)
+        data->wd_MouseObject = NULL;
+    if (muiAreaData(obj)->mad_Flags2 & MADF2_HOVERROWS)
+        List_Hover(obj, -1, -1, FALSE);
+}
+
+/* The mouse object from a pointer move, called only while a hover
+ * background is set. Not inlined: HandleInputEvent's frame is under
+ * every event's handlers. */
+static __attribute__((noinline)) void UpdateMouseObject(
+    struct MUI_WindowData *data, LONG x, LONG y)
+{
+    Object *cur = data->wd_MouseObject;
+
+    /* shortcut: while the pointer stays in the hovered object's box the
+     * tree is not walked, so a hover object nested in it is missed; walk
+     * every move if such nesting shows up */
+    if (cur && x >= _left(cur) && x <= _right(cur)
+        && y >= _top(cur) && y <= _bottom(cur))
+    {
+        SetMouseObject(data, cur, x, y);
+        return;
+    }
+    SetMouseObject(data, ObjectUnderPointer(data, data->wd_RootObject, x, y,
+        HoverUnderCheck), x, y);
+}
+
 /* The test for a context menu under the pointer (ObjectUnderPointer
  * has checked that the object is drawn): the same walk as for the help
  * bubble and the pointer shape, which before had a copy of its own */
@@ -3074,6 +3157,7 @@ BOOL HandleWindowEvent(Object *oWin, struct MUI_WindowData *data,
     case IDCMP_INACTIVEWINDOW:
         KillHelpBubble(data, oWin, TRUE);
         WindowZMenuClose(data);
+        SetMouseObject(data, NULL, 0, 0);
         if (data->wd_ActiveObject)
         {
             data->wd_OldActive = data->wd_ActiveObject;
@@ -3779,6 +3863,9 @@ static void HandleInputEvent(Object *win, struct MUI_WindowData *data,
         iWin = event->IDCMPWindow;
         if (!UpdatePointer(win, data, event->MouseX, event->MouseY, &cursor))
             goto finished;
+        /* With no hover background (the default) this is the only cost */
+        if (*muiGlobalInfo(win)->mgi_Prefs->hover_background)
+            UpdateMouseObject(data, event->MouseX, event->MouseY);
 
         if (ObjectUnderPointer(data, data->wd_RootObject,
                 event->MouseX, event->MouseY, ContextMenuUnderPointerCheck))
@@ -4758,6 +4845,9 @@ IPTR Window__OM_GET(struct IClass *cl, Object *obj, struct opGet *msg)
     {
     case MUIA_WindowObject:
         v = (IPTR)obj;
+        break;
+    case MUIA_Window_MouseObject:
+        v = (IPTR)data->wd_MouseObject;
         break;
     case MUIA_Window_Menustrip:
         v = (IPTR)(data->wd_ChildMenustrip ? data->wd_ChildMenustrip

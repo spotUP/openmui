@@ -399,6 +399,7 @@ const static struct def_strval DefStrValues[] = {
     {MUICFG_Pen_Fill, FIELD(mui_pens[MPEN_FILL]), ""},
     {MUICFG_Pen_Mark, FIELD(mui_pens[MPEN_MARK]), ""},
     {MUICFG_Theme, NOFIELD, ""},
+    {MUICFG_Background_Hover, FIELD(hover_background), ""},
     {MUICFG_Keyboard_Press, FIELD(muikeys[MUIKEY_PRESS]) | KEYFIELD, "-upstroke return"},
     {MUICFG_Keyboard_Toggle, FIELD(muikeys[MUIKEY_TOGGLE]) | KEYFIELD, "-repeat space"},
     {MUICFG_Keyboard_Up, FIELD(muikeys[MUIKEY_UP]) | KEYFIELD, "-repeat up"},

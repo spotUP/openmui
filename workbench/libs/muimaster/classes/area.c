@@ -2338,7 +2338,7 @@ static __attribute__((noinline, optimize("no-function-cse"))) UBYTE Area_Draw_ha
      * selected background; others keep their parent's. */
     if (!(data->mad_Flags & MADF_SELECTED) ||
             !(data->mad_Flags & MADF_SHOWSELSTATE) || !data->mad_Background)
-        background = data->mad_Background;
+        background = AREA_HOVER(data, data->mad_Background);
     else
         background = AREA_SELBACK(data);
 
@@ -2762,6 +2762,8 @@ static __attribute__((noinline)) void area_draw_plain(Object *obj,
     if (bg && (f & (MADF_SELECTED | MADF_SHOWSELSTATE))
         == (MADF_SELECTED | MADF_SHOWSELSTATE))
         bg = AREA_SELBACK(data);
+    else
+        bg = AREA_HOVER(data, bg);
     pen = -1;
     if (bg) {
         if (bg->type == IST_COLOR)
@@ -3163,7 +3165,7 @@ static IPTR area_draw_background(Object *obj, struct MUI_AreaData *data,
         state = IDS_SELECTED;
     } else {
         /*      D(bug("Area_DrawBackground(%p): normal bg\n", obj)); */
-        bg = data->mad_Background;
+        bg = AREA_HOVER(data, data->mad_Background);
         state = IDS_NORMAL;
     }
 
@@ -3438,6 +3440,18 @@ static IPTR Area__MUIM_Setup(struct IClass *cl, Object *obj,
             (data->mad_InputMode != MUIV_InputMode_None)) {
         data->mad_Live->SelBack =
             zune_imspec_setup(MUII_SelectedBack, muiRenderInfo(obj));
+
+        /* The hover background (MUICFG_Background_Hover), only for a
+         * button with its own background, like the selected one. "" (the
+         * default) sets up nothing, so the window never tracks it. */
+        if ((data->mad_InputMode == MUIV_InputMode_RelVerify
+                || data->mad_InputMode == MUIV_InputMode_Toggle)
+            && data->mad_Background
+            && *muiGlobalInfo(obj)->mgi_Prefs->hover_background
+            && (data->mad_Live->HoverBack = zune_imspec_setup(
+                (IPTR)muiGlobalInfo(obj)->mgi_Prefs->hover_background,
+                muiRenderInfo(obj))))
+            data->mad_Flags2 |= MADF2_HOVER;
     }
 
     if (data->mad_InputMode != MUIV_InputMode_None || AREA_CONTEXTMENU(data)) {
@@ -3557,6 +3571,9 @@ static IPTR Area__MUIM_Cleanup(struct IClass *cl, Object *obj,
             (data->mad_InputMode != MUIV_InputMode_None)) {
         zune_imspec_cleanup(data->mad_Live->SelBack);
         data->mad_Live->SelBack = NULL;
+        zune_imspec_cleanup(data->mad_Live->HoverBack);
+        data->mad_Live->HoverBack = NULL;
+        data->mad_Flags2 &= ~MADF2_HOVER;
     }
     if (data->mad_Flags & MADF_OWNBG) {
         zune_imspec_cleanup(data->mad_Background);
@@ -3603,6 +3620,7 @@ static IPTR Area__MUIM_Show(struct IClass *cl, Object *obj,
     if (data->mad_Flags & MADF_SHOWSELSTATE &&
             data->mad_InputMode != MUIV_InputMode_None) {
         zune_imspec_show(AREA_SELBACK(data), obj);
+        zune_imspec_show(AREA_HOVERBACK(data), obj);
     }
 
     return TRUE;
@@ -3645,7 +3663,11 @@ static IPTR Area__MUIM_Hide(struct IClass *cl, Object *obj,
     if (data->mad_Flags & MADF_SHOWSELSTATE &&
             data->mad_InputMode != MUIV_InputMode_None) {
         zune_imspec_hide(AREA_SELBACK(data));
+        zune_imspec_hide(AREA_HOVERBACK(data));
     }
+    /* A hidden object can not stay the window's mouse object */
+    if (data->mad_Flags2 & MADF2_HOVERED)
+        ZuneWindowMouseObjectGone(_win(obj), obj);
 
     if (data->mad_Live && AREA_CONTEXTZMENU(data->mad_Live)) {
         zune_close_menu(data->mad_Live->x->ContextZMenu);
