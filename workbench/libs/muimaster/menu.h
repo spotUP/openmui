@@ -12,9 +12,12 @@ struct Window;
 struct ZMenu;
 struct NewMenu *zune_build_submenu(Object *parent);
 
-struct ZMenu *zune_open_menu(struct Window *wnd, struct NewMenu *newmenu);
+/* obj: a shown object on the menu's screen whose render info draws the
+ * skin's MUI 4 menu art; NULL draws the stock menu */
+struct ZMenu *zune_open_menu(struct Window *wnd, struct NewMenu *newmenu,
+    Object *obj);
 struct ZMenu *zune_open_menu_at(struct Window *wnd, struct NewMenu *newmenu,
-    LONG x, LONG y);
+    LONG x, LONG y, Object *obj);
 void zune_mouse_update(struct ZMenu *menu, int left_down);
 /* returns the user data of the selected entry */
 int zune_poll_menu(struct ZMenu *menu, struct MenuItem **selected);

@@ -20,6 +20,9 @@
 #include "support.h"
 #include "menu.h"
 #include "datatypescache.h"
+#include "imspec.h"
+#include "frame.h"
+#include "prefs.h"
 #include <proto/muimaster.h>
 
 extern struct Library *MUIMasterBase;
@@ -153,6 +156,11 @@ struct MenuHandlerData
     UWORD firstmenupick;
     UWORD lastmenupick;
     BOOL active;
+    /* The skin's MUI 4 menu art, drawn with obj's render info: back
+     * (0xd3, MUII_MenuBack) is NULL for the stock look */
+    Object *obj;
+    struct MUI_ImageSpec_intern *back;
+    struct MUI_ImageSpec_intern *actback; /* 0xca, MUII_MenuActiveBack */
 };
 
 /* this #defines are taken from workbench/libs/gadtools/menus.c!! */
@@ -197,6 +205,8 @@ static void RenderItem(struct MenuItem *item, WORD itemtype,
     struct Rectangle *box, struct MenuHandlerData *mhd);
 
 static void RenderMenuBG(struct Window *win, struct MenuHandlerData *mhd);
+static void MenuArtEntry(struct MenuHandlerData *mhd, struct Window *win,
+    BOOL active, WORD x1, WORD y1, WORD x2, WORD y2);
 static void RenderCheckMark(struct MenuItem *item, WORD itemtype,
     struct MenuHandlerData *mhd);
 static void RenderAmigaKey(struct MenuItem *item, WORD itemtype,
@@ -483,6 +493,14 @@ static void HighlightMenuTitle(struct Menu *menu,
         WORD y2 = mhd->scr->BarHeight - 1;
 #endif
 
+        if (mhd->back)
+        {
+            menu->Flags ^= HIGHITEM;
+            MenuArtEntry(mhd, mhd->menubarwin, menu->Flags & HIGHITEM,
+                x1, y1, x2, y2);
+            RenderMenuTitle(menu, mhd);
+            return;
+        }
 #if MENUS_AMIGALOOK
         SetDrMd(rp, COMPLEMENT);
         RectFill(rp, x1, y1, x2, y2);
@@ -1137,9 +1155,48 @@ static void RenderItem(struct MenuItem *item, WORD itemtype,
 }
 
 
+/* Draw spec, or the MUI 4 menu picture frame (0xcb) when spec is NULL,
+ * into the menu window win; patterns start at the window's corner.
+ * FALSE when there is no picture frame to draw. */
+static BOOL MenuArt(struct MenuHandlerData *mhd, struct Window *win,
+    struct MUI_ImageSpec_intern *spec, WORD x1, WORD y1, WORD x2, WORD y2)
+{
+    struct MUI_RenderInfo *mri = muiRenderInfo(mhd->obj);
+    struct RastPort *saverp = mri->mri_RastPort;
+    BOOL drawn = TRUE;
+
+    mri->mri_RastPort = win->RPort;
+    if (spec)
+        zune_imspec_draw_at(spec, mri, x1, y1, x2 - x1 + 1, y2 - y1 + 1,
+            x1, y1, 0, 0, 0);
+    else
+        drawn = zune_draw_picture_frame(mhd->obj,
+            &muiGlobalInfo(mhd->obj)->mgi_Prefs->frames[MUIV_Frame_Menu], 0,
+            x1, y1, x2 - x1 + 1, y2 - y1 + 1);
+    mri->mri_RastPort = saverp;
+    return drawn;
+}
+
+/* An entry or title (un)highlighted on the menu art: its background, then
+ * the caller draws its contents again */
+static void MenuArtEntry(struct MenuHandlerData *mhd, struct Window *win,
+    BOOL active, WORD x1, WORD y1, WORD x2, WORD y2)
+{
+    MenuArt(mhd, win, (active && mhd->actback) ? mhd->actback : mhd->back,
+        x1, y1, x2, y2);
+}
+
 static void RenderMenuBG(struct Window *win, struct MenuHandlerData *mhd)
 {
     struct RastPort *rp = win->RPort;
+
+    if (mhd->back)
+    {
+        MenuArt(mhd, win, mhd->back, 0, 0, win->Width - 1, win->Height - 1);
+        /* No picture frame: the stock border below */
+        if (MenuArt(mhd, win, NULL, 0, 0, win->Width - 1, win->Height - 1))
+            return;
+    }
 
 #if MENUS_AMIGALOOK
     WORD borderx = mhd->scr->MenuHBorder / 2;
@@ -1156,8 +1213,9 @@ static void RenderMenuBG(struct Window *win, struct MenuHandlerData *mhd)
 #else
     SetABPenDrMd(rp, mhd->dri->dri_Pens[BACKGROUNDPEN], 0, JAM1);
 #endif
-    RectFill(rp, borderx,
-        bordery, win->Width - 1 - borderx, win->Height - 1 - bordery);
+    if (!mhd->back)
+        RectFill(rp, borderx,
+            bordery, win->Width - 1 - borderx, win->Height - 1 - bordery);
 
     /* Black border frame */
 
@@ -1396,6 +1454,13 @@ static void HighlightItem(struct MenuItem *item, WORD itemtype,
             break;
 
         case HIGHCOMP:
+            if (mhd->back)
+            {
+                MenuArtEntry(mhd, win, item->Flags & HIGHITEM, x1, y1, x2,
+                    y2);
+                RenderItem(item, itemtype, box, mhd);
+                break;
+            }
 #if MENUS_AMIGALOOK
             SetDrMd(rp, COMPLEMENT);
             RectFill(rp, x1, y1, x2, y2);
@@ -1593,7 +1658,7 @@ static void PopupCascade(struct ZMenu *menu)
     if (menu->child) zune_close_menu(menu->child);
     menu->child = zune_open_menu_at(mhd->win, items,
         mhd->submenuwin->LeftEdge + mhd->submenuwin->Width - 4,
-        mhd->submenuwin->TopEdge + mhd->activesubitem->TopEdge);
+        mhd->submenuwin->TopEdge + mhd->activesubitem->TopEdge, mhd->obj);
     menu->child_owner = menu->child ? owner : NULL;
     FreeVec(items);
 }
@@ -1665,13 +1730,25 @@ static void MenuImages(struct MenuHandlerData *mhd, struct MenuItem *items)
     }
 }
 
-struct ZMenu *zune_open_menu(struct Window *wnd, struct NewMenu *newmenu)
+struct ZMenu *zune_open_menu(struct Window *wnd, struct NewMenu *newmenu,
+    Object *obj)
 {
-    return zune_open_menu_at(wnd, newmenu, -1, -1);
+    return zune_open_menu_at(wnd, newmenu, -1, -1, obj);
+}
+
+/* The skin sets menu art: the 0xcb picture frame, or a 0xd3 background
+ * other than its stock default (configdata.c) */
+static BOOL MenuArtSet(Object *obj)
+{
+    struct ZunePrefsNew *prefs = muiGlobalInfo(obj)->mgi_Prefs;
+    CONST_STRPTR back = prefs->imagespecs[MUII_MenuBack];
+
+    return prefs->frames[MUIV_Frame_Menu].type >= FST_CUSTOM1 ||
+        (back && strcmp(back, "0:130") != 0);
 }
 
 struct ZMenu *zune_open_menu_at(struct Window *wnd, struct NewMenu *newmenu,
-    LONG x, LONG y)
+    LONG x, LONG y, Object *obj)
 
 {
     struct TagItem tags[] = {
@@ -1737,6 +1814,19 @@ struct ZMenu *zune_open_menu_at(struct Window *wnd, struct NewMenu *newmenu,
     zmenu->mhd.scrmousex = zmenu->mhd.scr->MouseX;
     zmenu->mhd.scrmousey = zmenu->mhd.scr->MouseY;
     zmenu->mhd.firstmenupick = MENUNULL;
+    if (obj && muiRenderInfo(obj) && MenuArtSet(obj))
+    {
+        zmenu->mhd.obj = obj;
+        zmenu->mhd.back = zune_imspec_setup(MUII_MenuBack, muiRenderInfo(obj));
+        if (zmenu->mhd.back)
+        {
+            zune_imspec_show(zmenu->mhd.back, obj);
+            zmenu->mhd.actback =
+                zune_imspec_setup(MUII_MenuActiveBack, muiRenderInfo(obj));
+            if (zmenu->mhd.actback)
+                zune_imspec_show(zmenu->mhd.actback, obj);
+        }
+    }
 
     MakeMenuBarWin(&zmenu->mhd);
     if (!zmenu->mhd.menubarwin)
@@ -1835,6 +1925,16 @@ void zune_close_menu(struct ZMenu *zmenu)
     KillMenuBarWin(&zmenu->mhd);
     KillMenuWin(&zmenu->mhd);
     KillSubMenuWin(&zmenu->mhd);
+    if (zmenu->mhd.actback)
+    {
+        zune_imspec_hide(zmenu->mhd.actback);
+        zune_imspec_cleanup(zmenu->mhd.actback);
+    }
+    if (zmenu->mhd.back)
+    {
+        zune_imspec_hide(zmenu->mhd.back);
+        zune_imspec_cleanup(zmenu->mhd.back);
+    }
 
     while (zmenu->mhd.images)
     {
