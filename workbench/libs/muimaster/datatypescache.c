@@ -258,7 +258,7 @@ static ULONG *png_decode(CONST_STRPTR name, UWORD *pw, UWORD *ph)
     UBYTE *buf = NULL, *p, *end, *raw = NULL, *row, *prev;
     ULONG *out = NULL, *o, pal[256], w = 0, h = 0, idat = 0, len, rb, x, y, i;
     UWORD key[3] = { 0, 0, 0 };
-    UBYTE d = 0, ct = 0, ch, bpp, trns = 0, ok = 0;
+    UBYTE d = 0, ct = 0, ch, bpp, trns = 0, ok = 0, hdr[8];
     LONG size;
     BPTR fh;
 
@@ -266,7 +266,9 @@ static ULONG *png_decode(CONST_STRPTR name, UWORD *pw, UWORD *ph)
     fh = Open(name, MODE_OLDFILE);
     me->pr_WindowPtr = oldwin;
     if (!fh) return NULL;
-    if (Seek(fh, 0, OFFSET_END) >= 0 && (size = Seek(fh, 0, OFFSET_BEGINNING)) > 8 + 25
+    /* the signature first: any other picture costs one 8-byte Read here */
+    if (Read(fh, hdr, 8) == 8 && !memcmp(hdr, sig, 8)
+        && Seek(fh, 0, OFFSET_END) >= 0 && (size = Seek(fh, 0, OFFSET_BEGINNING)) > 8 + 25
         && (buf = AllocVec(size, MEMF_ANY)) && Read(fh, buf, size) == size
         && !memcmp(buf, sig, 8))
         ok = 1;
