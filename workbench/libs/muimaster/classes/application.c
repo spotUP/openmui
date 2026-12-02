@@ -3597,6 +3597,7 @@ static IPTR Application__MUIM_SetConfigItem(struct IClass *cl, Object *obj,
             case MUICFG_Window_Positions:
             case MUICFG_Window_Redraw:
             case MUICFG_Window_Refresh:
+            case MUICFG_Window_Buffered:
             case MUICFG_Radio_HSpacing:
             case MUICFG_Radio_VSpacing:
             case MUICFG_Group_HSpacing:

@@ -1165,6 +1165,8 @@ static __attribute__((noinline)) void area_active_outline(Object *obj)
     SetDrPt(rp, oldDrPt);
     SetBPen(rp, oldBPen);
     SetDrMd(rp, oldDrMd);
+    ZuneBufferSync(muiRenderInfo(obj), x1, y1, x2 - x1 + 1, y2 - y1 + 1,
+        TRUE);
 }
 
 /* The outline erased: four one-pixel strips of the parent's background
@@ -1189,6 +1191,7 @@ static void area_active_erase(Object *obj)
         zune_draw_background(parent, x, y, i & 1 ? 1 : width,
             i & 1 ? height : 1, x, y, 0);
     }
+    ZuneBufferSync(muiRenderInfo(obj), x1, y1, width, height, TRUE);
 }
 
 /* Construct Notify, establish visual/input defaults and parse

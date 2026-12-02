@@ -318,6 +318,7 @@ const static struct def_ulval DefULValues[] = {
      * covered contents of applications that draw outside MUIM_Draw
      * (AmiPG_MUI's keyboard) and repaints slower */
     PREF_DEFAULT(MUICFG_Window_Refresh, WINDOW_REFRESH_SMART, window_refresh),
+    PREF_DEFAULT(MUICFG_Window_Buffered, FALSE, window_buffered),
     PREF_DEFAULT(MUICFG_Radio_HSpacing, 4, radiobutton_hspacing),
     PREF_DEFAULT(MUICFG_Radio_VSpacing, 1, radiobutton_vspacing),
     PREF_DEFAULT(MUICFG_Group_HSpacing, 6, group_hspacing),

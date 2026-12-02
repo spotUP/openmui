@@ -78,9 +78,8 @@
 *       outline preview. Both paths modify weights and invoke parent Layout
 *       during dragging. The full-display path surrounds layout with Hide and
 *       Show. Outline mode clears the parent background and draws sibling
-*       frames, with crosses for resizable objects. Its attempted separator
-*       redraw passes MADF_DRAWOBJECT as a method identifier rather than
-*       invoking MUIM_Draw. Quiet has no effect on either mode.
+*       frames, with crosses for resizable objects. It then redraws the
+*       separator itself with MUI_Redraw. Quiet has no effect on either mode.
 *       Use the normal window-handler lifecycle; Cleanup does not implement drag
 *       cancellation or restore weights. Draw calls Area, paints a three-pixel
 *       separator with reversed edge pens while dragging (nothing when Quiet),
@@ -877,7 +876,7 @@ static void recalc_weights_all(struct IClass *cl, Object *obj, WORD mouse)
  * Recalculate all or neighbor weights according to clicked state; return
  * when not clicked. Relayout and redraw parent using live-object or outline
  * preference, ignoring method results. Requires stable parent/list/render
- * context. Outline path issues MADF_DRAWOBJECT as a method ID; no ownership
+ * context. Outline path redraws the separator with MUI_Redraw; no ownership
  * or cancellation rollback.
  */
 static void handle_move(struct IClass *cl, Object *obj, WORD mouse)
@@ -916,7 +915,7 @@ static void handle_move(struct IClass *cl, Object *obj, WORD mouse)
         /* relayout with new weights */
         DoLayoutMethod(_parent(obj));
 
-        DoMethod(obj, MADF_DRAWOBJECT);
+        MUI_Redraw(obj, MADF_DRAWOBJECT);
 
         /* for each child, draw a black frame */
         object_state = (Object *) data->objs->lh_Head;
@@ -928,6 +927,9 @@ static void handle_move(struct IClass *cl, Object *obj, WORD mouse)
 
             draw_object_frame(obj, sibling, is_fixed_size(data, sibling));
         }
+        ZuneBufferSync(muiRenderInfo(obj), _left(_parent(obj)),
+            _top(_parent(obj)), _width(_parent(obj)), _height(_parent(obj)),
+            TRUE);
     }
 }
 

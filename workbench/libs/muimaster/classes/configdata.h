@@ -166,6 +166,8 @@
 #define MUICFG_Pen_Text                 0x511
 #define MUICFG_Pen_Fill                 0x512
 #define MUICFG_Pen_Mark                 0x513
+/* OpenMUI: BOOL, draw windows into an off-screen buffer (default off) */
+#define MUICFG_Window_Buffered          0x515
 
 #define MUICFG_CustomFrame_1            0x600
 #define MUICFG_CustomFrame_2            0x601

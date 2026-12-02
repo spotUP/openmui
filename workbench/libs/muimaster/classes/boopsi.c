@@ -210,6 +210,9 @@ IPTR Boopsi__OM_SET(struct IClass *cl, Object *obj, struct opSet *msg)
                     _window(obj), NULL, msg->ops_AttrList))
                 RefreshGList((struct Gadget *)data->boopsi_object,
                     _window(obj), NULL, 1);
+            if (_flags(obj) & MADF_CANDRAW)
+                ZuneBufferSync(muiRenderInfo(obj), _left(obj), _top(obj),
+                    _width(obj), _height(obj), FALSE);
             if (no_notify)
                 SetAttrs(data->boopsi_object, ICA_TARGET, ICTARGET_IDCMP,
                     TAG_DONE);
@@ -408,8 +411,15 @@ IPTR Boopsi__MUIM_Draw(struct IClass *cl, Object *obj,
     if (!(msg->flags & (MADF_DRAWOBJECT | MADF_DRAWUPDATE)))
         return 1;
     if (data->boopsi_object)
+    {
+        /* As Prop: Intuition renders into the window, not the buffer */
+        ZuneBufferSync(muiRenderInfo(obj), _left(obj), _top(obj),
+            _width(obj), _height(obj), TRUE);
         RefreshGList((struct Gadget *)data->boopsi_object, _window(obj),
             NULL, 1);
+        ZuneBufferSync(muiRenderInfo(obj), _left(obj), _top(obj),
+            _width(obj), _height(obj), FALSE);
+    }
     return 1;
 }
 

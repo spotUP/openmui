@@ -1846,6 +1846,7 @@ static void WindowArrowStop(Object *oWin, struct MUI_WindowData *data);
  */
 static void UndisplayWindow(Object *obj, struct MUI_WindowData *data);
 static void WindowZMenuClose(struct MUI_WindowData *data);
+static void FreeBackbuffer(struct MUI_WindowData *data);
 /* The index of obj in the cycle chain, -1 if it is not there (NULL never
  * is) */
 static LONG ChainIndex(struct MUI_WindowData *data, Object *obj);
@@ -2240,6 +2241,7 @@ static void UndisplayWindow(Object *obj, struct MUI_WindowData *data)
         RemoveAppWindow(data->wd_AppWindow);
         data->wd_AppWindow = NULL;
     }
+    FreeBackbuffer(data);
     data->wd_RenderInfo.mri_Window = NULL;
     data->wd_RenderInfo.mri_VertProp = NULL;
     data->wd_RenderInfo.mri_HorizProp = NULL;
@@ -5167,35 +5169,78 @@ static void WindowMinMax(Object *obj, struct MUI_WindowData *data)
 }
 
 
-/* Initialize a buffer RastPort and assign its bitmap only if a buffer
- * bitmap already exists. Bitmap allocation code is disabled. Borrow
- * instance state and return no status; this helper does not currently
- * enable buffering by itself.
+/* Free the window's back buffer bitmap, if any. Drawing must have stopped
+ * (closing, or before a new buffer is installed). */
+static void FreeBackbuffer(struct MUI_WindowData *data)
+{
+    if (data->wd_RenderInfo.mri_BufferBM)
+    {
+        struct Layer *l = data->wd_RenderInfo.mri_Tail->BufferRP.Layer;
+
+        WaitBlit();
+        if (l)
+        {
+            struct Layer_Info *li = l->LayerInfo;
+
+            DeleteLayer(0, l);
+            DisposeLayerInfo(li);
+            data->wd_RenderInfo.mri_Tail->BufferRP.Layer = NULL;
+        }
+        FreeBitMap(data->wd_RenderInfo.mri_BufferBM);
+        data->wd_RenderInfo.mri_BufferBM = NULL;
+    }
+}
+
+/* With the Buffered window setting on, allocate an off-screen bitmap the
+ * objects draw into; MUI_Redraw blits each drawn object to the window, so
+ * a redraw never shows its intermediate background fill. The bitmap is
+ * the screen's size, so a window resize never outgrows it. Without the
+ * setting, or when the bitmap cannot be allocated, drawing goes straight
+ * to the window as before.
  */
 static void InstallBackbuffer(struct IClass *cl, Object *obj)
 {
     struct MUI_WindowData *data = INST_DATA(cl, obj);
-#if 0
     struct Window *win = data->wd_RenderInfo.mri_Window;
 
+    FreeBackbuffer(data);
+    if (!win || !data->wd_RenderInfo.mri_Tail
+        || !muiGlobalInfo(obj)->mgi_Prefs->window_buffered)
+        return;
+
     data->wd_RenderInfo.mri_BufferBM =
-        AllocBitMap(win->Width, win->Height, win->RPort->BitMap->Depth,
-        0, win->RPort->BitMap);
-#endif
+        AllocBitMap(MAX(win->Width, win->WScreen->Width),
+        MAX(win->Height, win->WScreen->Height),
+        GetBitMapAttr(win->RPort->BitMap, BMA_DEPTH), 0, win->RPort->BitMap);
     if (data->wd_RenderInfo.mri_BufferBM)
     {
-/*        D(bug("install_backbuffer : allocated bitmap %dx%dx%d " */
-/*            "with friend %p\n", */
-/*            win->Width, win->Height, win->RPort->BitMap->Depth, */
-/*            win->RPort->BitMap)); */
-        InitRastPort(&data->wd_RenderInfo.mri_Tail->BufferRP);
-        data->wd_RenderInfo.mri_Tail->BufferRP.BitMap =
-            data->wd_RenderInfo.mri_BufferBM;
+        struct RastPort *rp = &data->wd_RenderInfo.mri_Tail->BufferRP;
+        struct Layer_Info *li = NewLayerInfo();
+        struct Layer *l = NULL;
+
+        InitRastPort(rp);
+        rp->BitMap = data->wd_RenderInfo.mri_BufferBM;
+        /* A layer over the whole bitmap clips buffer drawing to the bitmap
+         * and to the MUI clip stack (ZuneAddClipRegion installs each region
+         * here as well): a layerless RastPort clips nothing, so scrolled
+         * virtgroup children wrote past the bitmap (audit R1) */
+        if (li)
+            l = CreateUpfrontLayer(li, rp->BitMap, 0, 0,
+                GetBitMapAttr(rp->BitMap, BMA_WIDTH) - 1,
+                GetBitMapAttr(rp->BitMap, BMA_HEIGHT) - 1, LAYERSIMPLE, NULL);
+        if (!l)
+        {
+            /* Unclipped buffer is unsafe: draw to the window instead */
+            if (li)
+                DisposeLayerInfo(li);
+            FreeBitMap(data->wd_RenderInfo.mri_BufferBM);
+            data->wd_RenderInfo.mri_BufferBM = NULL;
+            return;
+        }
+        rp->Layer = l;
     }
 }
 
-/* (DeinstallBackbuffer is gone: no buffer bitmap is ever allocated, see
- * InstallBackbuffer above, so there was never one to free at closing) */
 /*
  * Called after window is opened or resized.
  * An expose event is already queued, it will trigger

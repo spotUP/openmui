@@ -587,6 +587,9 @@ IPTR Prop__OM_SET(struct IClass *cl, Object *obj, struct opSet *msg)
                     data->entries), TAG_DONE))
             RefreshGList((struct Gadget *)data->prop_object, _window(obj),
                 NULL, 1);
+        if (!data->usewinborder)
+            ZuneBufferSync(muiRenderInfo(obj), _left(obj), _top(obj),
+                _width(obj), _height(obj), FALSE);
     }
 
     return DoSuperMethodA(cl, obj, (Msg) msg);
@@ -895,6 +898,9 @@ IPTR Prop__MUIM_Show(struct IClass *cl, Object *obj, struct MUIP_Show *msg)
                 RefreshGList((struct Gadget *)data->prop_object,
                     _window(obj), NULL, 1);
             }
+            if (!data->usewinborder)
+                ZuneBufferSync(muiRenderInfo(obj), _left(obj), _top(obj),
+                    _width(obj), _height(obj), FALSE);
         }
     }
 
@@ -922,8 +928,17 @@ IPTR Prop__MUIM_Draw(struct IClass *cl, Object *obj,
         return 1;
 
     if (data->prop_object)
+    {
+        /* Intuition draws the gadget into the window: show the buffered
+         * frame and background under it first, then keep the result in the
+         * buffer for MUI_Redraw's blit */
+        ZuneBufferSync(muiRenderInfo(obj), _left(obj), _top(obj),
+            _width(obj), _height(obj), TRUE);
         RefreshGList((struct Gadget *)data->prop_object, _window(obj), NULL,
             1);
+        ZuneBufferSync(muiRenderInfo(obj), _left(obj), _top(obj),
+            _width(obj), _height(obj), FALSE);
+    }
     return 1;
 }
 

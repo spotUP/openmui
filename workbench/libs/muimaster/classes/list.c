@@ -2509,7 +2509,8 @@ IPTR List__MUIM_Draw(struct IClass *cl, Object *obj, struct MUIP_Draw *msg)
     BOOL scroll_caused_damage = FALSE;
     struct MUI_ImageSpec_intern *highlight;
     IPTR ret = (IPTR)0;
-    LONG entries_height, entries_bottom;
+    LONG entries_bottom;
+    LONG fill_bottom = -1;  /* last pixel row the background below the rows reaches */
 
     D(bug("[Zune:List] %s()\n", __func__);)
 
@@ -2559,11 +2560,19 @@ IPTR List__MUIM_Draw(struct IClass *cl, Object *obj, struct MUIP_Draw *msg)
     /* Calc the numbers of entries visible */
     CalcVertVisible(cl, obj);
 
-    entries_height = _mheight(area);
     entries_bottom = _mbottom(area);
 
+    /* A full draw fills only the strip above the rows (title, centring
+     * gap) here; each row gets its background just before it is drawn and
+     * the area below the last row after them, so the list never shows
+     * empty as a whole between the fill and the rows (the flicker) */
     if ((msg->flags & MADF_DRAWUPDATE) == 0 || data->update == UPDATEMODE_ALL)
-        List_Backfill(obj, data, _mtop(area), entries_height);
+    {
+        if (data->entries_top_pixel > _mtop(area))
+            List_Backfill(obj, data, _mtop(area),
+                MIN(data->entries_top_pixel, entries_bottom + 1) - _mtop(area));
+        fill_bottom = entries_bottom;
+    }
 
     /* A full repaint or a scroll clips at once, as it nearly always
      * draws a cut-off last row: a clip installed later would wait for
@@ -2658,7 +2667,8 @@ IPTR List__MUIM_Draw(struct IClass *cl, Object *obj, struct MUIP_Draw *msg)
         if (bottom > entries_bottom)
             List_NeedClip(obj, data, &clip);
 
-        List_Backfill(obj, data, top, bottom - top + 1);
+        /* the uncovered rows get their background one by one below */
+        fill_bottom = MIN(bottom, entries_bottom);
         exposed_start = start;
         exposed_end = end;
         scrolling = TRUE;
@@ -2681,13 +2691,13 @@ IPTR List__MUIM_Draw(struct IClass *cl, Object *obj, struct MUIP_Draw *msg)
         BOOL back;
 
         if (full)
-            back = FALSE;
+            back = TRUE;
         else if (scrolling)
         {
-            back = (entry->flags & ENTRY_RENDER) != 0;
+            back = (entry->flags & ENTRY_RENDER) != 0
+                || (entry_pos >= exposed_start && entry_pos < exposed_end);
             if (!back && !(entry->flags & ENTRY_SELECTED)
-                && entry_pos != data->entries_active
-                && (entry_pos < exposed_start || entry_pos >= exposed_end))
+                && entry_pos != data->entries_active)
                 continue;
         }
         else if (data->update == UPDATEMODE_ENTRY)
@@ -2721,7 +2731,7 @@ IPTR List__MUIM_Draw(struct IClass *cl, Object *obj, struct MUIP_Draw *msg)
         {
             /* A masked highlight must not blend with pixels copied
              * from a different phase of the previous highlight. */
-            if (scrolling && !zune_imspec_is_solid(highlight))
+            if ((scrolling || full) && !zune_imspec_is_solid(highlight))
                 List_Backfill(obj, data, y, data->entry_maxheight);
             zune_imspec_draw(highlight, muiRenderInfo(obj),
                 _mleft(area), y, _mwidth(area),
@@ -2746,6 +2756,14 @@ IPTR List__MUIM_Draw(struct IClass *cl, Object *obj, struct MUIP_Draw *msg)
         }
         List_DrawEntry(cl, obj, entry_pos, y, &clip);
         data->entries[entry_pos].flags &= ~ENTRY_RENDER;
+    }
+
+    /* the area below the last row (an empty list: all of it) */
+    if (fill_bottom >= y)
+    {
+        LONG top = MAX(y, _mtop(area));
+        if (fill_bottom >= top)
+            List_Backfill(obj, data, top, fill_bottom - top + 1);
     }
 
     data->update = 0;

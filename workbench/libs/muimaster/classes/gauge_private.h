@@ -21,6 +21,7 @@ struct Gauge_DATA
    struct MUI_ImageSpec_intern *full;  /* MUII_GaugeFull, Setup to Cleanup */
    struct MUI_ImageSpec_intern *empty; /* MUII_GaugeEmpty, NULL when it is
                                         * the plain background pen */
+   LONG drawn;    /* fill length in pixels on screen, -1: none drawn yet */
 };
 
 

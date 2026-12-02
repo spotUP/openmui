@@ -395,3 +395,23 @@ static __attribute__((noinline)) BOOL redraw_outside_clip(Object *obj)
     }
 
 } /* MUI_Redraw */
+
+void ZuneBufferSync(struct MUI_RenderInfo *mri, LONG left, LONG top,
+    LONG width, LONG height, BOOL to_window)
+{
+    struct RastPort *buf, *win;
+
+    if (!mri || !mri->mri_BufferBM || !mri->mri_Window || !mri->mri_Tail)
+        return;
+    /* ClipBlit does not clip a negative origin to the bitmap */
+    if (left < 0) { width += left; left = 0; }
+    if (top < 0) { height += top; top = 0; }
+    if (width < 1 || height < 1)
+        return;
+    buf = &mri->mri_Tail->BufferRP;
+    win = mri->mri_Window->RPort;
+    if (to_window)
+        ClipBlit(buf, left, top, win, left, top, width, height, 0xc0);
+    else
+        ClipBlit(win, left, top, buf, left, top, width, height, 0xc0);
+}
