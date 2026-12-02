@@ -26,7 +26,8 @@ unsigned long png_blend(unsigned long c, unsigned long bg)
  * neighbours goes to pen(); the difference to the pen's real colour is
  * carried on. err holds 6 * (w + 2) shorts. A pen with PNG_PEN_FORCED set
  * was chosen on purpose (a colour kept off the background pen), its error
- * is dropped so the pixels around it do not wash out. */
+ * is dropped so the pixels around it do not wash out. A pixel whose own
+ * pen is within PNG_DITHER_MIN a gun is drawn with it and carries no error. */
 void png_remap(const unsigned long *argb, unsigned long w, unsigned long h,
     unsigned long bg, unsigned char *out, short *err,
     png_pen_fn pen, png_rgb_fn rgb, void *ctx)
@@ -53,6 +54,21 @@ void png_remap(const unsigned long *argb, unsigned long w, unsigned long h,
                 continue;
             }
             c = png_blend(c, bg);
+            /* a pen this close draws solid: dithering a 1-2 pixel frame line
+             * over a near pen only sprinkles dots into it */
+            p = pen(ctx, c, (argb[y * w + x] >> 24) == 255);
+            got = (p & PNG_PEN_FORCED) ? c : rgb(ctx, p);
+            for (k = 0, s = 16; k < 3; k++, s -= 8)
+            {
+                int d = (int)((c >> s) & 255) - (int)((got >> s) & 255);
+                if (d > PNG_DITHER_MIN || d < -PNG_DITHER_MIN)
+                    break;
+            }
+            if (k == 3)
+            {
+                out[y * w + x] = (unsigned char)p;
+                continue;
+            }
             for (k = 0, s = 16; k < 3; k++, s -= 8)
             {
                 v[k] = (int)((c >> s) & 255) + e[k] / 16;
