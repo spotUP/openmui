@@ -136,6 +136,8 @@
 #define MUICFG_Dragndrop_Look           0x94    /* ULONG, solid, ghosted on obj (def), ... */
 #define MUICFG_Background_Page          0x95
 #define MUICFG_Background_ReadList      0x96
+#define MUICFG_Background_GaugeFull     0x99 /* MUI 4 */
+#define MUICFG_Background_GaugeEmpty    0x9a /* MUI 4 */
 #define MUICFG_Image_PopFont            0x9d /* MUI 4 */
 #define MUICFG_String_Cursor            0x400
 #define MUICFG_String_MarkedBackground  0x401

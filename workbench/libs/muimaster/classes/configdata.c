@@ -159,6 +159,9 @@ const static struct spec_cfg DefImspecValues[] =
     /* MUI 4 has a setting for the font popup; MUI 3.9 has none and draws
      * it like the popup arrow (tests/native/imgspec.c), see init_imspecs */
     { MUII_PopFont,       MUICFG_Image_PopFont,         "1:7" },
+    /* MUI 4 gauge images; the defaults draw the MUI 3.9 gauge */
+    { MUII_GaugeFull,     MUICFG_Background_GaugeFull,  "0:131" },
+    { MUII_GaugeEmpty,    MUICFG_Background_GaugeEmpty, "0:128" },
     { 0,                  0,                            NULL },
 };
 

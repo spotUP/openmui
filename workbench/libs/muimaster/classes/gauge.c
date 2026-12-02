@@ -22,6 +22,7 @@
 #include "textengine.h"
 #include "support.h"
 #include "support_classes.h"
+#include "imspec.h"
 #include "gauge_private.h"
 
 /*  #define MYDEBUG 1 */
@@ -514,7 +515,45 @@ IPTR Gauge__MUIM_Setup(struct IClass *cl, Object *obj,
         }
     }
 
+    data->full = zune_imspec_setup(MUII_GaugeFull, muiRenderInfo(obj));
+    data->empty = zune_imspec_setup(MUII_GaugeEmpty, muiRenderInfo(obj));
+    /* the default empty part is the background Area already drew */
+    if (zune_imspec_is_mui_pen(data->empty, MPEN_BACKGROUND))
+    {
+        zune_imspec_cleanup(data->empty);
+        data->empty = NULL;
+    }
+
     return 1;
+}
+
+static IPTR Gauge__MUIM_Cleanup(struct IClass *cl, Object *obj, Msg msg)
+{
+    struct Gauge_DATA *data = INST_DATA(cl, obj);
+
+    zune_imspec_cleanup(data->full);
+    zune_imspec_cleanup(data->empty);
+    data->full = data->empty = NULL;
+    return DoSuperMethodA(cl, obj, msg);
+}
+
+static IPTR Gauge__MUIM_Show(struct IClass *cl, Object *obj, Msg msg)
+{
+    struct Gauge_DATA *data = INST_DATA(cl, obj);
+    IPTR rc = DoSuperMethodA(cl, obj, msg);
+
+    zune_imspec_show(data->full, obj);
+    zune_imspec_show(data->empty, obj);
+    return rc;
+}
+
+static IPTR Gauge__MUIM_Hide(struct IClass *cl, Object *obj, Msg msg)
+{
+    struct Gauge_DATA *data = INST_DATA(cl, obj);
+
+    zune_imspec_hide(data->full);
+    zune_imspec_hide(data->empty);
+    return DoSuperMethodA(cl, obj, msg);
 }
 
 /*
@@ -627,9 +666,14 @@ IPTR Gauge__MUIM_Draw(struct IClass *cl, Object *obj,
         {
             w = 0;
         }
-        SetABPenDrMd(_rp(obj), _pens(obj)[MPEN_FILL], 0, JAM1);
-        RectFill(_rp(obj), _mleft(obj), _mtop(obj), _mleft(obj) + w - 1,
-            _mbottom(obj));
+        /* MUI 4 gauge images (MUII_GaugeFull/Empty); MUI 3.9 defaults */
+        if (w > 0)
+            zune_imspec_draw(data->full, muiRenderInfo(obj), _mleft(obj),
+                _mtop(obj), w, _mheight(obj), 0, 0, 0);
+        if (data->empty && w < _mwidth(obj))
+            zune_imspec_draw(data->empty, muiRenderInfo(obj),
+                _mleft(obj) + w, _mtop(obj), _mwidth(obj) - w,
+                _mheight(obj), w, 0, 0);
 
         if (data->info)
             Gauge_DrawInfo(obj, data);
@@ -641,9 +685,13 @@ IPTR Gauge__MUIM_Draw(struct IClass *cl, Object *obj,
         /* NOTE: should be 64 bit */
         h = data->max ? _mheight(obj) * data->current / data->max : 0;
 
-        SetABPenDrMd(_rp(obj), _pens(obj)[MPEN_FILL], 0, JAM1);
-        RectFill(_rp(obj), _mleft(obj), _mbottom(obj) - h + 1, _mright(obj),
-            _mbottom(obj));
+        if (h > 0)
+            zune_imspec_draw(data->full, muiRenderInfo(obj), _mleft(obj),
+                _mbottom(obj) - h + 1, _mwidth(obj), h, 0,
+                _mheight(obj) - h, 0);
+        if (data->empty && h < _mheight(obj))
+            zune_imspec_draw(data->empty, muiRenderInfo(obj), _mleft(obj),
+                _mtop(obj), _mwidth(obj), _mheight(obj) - h, 0, 0, 0);
 
         if (data->info)
             Gauge_DrawInfo(obj, data);
@@ -676,6 +724,12 @@ BOOPSI_DISPATCHER(IPTR, Gauge_Dispatcher, cl, obj, msg)
         return Gauge__MUIM_AskMinMax(cl, obj, (struct MUIP_AskMinMax *)msg);
     case MUIM_Draw:
         return Gauge__MUIM_Draw(cl, obj, (struct MUIP_Draw *)msg);
+    case MUIM_Cleanup:
+        return Gauge__MUIM_Cleanup(cl, obj, msg);
+    case MUIM_Show:
+        return Gauge__MUIM_Show(cl, obj, msg);
+    case MUIM_Hide:
+        return Gauge__MUIM_Hide(cl, obj, msg);
     default:
         return DoSuperMethodA(cl, obj, msg);
     }
