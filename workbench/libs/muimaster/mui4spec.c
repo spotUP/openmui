@@ -109,9 +109,8 @@ void mui4_font_cut(char *name)
 {
     char *slash;
 
-    /* shortcut: font colour, shadow colour and style are dropped, as
-     * OpenMUI has no per-font colour; upgrade if text pens become
-     * per font */
+    /* the colour is read by mui4_font_color; shortcut: shadow colour
+     * and style are dropped, upgrade if a theme needs them */
     while ((slash = strrchr(name, '/')) && is_mod_field(slash + 1))
         *slash = 0;
     /* shortcut: a spec with no font name ("/-2": screen font two
@@ -120,7 +119,7 @@ void mui4_font_cut(char *name)
     if (name[0] == '/')
         name[0] = 0;
 }
-int mui4_mod_value(const char *mods, const char *key)
+int mui4_mod_int(const char *mods, const char *key)
 {
     const char *p;
 
@@ -139,4 +138,90 @@ int mui4_mod_value(const char *mods, const char *key)
         return v;
     }
     return -1;
+}
+
+static unsigned long hex6val(const char *s)
+{
+    unsigned long v = 0;
+    int i;
+
+    for (i = 0; i < 6; i++)
+        v = (v << 4) | (unsigned long)hexval(s[i]);
+    return v;
+}
+
+/* The text colour of a MUI 4 font spec, "Verdana/15/ca3acb3/Ca2b5d3":
+ * 0xRRGGBB from the "/c" field, -1 when there is none. */
+long mui4_font_color(const char *name)
+{
+    const char *p = name;
+
+    while ((p = strchr(p, '/')))
+    {
+        p++;
+        if (p[0] == 'c' && is_hex6(p + 1) && (p[7] == 0 || p[7] == '/'))
+            return (long)hex6val(p + 1);
+    }
+    return -1;
+}
+
+/* The value of one MUI 4 modifier, "KEY=value", in the fields after the
+ * \xa7 of a spec: "102211\xa7TI=1fa6ff VIS=50". hex selects base 16.
+ * Returns 1 and sets *val when the key is there. */
+int mui4_mod_value(const char *s, const char *key, long *val, int hex)
+{
+    size_t klen = strlen(key);
+    const char *p = s + mui4_spec_len(s);
+
+    if (!*p)
+        return 0;
+    p++;
+    while (*p)
+    {
+        while (*p == ' ')
+            p++;
+        if (!strncmp(p, key, klen) && p[klen] == '=')
+        {
+            const char *q = p + klen + 1;
+            int neg = *q == '-', d, n = 0;
+            long v = 0;
+
+            for (q += neg; (d = hexval(*q)) >= 0 && d < (hex ? 16 : 10); q++)
+                v = v * (hex ? 16 : 10) + d, n++;
+            if (!n)
+                return 0;
+            *val = neg ? -v : v;
+            return 1;
+        }
+        while (*p && *p != ' ')
+            p++;
+    }
+    return 0;
+}
+
+/* pct percent of colour a over colour b, both 0xRRGGBB */
+unsigned long mui4_blend(unsigned long a, unsigned long b, int pct)
+{
+    unsigned long out = 0;
+    int sh;
+
+    if (pct < 0)
+        pct = 0;
+    if (pct > 100)
+        pct = 100;
+    for (sh = 16; sh >= 0; sh -= 8)
+    {
+        unsigned long ca = (a >> sh) & 0xff, cb = (b >> sh) & 0xff;
+
+        out |= ((ca * pct + cb * (100 - pct)) / 100) << sh;
+    }
+    return out;
+}
+
+/* The MUI 4 "BR=n" brightness: n percent toward white, toward black when
+ * n is negative. */
+unsigned long mui4_brighten(unsigned long rgb, long n)
+{
+    return n >= 0 ? mui4_blend(0xffffff, rgb, n > 100 ? 100 : (int)n)
+                  : mui4_blend(0x000000, rgb, n < -100 ? 100 : (int)-n);
 }

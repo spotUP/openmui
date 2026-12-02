@@ -101,7 +101,7 @@ def main():
                 fails += 1
 
         for mods, key, want in MODS:
-            got = so.mui4_mod_value(mods, key)
+            got = so.mui4_mod_int(mods, key)
             if got != want:
                 print("[ERROR] modifier", mods, key, got, "want", want)
                 fails += 1

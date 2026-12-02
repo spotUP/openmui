@@ -28,6 +28,14 @@ void mui4_font_cut(char *name);
 
 /* Value of the MUI 4 modifier key ("C" in "\xa7BR=4 C=1") in the modifier
  * text mods (from the first \xa7 on); -1 when the key is absent. */
-int mui4_mod_value(const char *mods, const char *key);
+int mui4_mod_int(const char *mods, const char *key);
+
+long mui4_font_color(const char *name);
+
+int mui4_mod_value(const char *s, const char *key, long *val, int hex);
+
+unsigned long mui4_blend(unsigned long a, unsigned long b, int pct);
+
+unsigned long mui4_brighten(unsigned long rgb, long n);
 
 #endif
