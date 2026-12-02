@@ -18,6 +18,7 @@
 #ifndef _MUI_FRAME_H
 #include "frame.h"
 #endif
+#include <string.h>
 
 typedef enum CycleMenuPosition {
     CYCLE_MENU_POSITION_BELOW,
@@ -221,6 +222,19 @@ struct ZunePrefsNew
     /* Windows (last, so that the fields above keep their offsets) */
     FrameThickness frame_thickness;
 };
+
+/* The skin sets menu art: the 0xcb picture frame, or a 0xd3 background
+ * other than its stock default (configdata.c). Then menus are Zune menus
+ * (Zmenu.mui) drawn with that art, window menu strips included, as MUI 4
+ * and 5 draw theirs; otherwise window menus stay Intuition menus. Shared
+ * by the library (window.c) and Zmenu.mui (menu.c) without a stub. */
+static inline BOOL zune_menu_art_set(const struct ZunePrefsNew *prefs)
+{
+    CONST_STRPTR back = prefs->imagespecs[MUII_MenuBack];
+
+    return prefs->frames[MUIV_Frame_Menu].type >= FST_CUSTOM1 ||
+        (back && strcmp(back, "0:130") != 0);
+}
 
 #endif
 

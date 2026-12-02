@@ -1736,15 +1736,10 @@ struct ZMenu *zune_open_menu(struct Window *wnd, struct NewMenu *newmenu,
     return zune_open_menu_at(wnd, newmenu, -1, -1, obj);
 }
 
-/* The skin sets menu art: the 0xcb picture frame, or a 0xd3 background
- * other than its stock default (configdata.c) */
+/* The skin sets menu art (prefs.h) */
 static BOOL MenuArtSet(Object *obj)
 {
-    struct ZunePrefsNew *prefs = muiGlobalInfo(obj)->mgi_Prefs;
-    CONST_STRPTR back = prefs->imagespecs[MUII_MenuBack];
-
-    return prefs->frames[MUIV_Frame_Menu].type >= FST_CUSTOM1 ||
-        (back && strcmp(back, "0:130") != 0);
+    return zune_menu_art_set(muiGlobalInfo(obj)->mgi_Prefs);
 }
 
 struct ZMenu *zune_open_menu_at(struct Window *wnd, struct NewMenu *newmenu,

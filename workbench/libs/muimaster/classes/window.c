@@ -52,6 +52,7 @@
 #define wd_dnd wd_Drag.dnd
 #define wd_DragImage wd_Drag.image
 #include "modules.h"
+#include "menu.h"
 #ifdef ZUNE68_GCC_NATIVE
 #define TITLEGLYPHS_NAMES_ONLY
 #include "titleglyphs.h"   /* TG_*: the title gadgets */
@@ -1155,6 +1156,8 @@ struct MUI_WindowData
                                  * used (either app's or window's or NULL) */
     Object *wd_ChildMenustrip;  /* If window has its own Menustrip */
     struct Menu *wd_Menu;       /* the intuition menustrip */
+    BOOL wd_ZuneMenus;          /* wd_Menu pops as a Zune menu (Zmenu.mui) */
+    struct ZMenu *wd_ZMenu;     /* the open Zune window menu */
 
     Object *wd_VertProp;        /* these six in this order (UndisplayWindow) */
     Object *wd_UpButton;
@@ -1767,6 +1770,8 @@ static void ChangeEvents(struct MUI_WindowData *data, ULONG new_events)
     }
 }
 
+static BOOL WindowZuneMenus(Object *oWin, struct MUI_WindowData *data,
+    struct Menu *menu);
 static __attribute__((noinline)) void CalcWindowPosition(Object *obj, struct MUI_WindowData *data,
     ULONG flags);
 static void CreateWindowScrollbars(Object *obj,
@@ -1840,6 +1845,7 @@ static void WindowArrowStop(Object *oWin, struct MUI_WindowData *data);
  * registration is not removed and Sleep count is not reset.
  */
 static void UndisplayWindow(Object *obj, struct MUI_WindowData *data);
+static void WindowZMenuClose(struct MUI_WindowData *data);
 /* The index of obj in the cycle chain, -1 if it is not there (NULL never
  * is) */
 static LONG ChainIndex(struct MUI_WindowData *data, Object *obj);
@@ -2044,6 +2050,7 @@ static __attribute__((noinline)) BOOL DisplayWindow(Object *obj, struct MUI_Wind
             menu = MakeMenus(visinfo, data->wd_Menustrip);
         FreeVisualInfo(visinfo);
     }
+    data->wd_ZuneMenus = WindowZuneMenus(obj, data, menu);
 
     CreateWindowScrollbars(obj, data);
     altdims = data->wd_AltDim;
@@ -2135,7 +2142,7 @@ static __attribute__((noinline)) BOOL DisplayWindow(Object *obj, struct MUI_Wind
         (IPTR) ((buttons & MUIV_Window_Button_Iconify) != 0) ? TRUE : FALSE,
 #endif
         /* MUI 3.9 also traps the right button without a menu strip */
-        data->wd_NoMenus || !menu ?
+        data->wd_NoMenus || !menu || data->wd_ZuneMenus ?
         WA_RMBTrap :
         TAG_IGNORE, (IPTR) TRUE,
         WA_Gadgets, (IPTR) gadgets,
@@ -2217,6 +2224,7 @@ static void UndisplayWindow(Object *obj, struct MUI_WindowData *data)
         || (muiGlobalInfo(obj)->mgi_Prefs->window_position ==
             WINDOW_POSITION_SAVE_ON_EXIT));
 
+    WindowZMenuClose(data);
     if (prefssnap)
     {
         ZuneRememberWindowPosition(obj);
@@ -2862,16 +2870,14 @@ static BOOL HandleDragging(Object *oWin, struct MUI_WindowData *data,
  * notifications may rebuild the menus), then the application and the
  * window MUIA_..._MenuAction and the application the item's ID. Not
  * inlined: the copy stays off HandleWindowEvent's frame. */
-static __attribute__((noinline)) void MenuPick(Object *oWin,
-    struct MUI_WindowData *data, UWORD code)
+static __attribute__((noinline)) void MenuItemPick(Object *oWin,
+    struct MenuItem *item)
 {
-    struct MenuItem *item, selected;
+    struct MenuItem selected;
     Object *item_obj, *app = NULL;
     IPTR udata = 0;
 
-    if (!data->wd_Menu || MENUNUM(code) == NOMENU || ITEMNUM(code) == NOITEM
-        || !(item = ItemAddress(data->wd_Menu, code))
-        || !(item_obj = (Object *) GTMENUITEM_USERDATA(item)))
+    if (!item || !(item_obj = (Object *) GTMENUITEM_USERDATA(item)))
         return;
     selected = *item;
     if (selected.Flags & CHECKIT)
@@ -2884,6 +2890,85 @@ static __attribute__((noinline)) void MenuPick(Object *oWin,
         set(oWin, MUIA_Window_MenuAction, udata);
         DoMethod(app, MUIM_Application_ReturnID, udata);
     }
+}
+
+static void MenuPick(Object *oWin, struct MUI_WindowData *data, UWORD code)
+{
+    if (data->wd_Menu && MENUNUM(code) != NOMENU && ITEMNUM(code) != NOITEM)
+        MenuItemPick(oWin, ItemAddress(data->wd_Menu, code));
+}
+
+/* MUI 4 and 5 pop a window's menu strip as their own menu when the skin
+ * sets menu art (zune_menu_art_set). Zune does the same through the
+ * Zmenu.mui module; without the module the strip stays an Intuition menu.
+ * menu: the strip the window has (or gets) */
+static BOOL WindowZuneMenus(Object *oWin, struct MUI_WindowData *data,
+    struct Menu *menu)
+{
+    Class *cl = NULL;
+
+    if (data->wd_NoMenus || !menu || !data->wd_Menustrip
+        || !zune_menu_art_set(muiGlobalInfo(oWin)->mgi_Prefs)
+        || !zune_module_get(ZMOD_MENU, &cl))
+        return FALSE;
+    zune_module_put(cl);
+    return TRUE;
+}
+
+/* The open Zune window menu, closed without a choice (window closing,
+ * hiding or going inactive) */
+static void WindowZMenuClose(struct MUI_WindowData *data)
+{
+    if (data->wd_ZMenu)
+    {
+        zune_close_menu(data->wd_ZMenu);
+        data->wd_ZMenu = NULL;
+    }
+}
+
+/* imsg: MOUSEBUTTONS or MOUSEMOVE. MENUDOWN outside any context-menu
+ * object opens the strip as a Zune menu bar; moves track it while open
+ * (MENUUP: WindowZMenuPick). Returns TRUE when it used the event. */
+static BOOL WindowZMenuEvent(Object *oWin, struct MUI_WindowData *data,
+    struct IntuiMessage *imsg)
+{
+    if (imsg->Class == IDCMP_MOUSEMOVE)
+    {
+        if (!data->wd_ZMenu)
+            return FALSE;
+        zune_mouse_update(data->wd_ZMenu, 0);
+        return TRUE;
+    }
+    if (imsg->Code == MENUDOWN)
+    {
+        struct NewMenu *newmenu = NULL;
+
+        if (!data->wd_ZuneMenus || data->wd_ZMenu || !data->wd_Menustrip
+            || ObjectUnderPointer(data, data->wd_RootObject, imsg->MouseX,
+                imsg->MouseY, ContextMenuUnderPointerCheck))
+            return FALSE;
+        get(data->wd_Menustrip, MUIA_Menuitem_NewMenu, &newmenu);
+        if (newmenu)
+            data->wd_ZMenu = zune_open_menu(data->wd_RenderInfo.mri_Window,
+                newmenu, data->wd_RootObject);
+        return data->wd_ZMenu != NULL;
+    }
+    return FALSE;
+}
+
+/* MENUUP while the Zune window menu is open, after the message was
+ * replied (a pick can close the window, as for IDCMP_MENUPICK). The
+ * item's object sits behind the item (GTMENUITEM_USERDATA): pick before
+ * the menu is freed, as zune_area_menu does; the field is cleared first
+ * for a pick that closes the window */
+static void WindowZMenuPick(Object *oWin, struct MUI_WindowData *data)
+{
+    struct ZMenu *zm = data->wd_ZMenu;
+    struct MenuItem *item = zune_leave_menu(zm);
+
+    data->wd_ZMenu = NULL;
+    MenuItemPick(oWin, item);
+    zune_close_menu(zm);
 }
 
 /* Reply to imsg if handled */
@@ -2986,6 +3071,7 @@ BOOL HandleWindowEvent(Object *oWin, struct MUI_WindowData *data,
 
     case IDCMP_INACTIVEWINDOW:
         KillHelpBubble(data, oWin, TRUE);
+        WindowZMenuClose(data);
         if (data->wd_ActiveObject)
         {
             data->wd_OldActive = data->wd_ActiveObject;
@@ -3123,13 +3209,20 @@ BOOL HandleWindowEvent(Object *oWin, struct MUI_WindowData *data,
 
     case IDCMP_MOUSEBUTTONS:
         KillHelpBubble(data, oWin, TRUE);
-        is_handled = FALSE;
+        if (imsg->Code == MENUUP && data->wd_ZMenu)
+        {
+            ReplyMsg((struct Message *)imsg);
+            replied = TRUE;
+            WindowZMenuPick(oWin, data);
+        }
+        else
+            is_handled = WindowZMenuEvent(oWin, data, imsg);
         break;
 
 
     case IDCMP_MOUSEMOVE:
         KillHelpBubble(data, oWin, FALSE);
-        is_handled = FALSE;
+        is_handled = WindowZMenuEvent(oWin, data, imsg);
         break;
 
     default:
@@ -3690,7 +3783,7 @@ static void HandleInputEvent(Object *win, struct MUI_WindowData *data,
         {
             AROS_ATOMIC_OR(iWin->Flags, WFLG_RMBTRAP);
         }
-        else if (!data->wd_NoMenus && data->wd_Menu)
+        else if (!data->wd_NoMenus && data->wd_Menu && !data->wd_ZuneMenus)
         {
             AROS_ATOMIC_AND(iWin->Flags, ~WFLG_RMBTRAP);
         }
@@ -4559,7 +4652,8 @@ IPTR Window__OM_SET(struct IClass *cl, Object *obj, struct opSet *msg)
             data->wd_NoMenus = (BOOL) tag->ti_Data;
             if (data->wd_RenderInfo.mri_Window)
             {
-                if (data->wd_NoMenus || !data->wd_Menu)
+                data->wd_ZuneMenus = WindowZuneMenus(obj, data, data->wd_Menu);
+                if (data->wd_NoMenus || !data->wd_Menu || data->wd_ZuneMenus)
                     AROS_ATOMIC_OR(data->wd_RenderInfo.mri_Window->Flags, WFLG_RMBTRAP);
                 else
                     AROS_ATOMIC_AND(data->wd_RenderInfo.mri_Window->Flags, ~WFLG_RMBTRAP);
@@ -6456,6 +6550,7 @@ IPTR Window__MUIM_UpdateMenu(struct IClass *cl, Object *obj, Msg msg)
                 GetVisualInfoA(data->wd_RenderInfo.mri_Screen, NULL)))
         {
             win = data->wd_RenderInfo.mri_Window;
+            WindowZMenuClose(data);     /* its items die with the strip */
             ClearMenuStrip(win);
             if (data->wd_Menu)
             {
@@ -6469,6 +6564,11 @@ IPTR Window__MUIM_UpdateMenu(struct IClass *cl, Object *obj, Msg msg)
                 SetMenuStrip(win, menu);
             }
             FreeVisualInfo(visinfo);
+            data->wd_ZuneMenus = WindowZuneMenus(obj, data, data->wd_Menu);
+            if (data->wd_NoMenus || !data->wd_Menu || data->wd_ZuneMenus)
+                AROS_ATOMIC_OR(win->Flags, WFLG_RMBTRAP);
+            else
+                AROS_ATOMIC_AND(win->Flags, ~WFLG_RMBTRAP);
         }
     }
 
