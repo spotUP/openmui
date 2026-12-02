@@ -65,8 +65,9 @@ struct ZMenu;
 struct MUIP_Menustrip_Popup;
 struct ZuneMenuModule
 {
+    /* the Object (shown) gives the render info for the skin's menu art */
     struct ZMenu *(*open_menu_at)(struct Window *, struct NewMenu *, LONG,
-        LONG);
+        LONG, Object *);
     void (*mouse_update)(struct ZMenu *, int);
     int (*poll_menu)(struct ZMenu *, struct MenuItem **);
     struct MenuItem *(*leave_menu)(struct ZMenu *);

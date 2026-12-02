@@ -120,7 +120,7 @@ IPTR zune_menustrip_popup(Object *obj, struct MUIP_Menustrip_Popup *msg)
     if (!newmenu) return 0;
     state.menu = zune_open_menu_at(_window(parent), newmenu,
         _window(parent)->LeftEdge + _left(parent) + msg->x,
-        _window(parent)->TopEdge + _top(parent) + msg->y);
+        _window(parent)->TopEdge + _top(parent) + msg->y, parent);
     if (!state.menu) return 0;
     handler.cl_Dispatcher.h_Entry = (HOOKFUNC)PopupEvent;
     handler.cl_UserData = (IPTR)&state;
