@@ -3157,9 +3157,21 @@ static IPTR area_draw_background(Object *obj, struct MUI_AreaData *data,
     }
     /* No built-in frame paints a picture over the background (lean
      * looked the frame up for a custom frame image no table holds) */
-    zune_imspec_draw_at(bg, data->mad_RenderInfo, msg->left, msg->top,
-        msg->width, msg->height, msg->xoffset, msg->yoffset, state,
-        PATTERN_ORIGIN_X(obj), PATTERN_ORIGIN_Y(obj));
+    {
+        LONG xo = msg->xoffset, yo = msg->yoffset, w, h;
+
+        /* MUI 4 "C=1": the picture sits mid-object (FlatPapillon's slider
+         * track is rows 15-17 of a 32 row image), the offset is the
+         * picture column/row at msg->left/top */
+        if (zune_imspec_centred_size(bg, &w, &h))
+        {
+            xo = msg->left - (_mleft(obj) + (_mwidth(obj) - w) / 2);
+            yo = msg->top - (_mtop(obj) + (_mheight(obj) - h) / 2);
+        }
+        zune_imspec_draw_at(bg, data->mad_RenderInfo, msg->left, msg->top,
+            msg->width, msg->height, xo, yo, state,
+            PATTERN_ORIGIN_X(obj), PATTERN_ORIGIN_Y(obj));
+    }
     return TRUE;
 }
 

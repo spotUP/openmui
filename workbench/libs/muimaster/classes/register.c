@@ -392,6 +392,12 @@ static void RenderRegisterTabItem(struct IClass *cl, Object *obj,
     SetAPen(_rp(obj), _pens(obj)[MPEN_BACKGROUND]);
     WritePixel(_rp(obj), right_item_bar_x - 3, top_item_bar_y + 1);
 
+    /* MUI 4 tab picture (0xfc), down state for the active tab */
+    zune_draw_picture_frame(obj,
+        &muiGlobalInfo(obj)->mgi_Prefs->frames[MUIV_Frame_RegisterTab],
+        data->active == item, left_item_bar_x, top_item_bar_y,
+        item_bar_width, bottom_item_bar_y - top_item_bar_y + 1);
+
     /* text */
     fitwidth = item_bar_width - TEXTSPACING;
     x = left_item_bar_x + TEXTSPACING / 2;

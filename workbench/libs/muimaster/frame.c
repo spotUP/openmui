@@ -502,3 +502,21 @@ BOOL zune_frame_spec_to_intern(CONST_STRPTR spec,
     }
     return TRUE;
 }
+
+/* Draw picture frame fs (MUI 4 ":SLRTB:x.png") in state 0 (up) or 1
+ * (down); FALSE, drawing nothing, when fs is not a picture frame. */
+BOOL zune_draw_picture_frame(Object *obj,
+    const struct MUI_FrameSpec_intern *fs, UWORD state, WORD l, WORD t,
+    WORD w, WORD h)
+{
+    struct dt_frame_image tmp;
+    const struct ZuneFrameGfx *zf;
+
+    if (fs->type < FST_CUSTOM1 || w <= 0 || h <= 0)
+        return FALSE;
+    if (!(zf = zune_zframe_get_with_state(obj, fs, state)))
+        return FALSE;
+    ZFRAME_DRAW(zf, zune_frame_prepare_for_drawing(zf, fs, &tmp),
+        muiRenderInfo(obj), l, t, w, h);
+    return TRUE;
+}

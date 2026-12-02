@@ -61,6 +61,17 @@ FONTS = [
 ]
 
 
+MODS = [
+    (b"\xa7C=1", b"C", 1),
+    (b"\xa7SC=1", b"C", -1),
+    (b"\xa7BR=4 C=2", b"C", 2),
+    (b"\xa7BR=11", b"C", -1),
+    (b"\xa7SC=3\xa7C=1", b"SC", 3),
+    (b"\xa7SC=3\xa7C=1", b"C", 1),
+    (b"", b"C", -1),
+]
+
+
 def main():
     with tempfile.TemporaryDirectory() as tmp:
         lib = Path(tmp) / "mui4spec.so"
@@ -89,6 +100,12 @@ def main():
                 print("[ERROR] spec length", value, got, "want", n)
                 fails += 1
 
+        for mods, key, want in MODS:
+            got = so.mui4_mod_value(mods, key)
+            if got != want:
+                print("[ERROR] modifier", mods, key, got, "want", want)
+                fails += 1
+
         for value, want in FONTS:
             buf = ctypes.create_string_buffer(value, len(value) + 1)
             so.mui4_font_cut(buf)
@@ -96,7 +113,7 @@ def main():
                 print("[ERROR] font", value, buf.value, "want", want)
                 fails += 1
 
-    total = len(GRADIENTS) + len(BAD_GRADIENTS) + len(SPECS) + len(FONTS)
+    total = len(GRADIENTS) + len(BAD_GRADIENTS) + len(SPECS) + len(FONTS) + len(MODS)
     print(("[OK]" if not fails else "[ERROR]"), f"{total - fails}/{total} MUI 4 values")
     return 1 if fails else 0
 

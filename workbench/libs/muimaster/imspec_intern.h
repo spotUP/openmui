@@ -78,6 +78,7 @@ struct MUI_ImageSpec_intern /* _intern */
 	struct {
 	    CONST_STRPTR filename;
 	    struct dt_node *dt;
+	    UBYTE centre;                          /* MUI 4 "C=1": placed mid-box */
 	} bitmap;
 	/* IST_CONFIG */
 	struct {

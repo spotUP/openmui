@@ -120,3 +120,23 @@ void mui4_font_cut(char *name)
     if (name[0] == '/')
         name[0] = 0;
 }
+int mui4_mod_value(const char *mods, const char *key)
+{
+    const char *p;
+
+    for (p = mods; *p; p++)
+    {
+        int n = 0, v = 0;
+
+        if (p != mods && p[-1] != ' ' && (unsigned char)p[-1] != MUI4_MOD)
+            continue;
+        while (key[n] && p[n] == key[n])
+            n++;
+        if (key[n] || p[n] != '=')
+            continue;
+        for (p += n + 1; *p >= '0' && *p <= '9'; p++)
+            v = v * 10 + (*p - '0');
+        return v;
+    }
+    return -1;
+}

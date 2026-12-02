@@ -55,6 +55,9 @@ void zune_imspec_draw(struct MUI_ImageSpec_intern *img,
     struct MUI_RenderInfo *mri, LONG left, LONG top, LONG width,
     LONG height, LONG xoffset, LONG yoffset, LONG state);
 /* As zune_imspec_draw, with pattern backgrounds starting at (ox, oy) */
+/* the size of a centred ("C=1") bitmap; FALSE for any other image */
+BOOL zune_imspec_centred_size(struct MUI_ImageSpec_intern *spec, LONG *w,
+    LONG *h);
 void zune_imspec_draw_at(struct MUI_ImageSpec_intern *img,
     struct MUI_RenderInfo *mri, LONG left, LONG top, LONG width,
     LONG height, LONG xoffset, LONG yoffset, LONG state, LONG ox, LONG oy);

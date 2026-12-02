@@ -26,4 +26,8 @@ int mui4_gradient(const char *s, unsigned long *angle,
  * name ("/-2/cace6e6", "/c88b2d3") becomes "" (unset). */
 void mui4_font_cut(char *name);
 
+/* Value of the MUI 4 modifier key ("C" in "\xa7BR=4 C=1") in the modifier
+ * text mods (from the first \xa7 on); -1 when the key is absent. */
+int mui4_mod_value(const char *mods, const char *key);
+
 #endif

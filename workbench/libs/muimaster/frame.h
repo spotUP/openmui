@@ -119,6 +119,10 @@ BOOL zune_frame_intern_to_spec(const struct MUI_FrameSpec_intern *intern,
 BOOL zune_frame_spec_to_intern(CONST_STRPTR spec,
     struct MUI_FrameSpec_intern *intern);
 
+BOOL zune_draw_picture_frame(Object *obj,
+    const struct MUI_FrameSpec_intern *fs, UWORD state, WORD l, WORD t,
+    WORD w, WORD h);
+
 /* Helper function to prepare dt_frame_image for drawing */
 struct dt_frame_image *zune_frame_prepare_for_drawing(
     const struct ZuneFrameGfx *zframe,

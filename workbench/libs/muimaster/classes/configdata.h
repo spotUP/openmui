@@ -137,6 +137,12 @@
 #define MUICFG_Background_Page          0x95
 #define MUICFG_Background_ReadList      0x96
 #define MUICFG_Image_PopFont            0x9d /* MUI 4 */
+#define MUICFG_Background_MenuActive    0xca /* MUI 4 */
+#define MUICFG_Frame_Menu               0xcb /* MUI 4 */
+#define MUICFG_Background_Menu          0xd3 /* MUI 4 */
+#define MUICFG_Frame_Register           0xeb /* MUI 4 */
+#define MUICFG_Frame_ListCursor         0xf3 /* MUI 4 */
+#define MUICFG_Frame_RegisterTab        0xfc /* MUI 4 */
 #define MUICFG_String_Cursor            0x400
 #define MUICFG_String_MarkedBackground  0x401
 #define MUICFG_String_MarkedText        0x402
