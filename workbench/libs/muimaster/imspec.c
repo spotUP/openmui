@@ -234,14 +234,22 @@ static struct MUI_ImageSpec_intern *zune_image_spec_to_structure(IPTR in)
     if (s[mui4_spec_len(s)])
     {
         /* MUI 4 modifiers after the spec: "\xa7BR=11", "5:x.png\xa7BR=4 C=2".
-         * shortcut: BR (rounded corners), C and SC are parsed off and
-         * ignored, the plain spec is drawn; upgrade when area backgrounds
-         * get the round clip arearound.c has.
-         * Only the modifier: "0:128" is what each such id defaults to. */
+         * Only the modifier: BR=n is the window background n percent
+         * brighter (darker when negative), set up as a pen; without BR,
+         * "0:128" is what each such id defaults to. shortcut: after a spec
+         * body BR, C and SC are parsed off and the plain spec is drawn;
+         * upgrade if a theme shows the difference. */
         int len = mui4_spec_len(s);
         STRPTR base;
         struct MUI_ImageSpec_intern *spec;
+        long br;
 
+        if (!len && mui4_mod_value(s, "BR", &br, 0) && br
+            && (spec = spec_new(IST_COLOR, NULL)))
+        {
+            spec->bright = br > 100 ? 100 : br < -100 ? -100 : br;
+            return spec;
+        }
         if (!len)
             return get_pattern_imspec(MUII_BACKGROUND);
         if (!(base = AllocVec(len + 1, MEMF_ANY)))
@@ -251,6 +259,9 @@ static struct MUI_ImageSpec_intern *zune_image_spec_to_structure(IPTR in)
         /* every parser copies or converts what it keeps */
         spec = zune_image_spec_to_structure((IPTR)base);
         FreeVec(base);
+        /* C=1 centres a picture (the MUI 4 slider track) */
+        if (spec && spec->type == IST_BITMAP)
+            spec->u.bitmap.centre = mui4_mod_int(s + len, "C") == 1;
         return spec;
     }
     switch (*s)
@@ -271,7 +282,8 @@ static struct MUI_ImageSpec_intern *zune_image_spec_to_structure(IPTR in)
         return spec_new(IST_BITMAP, s + 2);
     case '7':              /* scaled gradient */
         return get_gradient_imspec(s + 2, IST_SCALED_GRADIENT);
-    case '8':              /* tiled gradient */
+    case '8':              /* tiled gradient; "8:" alone is NULL: no
+                            * background, the area draws its parent's */
         return get_gradient_imspec(s + 2, IST_TILED_GRADIENT);
     }
     /* '6' with a number out of range, and anything else */
@@ -366,6 +378,16 @@ struct MUI_ImageSpec_intern *zune_imspec_setup(IPTR s,
     switch (spec->type)
     {
     case IST_COLOR:
+        if (spec->bright)
+        {
+            ULONG rgb = mui4_brighten(zune_pen_rgb(mri,
+                mri->mri_Pens[MPEN_BACKGROUND]), spec->bright);
+
+            zune_penspec_fill_rgb(&spec->u.penspec,
+                ((rgb >> 16) & 0xff) * 0x01010101UL,
+                ((rgb >> 8) & 0xff) * 0x01010101UL,
+                (rgb & 0xff) * 0x01010101UL);
+        }
         if (!is_shared_spec(spec))
             zune_penspec_setup(&spec->u.penspec, mri);
         break;
@@ -683,6 +705,17 @@ void zune_imspec_draw(struct MUI_ImageSpec_intern *spec,
     zune_imspec_drawbuffered(spec, mri->mri_RastPort, mri, left, top, width,
         height, xoffset, yoffset, state, 0, 0, 0, left, top, left + width,
         top + height);
+}
+
+BOOL zune_imspec_centred_size(struct MUI_ImageSpec_intern *spec, LONG *w,
+    LONG *h)
+{
+    if (!spec || spec->type != IST_BITMAP || !spec->u.bitmap.centre
+        || !spec->u.bitmap.dt)
+        return FALSE;
+    *w = dt_width(spec->u.bitmap.dt);
+    *h = dt_height(spec->u.bitmap.dt);
+    return TRUE;
 }
 
 void zune_imspec_draw_at(struct MUI_ImageSpec_intern *spec,

@@ -36,6 +36,7 @@
 #endif //            /* for the obsolete menu stuff */
 
 #include "mui.h"
+#include "mui4spec.h"
 #include "support.h"
 #include "pointer.h"
 #include "classes/window.h"
@@ -1425,6 +1426,18 @@ static __attribute__((noinline)) void InitRenderInfoPens(Object *obj, struct MUI
      * shine, by default: no pen of its own then) */
     mri->mri_Tail->ActivePen = MUI_ObtainPen(mri, (struct MUI_PenSpec *)
         muiGlobalInfo(obj)->mgi_Prefs->active_object_color, 0);
+    /* MUI 4 frame tints: TI= over the window background at VIS= percent */
+    for (i = 0; i < MUIV_Frame_Count; i++)
+    {
+        const struct MUI_FrameSpec_intern *fs =
+            &muiGlobalInfo(obj)->mgi_Prefs->frames[i];
+
+        mri->mri_Tail->FramePen[i] = fs->tint && fs->fade < 100
+            ? zune_obtain_rgb_pen(mri, mui4_blend(fs->tint & 0xffffff,
+                zune_pen_rgb(mri, mri->mri_PensStorage[MPEN_BACKGROUND]),
+                100 - fs->fade))
+            : -1;
+    }
 }
 
 /* Unlock the render info's public screen if it was locked, forget the
@@ -1583,6 +1596,17 @@ static void CleanupRenderInfoPens(struct MUI_RenderInfo *mri,
     if (mri->mri_Tail->ActivePen != -1)
         MUI_ReleasePen(mri, mri->mri_Tail->ActivePen);
     mri->mri_Tail->ActivePen = -1;
+    for (i = 0; i < MUIV_Frame_Count; i++)
+    {
+        if (mri->mri_Tail->FramePen[i] != -1)
+            MUI_ReleasePen(mri, mri->mri_Tail->FramePen[i]);
+        mri->mri_Tail->FramePen[i] = -1;
+    }
+    for (i = 0; i < -MUIV_Font_NegCount; i++)
+        if ((mri->mri_Tail->FontPenDone & (1UL << i))
+            && mri->mri_Tail->FontPen[i] != -1)
+            MUI_ReleasePen(mri, mri->mri_Tail->FontPen[i]);
+    mri->mri_Tail->FontPenDone = 0;
 }
 
 static void CloseRenderInfoFonts(struct MUI_RenderInfo *mri)

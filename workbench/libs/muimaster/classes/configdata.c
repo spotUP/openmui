@@ -162,6 +162,10 @@ const static struct spec_cfg DefImspecValues[] =
     /* MUI 4 gauge images; the defaults draw the MUI 3.9 gauge */
     { MUII_GaugeFull,     MUICFG_Background_GaugeFull,  "0:131" },
     { MUII_GaugeEmpty,    MUICFG_Background_GaugeEmpty, "0:128" },
+    /* MUI 4 menu (cycle popup) backgrounds; the defaults are the stock
+     * look: popup background and fill pen */
+    { MUII_MenuBack,      MUICFG_Background_Menu,       "0:130" },
+    { MUII_MenuActiveBack, MUICFG_Background_MenuActive, "2:m6" },
     { 0,                  0,                            NULL },
 };
 
@@ -212,6 +216,11 @@ const static struct spec_cfg DefFramespecValues[] =
     { MUIV_Frame_Slider,      MUICFG_Frame_Slider,      "400000" }, /* slider container         */
     { MUIV_Frame_Knob,        MUICFG_Frame_Knob,        "202200" }, /* slider knob              */
     { MUIV_Frame_Drag,        MUICFG_Frame_Drag,        "300000" }, /* dnd frame                */
+    /* MUI 4 picture frames: drawn only when the skin sets a picture */
+    { MUIV_Frame_Menu,        MUICFG_Frame_Menu,        "000000" },
+    { MUIV_Frame_Register,    MUICFG_Frame_Register,    "000000" },
+    { MUIV_Frame_RegisterTab, MUICFG_Frame_RegisterTab, "000000" },
+    { MUIV_Frame_ListCursor,  MUICFG_Frame_ListCursor,  "000000" },
     { -1,                     -1,                       NULL     },
 };
 

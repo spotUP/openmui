@@ -755,7 +755,10 @@ _Static_assert(sizeof(struct MUI_AreaData) == 108, "Area data size");
 #define MUIV_Frame_Knob        13UL
 #define MUIV_Frame_Drag        14UL
 /* Values reserved for existing MUI4/MUI5 types*/
+#define MUIV_Frame_Menu        20UL /* private: MUI 4 menu picture frame */
 #define MUIV_Frame_Register    21UL
+#define MUIV_Frame_RegisterTab 22UL /* private: MUI 4 register tab */
+#define MUIV_Frame_ListCursor  23UL /* private: MUI 4 list cursor */
 /* Values reserved for existing MUI4/MUI5 types*/
 #define MUIV_Frame_Count       24UL
 

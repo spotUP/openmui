@@ -2481,6 +2481,39 @@ static __attribute__((noinline)) void area_draw_title(Object *obj,
     }
 }
 
+/* Draw a frame with its MUI 4 tint and opacity: VIS=0 draws nothing, a
+ * tint draws the shine and shadow lines in the pen window setup obtained.
+ * shortcut: frames given as a string spec (MUIA_Frame > 100) draw
+ * untinted, they have no pen; upgrade if an application sets one. */
+_Static_assert(sizeof(((struct MUI_RenderInfoTail *)0)->FramePen)
+    == MUIV_Frame_Count * sizeof(LONG), "FramePen size");
+
+static void area_frame_draw(Object *obj, const struct ZuneFrameGfx *zframe,
+    struct dt_frame_image *frame_img,
+    const struct MUI_FrameSpec_intern *framespec,
+    WORD l, WORD t, WORD w, WORD h)
+{
+    struct MUI_RenderInfo *mri = muiRenderInfo(obj);
+    const struct MUI_FrameSpec_intern *frames =
+        muiGlobalInfo(obj)->mgi_Prefs->frames;
+    LONG pen = -1;
+    UWORD pens[MPEN_COUNT], *save = mri->mri_Pens;
+
+    if (framespec->fade >= 100)
+        return;
+    if (framespec >= frames && framespec < frames + MUIV_Frame_Count)
+        pen = mri->mri_Tail->FramePen[framespec - frames];
+    if (pen != -1)
+    {
+        CopyMem(save, pens, sizeof(pens));
+        pens[MPEN_SHINE] = pens[MPEN_HALFSHINE] = pens[MPEN_HALFSHADOW]
+            = pens[MPEN_SHADOW] = MUIPEN(pen);
+        mri->mri_Pens = pens;
+    }
+    ZFRAME_DRAW(zframe, frame_img, mri, l, t, w, h);
+    mri->mri_Pens = save;
+}
+
 static __attribute__((noinline)) void Area_Draw_handle_frame(Object *obj, struct MUI_AreaData *data,
                                    const struct ZuneFrameGfx *zframe,
                                    UBYTE corners)
@@ -2505,7 +2538,7 @@ static __attribute__((noinline)) void Area_Draw_handle_frame(Object *obj, struct
         if (frame_img == &temp_frame)
             temp_frame.corners_bg = corners
                 & (FRAME_CORNER_TR | FRAME_CORNER_BL);
-        ZFRAME_DRAW(zframe, frame_img, muiRenderInfo(obj), _left(obj),
+        area_frame_draw(obj, zframe, frame_img, framespec, _left(obj),
             _top(obj), _width(obj), _height(obj));
         return;
     }
@@ -2569,7 +2602,7 @@ static __attribute__((noinline)) void Area_Draw_handle_frame(Object *obj, struct
         get_intframe(obj, data, &tempframe);
     struct dt_frame_image *frame_img =
         zune_frame_prepare_for_drawing(zframe, framespec, &temp_frame);
-    ZFRAME_DRAW(zframe, frame_img, muiRenderInfo(obj), _left(obj),
+    area_frame_draw(obj, zframe, frame_img, framespec, _left(obj),
         frame_top, _width(obj), frame_height);
 
     if (region && textdrawclip != (APTR)-1) {
@@ -3122,9 +3155,21 @@ static IPTR area_draw_background(Object *obj, struct MUI_AreaData *data,
     }
     /* No built-in frame paints a picture over the background (lean
      * looked the frame up for a custom frame image no table holds) */
-    zune_imspec_draw_at(bg, data->mad_RenderInfo, msg->left, msg->top,
-        msg->width, msg->height, msg->xoffset, msg->yoffset, state,
-        PATTERN_ORIGIN_X(obj), PATTERN_ORIGIN_Y(obj));
+    {
+        LONG xo = msg->xoffset, yo = msg->yoffset, w, h;
+
+        /* MUI 4 "C=1": the picture sits mid-object (FlatPapillon's slider
+         * track is rows 15-17 of a 32 row image), the offset is the
+         * picture column/row at msg->left/top */
+        if (zune_imspec_centred_size(bg, &w, &h))
+        {
+            xo = msg->left - (_mleft(obj) + (_mwidth(obj) - w) / 2);
+            yo = msg->top - (_mtop(obj) + (_mheight(obj) - h) / 2);
+        }
+        zune_imspec_draw_at(bg, data->mad_RenderInfo, msg->left, msg->top,
+            msg->width, msg->height, xo, yo, state,
+            PATTERN_ORIGIN_X(obj), PATTERN_ORIGIN_Y(obj));
+    }
     return TRUE;
 }
 

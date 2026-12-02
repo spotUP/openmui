@@ -71,6 +71,8 @@ struct MUI_FrameSpec_intern
     UBYTE innerBottom;
     UBYTE border_radius;        /* 0-15, optional */
     UBYTE border_width;         /* 0-15, optional */
+    UBYTE fade;                 /* MUI 4 100 - VIS=, 100: no frame */
+    ULONG tint;                 /* MUI 4 TI=: 0x01RRGGBB, 0 untinted */
 };
 
 struct MUI_RenderInfo;
@@ -118,6 +120,10 @@ BOOL zune_frame_intern_to_spec(const struct MUI_FrameSpec_intern *intern,
 
 BOOL zune_frame_spec_to_intern(CONST_STRPTR spec,
     struct MUI_FrameSpec_intern *intern);
+
+BOOL zune_draw_picture_frame(Object *obj,
+    const struct MUI_FrameSpec_intern *fs, UWORD state, WORD l, WORD t,
+    WORD w, WORD h);
 
 /* Helper function to prepare dt_frame_image for drawing */
 struct dt_frame_image *zune_frame_prepare_for_drawing(

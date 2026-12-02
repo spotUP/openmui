@@ -22,6 +22,7 @@
 
 #include "mui.h"
 #include "textengine.h"
+#include "font.h"
 #include "imspec.h"
 #include "support.h"
 #include "listimage.h"
@@ -939,7 +940,28 @@ static LONG chunk_fit(ZText *text, struct RastPort *rp, ZTextChunk *chunk,
         right + 1 - x, 32767) : 0;
 }
 
+static void text_draw(ZText *text, Object *obj, WORD left, WORD right,
+    WORD top);
+
+/* Text the caller draws in the text pen takes the MUI 4 colour of its
+ * font, if the theme gives one; highlight pens are left alone. */
 void zune_text_draw(ZText *text, Object *obj, WORD left, WORD right,
+    WORD top)
+{
+    LONG pen;
+
+    if (text && obj && (pen = zune_font_pen(obj)) != -1
+        && _rp(obj)->FgPen == _pens(obj)[MPEN_TEXT])
+    {
+        SetAPen(_rp(obj), MUIPEN(pen));
+        text_draw(text, obj, left, right, top);
+        SetAPen(_rp(obj), _pens(obj)[MPEN_TEXT]);
+        return;
+    }
+    text_draw(text, obj, left, right, top);
+}
+
+static void text_draw(ZText *text, Object *obj, WORD left, WORD right,
     WORD top)
 {
     struct RastPort *rp;
