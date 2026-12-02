@@ -1132,6 +1132,22 @@ static void cleanup_control_char(struct MUI_AreaData *data, Object *obj);
  * pen and line pattern are kept: left in JAM2 with the shadow pen, text
  * drawn later by classes that do not set the mode (TheBar's buttons in
  * YAM) came out as black blocks. */
+/* A rounded (type B) frame's spec when the outline follows its corners:
+ * only while the frame itself is drawn rounded (frame_rounded_draw's size
+ * limit), else NULL and the outline stays square */
+static const struct MUI_FrameSpec_intern *area_active_round(Object *obj,
+    struct MUI_FrameSpec_intern *tempframe)
+{
+    const struct MUI_FrameSpec_intern *frame =
+        get_intframe(obj, muiAreaData(obj), tempframe);
+
+    if (frame->type != FST_ROUNDED || !frame->border_radius
+        || _width(obj) <= frame->border_radius * 2 + 4
+        || _height(obj) <= frame->border_radius * 2 + 4)
+        return NULL;
+    return frame;
+}
+
 static __attribute__((noinline)) void area_active_outline(Object *obj)
 {
     struct RastPort *rp;
@@ -1140,6 +1156,8 @@ static __attribute__((noinline)) void area_active_outline(Object *obj)
     UBYTE oldDrMd, oldBPen;
     LONG pen;
     int x1, y1, x2, y2;
+    struct MUI_FrameSpec_intern tempframe;
+    const struct MUI_FrameSpec_intern *frame;
 
     if (!(_flags(obj) & MADF_CANDRAW) || !(parent = _parent(obj))
         || parent == _win(obj))
@@ -1157,11 +1175,29 @@ static __attribute__((noinline)) void area_active_outline(Object *obj)
     if (pen != -1)
         SetAPen(rp, MUIPEN(pen));
     SetDrPt(rp, 0xFFFF);
-    Move(rp, x1, y1);
-    Draw(rp, x2, y1);
-    Draw(rp, x2, y2);
-    Draw(rp, x1, y2);
-    Draw(rp, x1, y1);
+    if ((frame = area_active_round(obj, &tempframe))) {
+        /* Around a rounded frame: the round frame module's own drawing,
+         * one pixel wide with the frame's radius + 1 (the same corner
+         * centres), in the outline's pen lent to the half shadow pen it
+         * draws with */
+        const struct ZuneFrameGfx *zframe = zune_zframe_get(obj, frame);
+        struct dt_frame_image fi;
+        UWORD *pens = _pens(obj), halfshadow = pens[MPEN_HALFSHADOW];
+
+        zune_frame_prepare_for_drawing(zframe, frame, &fi);
+        fi.border_radius++;
+        fi.frame_width = 1;
+        pens[MPEN_HALFSHADOW] = rp->FgPen;
+        ZFRAME_DRAW(zframe, &fi, muiRenderInfo(obj), x1, y1, x2 - x1 + 1,
+            y2 - y1 + 1);
+        pens[MPEN_HALFSHADOW] = halfshadow;
+    } else {
+        Move(rp, x1, y1);
+        Draw(rp, x2, y1);
+        Draw(rp, x2, y2);
+        Draw(rp, x1, y2);
+        Draw(rp, x1, y1);
+    }
     SetDrPt(rp, oldDrPt);
     SetBPen(rp, oldBPen);
     SetDrMd(rp, oldDrMd);
@@ -1170,11 +1206,14 @@ static __attribute__((noinline)) void area_active_outline(Object *obj)
 }
 
 /* The outline erased: four one-pixel strips of the parent's background
- * (top, right, bottom, left) */
+ * (top, right, bottom, left). A rounded outline's corners lie inside the
+ * box, outside the frame's: the object redrawn, which paints the parent's
+ * background there (arearound.c), and the frame and inside over it. */
 static void area_active_erase(Object *obj)
 {
     Object *parent;
     int x1, y1, x2, y2, width, height, i;
+    struct MUI_FrameSpec_intern tempframe;
 
     if (!(_flags(obj) & MADF_CANDRAW) || !(parent = _parent(obj))
         || parent == _win(obj))
@@ -1191,6 +1230,8 @@ static void area_active_erase(Object *obj)
         zune_draw_background(parent, x, y, i & 1 ? 1 : width,
             i & 1 ? height : 1, x, y, 0);
     }
+    if (area_active_round(obj, &tempframe))
+        MUI_Redraw(obj, MADF_DRAWOBJECT);
     ZuneBufferSync(muiRenderInfo(obj), x1, y1, width, height, TRUE);
 }
 
