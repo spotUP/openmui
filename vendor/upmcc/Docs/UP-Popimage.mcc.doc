@@ -1,0 +1,42 @@
+TABLE OF CONTENTS
+
+UP-Popimage.mcc/UPM_Popimage_Changed
+UP-Popimage.mcc/UP-Popimage
+
+/****** UP-Popimage.mcc/UPM_Popimage_Changed ******
+*
+*   NAME
+*       UPM_Popimage_Changed -- method of UP-Popimage.mcc
+*
+*   FUNCTION
+*       The UP-Imageadjust popup of a UP-Popimage changed its spec. Shows the spec in the display and sets MUIA_Imagedisplay_Spec on the pop, so it notifies. Does nothing while no popup exists. Internal, run by the popup notify.
+*
+*   INPUTS
+*       UPM_Popimage_Changed - internal method. Tag value from <mcc/up.h>.
+*
+*   RESULT
+*       Call with DoMethod(); returns 0.
+*
+*   SEE ALSO
+*       <mcc/up.h>, UP-Popimage.mcc
+*
+******/
+
+/****** UP-Popimage.mcc/UP-Popimage ******
+*
+*   NAME
+*       UP-Popimage -- class of UP-Popimage.mcc
+*
+*   FUNCTION
+*       UP-Popimage replaces MUIC_Popimage: a UP-Popstring whose string is a UP-Imagedisplay preview and whose popup is a UP-Imageadjust. MUIA_Imagedisplay_Spec (ISG, notifies) is the image spec "<d>:<value>"; a value of 0xFFFF or less is taken as an MUII_ number. The popup is built at the first open. UPM_Popimage_Changed is internal.
+*
+*   INPUTS
+*       Create with MUI_NewObject("UP-Popimage.mcc", ...) or UP_NewPopimage() from <mcc/up.h>.
+*
+*   RESULT
+*       An object of the class, or NULL.
+*
+*   SEE ALSO
+*       <mcc/up.h>, UP-Popimage.mcc
+*
+******/

@@ -1,0 +1,82 @@
+TABLE OF CONTENTS
+
+UP-Virtgroup.mcc/UPA_Virtgroup_Left
+UP-Virtgroup.mcc/UPA_Virtgroup_Top
+UP-Virtgroup.mcc/UPA_Virtgroup_Width
+UP-Virtgroup.mcc/UPA_Virtgroup_Height
+
+/****** UP-Virtgroup.mcc/UPA_Virtgroup_Left ******
+*
+*   NAME
+*       UPA_Virtgroup_Left -- attribute of UP-Virtgroup.mcc
+*
+*   FUNCTION
+*       LONG: pixels the contents are shifted left; clamped to the contents
+*
+*   INPUTS
+*       UPA_Virtgroup_Left - access ISG. Tag value from <mcc/up.h>.
+*
+*   RESULT
+*       Read with GetAttr/get(), set with SetAttrs/set() or in the MUI_NewObject tag list, as the access letters allow (I = initial, S = set, G = get).
+*
+*   SEE ALSO
+*       <mcc/up.h>, UP-Virtgroup.mcc
+*
+******/
+
+/****** UP-Virtgroup.mcc/UPA_Virtgroup_Top ******
+*
+*   NAME
+*       UPA_Virtgroup_Top -- attribute of UP-Virtgroup.mcc
+*
+*   FUNCTION
+*       LONG: pixels the contents are scrolled up; clamped to the contents at layout
+*
+*   INPUTS
+*       UPA_Virtgroup_Top - access ISG. Tag value from <mcc/up.h>.
+*
+*   RESULT
+*       Read with GetAttr/get(), set with SetAttrs/set() or in the MUI_NewObject tag list, as the access letters allow (I = initial, S = set, G = get).
+*
+*   SEE ALSO
+*       <mcc/up.h>, UP-Popstring.mcc
+*
+******/
+
+/****** UP-Virtgroup.mcc/UPA_Virtgroup_Width ******
+*
+*   NAME
+*       UPA_Virtgroup_Width -- attribute of UP-Virtgroup.mcc
+*
+*   FUNCTION
+*       LONG: minimum width of the contents
+*
+*   INPUTS
+*       UPA_Virtgroup_Width - access G. Tag value from <mcc/up.h>.
+*
+*   RESULT
+*       Read with GetAttr/get(), set with SetAttrs/set() or in the MUI_NewObject tag list, as the access letters allow (I = initial, S = set, G = get).
+*
+*   SEE ALSO
+*       <mcc/up.h>, UP-Popstring.mcc
+*
+******/
+
+/****** UP-Virtgroup.mcc/UPA_Virtgroup_Height ******
+*
+*   NAME
+*       UPA_Virtgroup_Height -- attribute of UP-Virtgroup.mcc
+*
+*   FUNCTION
+*       LONG: minimum height of the contents
+*
+*   INPUTS
+*       UPA_Virtgroup_Height - access G. Tag value from <mcc/up.h>.
+*
+*   RESULT
+*       Read with GetAttr/get(), set with SetAttrs/set() or in the MUI_NewObject tag list, as the access letters allow (I = initial, S = set, G = get).
+*
+*   SEE ALSO
+*       <mcc/up.h>, UP-Popstring.mcc
+*
+******/

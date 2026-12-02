@@ -1,0 +1,24 @@
+TABLE OF CONTENTS
+
+UP-Bitmap.mcc/MUIA_Bitmap_Bitmap
+
+/****** UP-Bitmap.mcc/MUIA_Bitmap_Bitmap ******
+*
+*   NAME
+*       MUIA_Bitmap_Bitmap -- attribute of UP-Bitmap.mcc
+*
+*   FUNCTION
+*       struct BitMap*: caller bitmap shown, NOT copied. UP-Bitmap.mcc is UP-Image.mcc under the MUI name: it takes every
+*       MUIA_Bitmap_* id (Width, Height, SourceColors, MappingTable, Precision, Transparent, UseFriend, RemappedBitmap) on the
+*       UPA_Image_* fields, and the UPA_Image_* tags themselves.
+*
+*   INPUTS
+*       MUIA_Bitmap_Bitmap - access ISG. Tag value from <mcc/up.h> or <libraries/mui.h>.
+*
+*   RESULT
+*       Read with GetAttr/get(), set with SetAttrs/set() or in the MUI_NewObject tag list, as the access letters allow (I = initial, S = set, G = get).
+*
+*   SEE ALSO
+*       <mcc/up.h>, UP-Image.mcc, UPA_Image_Bitmap
+*
+******/

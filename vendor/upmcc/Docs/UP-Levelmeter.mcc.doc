@@ -1,0 +1,16 @@
+TABLE OF CONTENTS
+
+UP-Levelmeter.mcc/UP-Levelmeter.mcc
+
+/****** UP-Levelmeter.mcc/UP-Levelmeter.mcc ******
+*
+*   NAME
+*       UP-Levelmeter.mcc -- MUI class, themed half-dial level meter (replaces MUIC_Levelmeter)
+*
+*   FUNCTION
+*       A Numeric subclass like MUIC_Levelmeter: the needle shows MUIA_Numeric_Value between MUIA_Numeric_Min and MUIA_Numeric_Max over 180 degrees; the MUIM_Numeric_* methods are the stock Numeric class's. MUIA_Levelmeter_Label (ISG STRPTR, must outlive the object) is drawn under the dial. Display only: it takes no input. Default: no frame. Create it with MUI_NewObject("UP-Levelmeter.mcc", ...) or UP_NewLevelmeter.
+*
+*   SEE ALSO
+*       <mcc/up.h>, UP_NewLevelmeter, UP-Knob.mcc
+*
+******/

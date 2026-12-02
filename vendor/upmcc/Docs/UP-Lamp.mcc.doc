@@ -1,0 +1,36 @@
+TABLE OF CONTENTS
+
+UP-Lamp.mcc/MUIA_Lamp_Type
+UP-Lamp.mcc/MUIA_Lamp_Color
+
+/****** UP-Lamp.mcc/MUIA_Lamp_Type ******
+*
+*   NAME
+*       MUIA_Lamp_Type -- attribute of UP-Lamp.mcc
+*
+*   FUNCTION
+*       ULONG: MUIV_Lamp_Type_Tiny (0) .. _Huge (4), 5..9 pixels at an 8 pixel font, scaled with the font. MUI5 Lamp.mcc ids.
+*
+*   INPUTS
+*       MUIA_Lamp_Type - access ISG. Tag value from <mcc/up.h>.
+*
+*   SEE ALSO
+*       <mcc/up.h>, UP-Lamp.mcc
+*
+******/
+
+/****** UP-Lamp.mcc/MUIA_Lamp_Color ******
+*
+*   NAME
+*       MUIA_Lamp_Color -- attribute of UP-Lamp.mcc
+*
+*   FUNCTION
+*       A MUIV_Lamp_Color_* preset (Off 0 .. SavingData 11), or a ULONG* to three 32 bit guns. Get answers the preset, or a pointer to the guns when the colour is not a preset. MUIA_Lamp_Red/Green/Blue set one gun; MUIA_Lamp_PenSpec sets a pen spec text (only the RGB kind changes the colour); MUIA_Lamp_ColorType tells which was used; MUIM_Lamp_SetRGB sets all three guns.
+*
+*   INPUTS
+*       MUIA_Lamp_Color - access ISG. Tag value from <mcc/up.h>.
+*
+*   SEE ALSO
+*       <mcc/up.h>, UP-Lamp.mcc
+*
+******/

@@ -1,0 +1,81 @@
+TABLE OF CONTENTS
+
+UP-Listtree.mcc/UP-Listtree.mcc
+
+/****** UP-Listtree.mcc/UP-Listtree.mcc ******
+*
+*   NAME
+*       UP-Listtree.mcc -- MUI class
+*
+*   FUNCTION
+*       Third-party Listtree.mcc ids answered by a Group around a UP-List with its UP-Scroller. Nodes are kept in one preorder
+*       array; a row is the name indented two spaces per level, with a plus sign for a closed list node and a minus sign for an
+*       open one. A double click or Return on a list node opens or closes it.
+*
+*   TAGS AND METHODS
+*       Ids from <mcc/up.h>; the letters give the access (I = initial, S = set, G = get) where the header states them.
+*       MUIA_Listtree_Active = 0x80020020 -- ISG struct MUIS_Listtree_TreeNode*: active node, NULL none (notifies)
+*       MUIA_Listtree_Quiet = 0x8002000a -- .S. BOOL: no redraw while TRUE
+*       MUIM_Listtree_GetEntry = 0x8002002b
+*       MUIM_Listtree_Remove = 0x80020012
+*       MUIM_Listtree_Insert = 0x80020011
+*       MUIM_Listtree_Open = 0x8002001e
+*       MUIM_Listtree_Close = 0x8002001f
+*       MUIM_Listtree_GetNr = 0x8002000e
+*       MUIV_Listtree_Insert_ListNode_Root = 0
+*       MUIV_Listtree_Insert_ListNode_Active = (-2)
+*       MUIV_Listtree_Insert_PrevNode_Head = 0
+*       MUIV_Listtree_Insert_PrevNode_Tail = (-1)
+*       MUIV_Listtree_Insert_Flags_Active = (1 << 13)
+*       MUIV_Listtree_GetEntry_ListNode_Root = 0
+*       MUIV_Listtree_GetEntry_ListNode_Active = (-2)
+*       MUIV_Listtree_GetEntry_Position_Head = 0
+*       MUIV_Listtree_GetEntry_Position_Tail = (-1)
+*       MUIV_Listtree_GetEntry_Position_Active = (-2)
+*       MUIV_Listtree_GetEntry_Position_Next = (-3)
+*       MUIV_Listtree_GetEntry_Position_Previous = (-4)
+*       MUIV_Listtree_GetEntry_Position_Parent = (-5)
+*       MUIV_Listtree_Remove_TreeNode_Active = (-2)
+*       MUIV_Listtree_Remove_TreeNode_All = (-3)
+*       MUIV_Listtree_Open_TreeNode_Active = (-2)
+*       MUIV_Listtree_Open_TreeNode_All = (-3)
+*       MUIV_Listtree_Close_TreeNode_Active = (-2)
+*       MUIV_Listtree_Close_TreeNode_All = (-3)
+*       MUIA_Listtree_DoubleClick = 0x8002000d -- ISGN LONG: MUIV_Listtree_DoubleClick_*; notifies the mode on a double click (id: AROS Listtree_mcc.h)
+*       MUIA_Listtree_SortHook = 0x80020010 -- ISG struct Hook* (hook, node1, node2) or MUIV_Listtree_SortHook_*
+*       MUIA_Listtree_Format = 0x80020014 -- I.. STRPTR: only the column count (commas + 1, at most 5) is used
+*       MUIA_Listtree_Title = 0x80020015 -- I.. TRUE = ask the display hook with node NULL, else the STRPTR of column 0
+*       MUIA_Listtree_ConstructHook = 0x80020016 -- I.. struct Hook* (hook, pool NULL, user) returns the user data, or _String
+*       MUIA_Listtree_DestructHook = 0x80020017 -- I.. struct Hook* (hook, pool NULL, user), or _String
+*       MUIA_Listtree_DisplayHook = 0x80020018 -- I.. struct Hook* (hook, char** array (array[-1] = row), tree node or NULL)
+*       MUIM_Listtree_Rename = 0x8002000c
+*       MUIM_Listtree_Sort = 0x80020029 -- as MUI SDK Listtree_mcc.h (m68k-amigaos/include/mui)
+*       MUIM_Listtree_FindName = 0x8002003c
+*       MUIV_Listtree_ConstructHook_String = (-1) -- = MUIV_NListtree_*Hook_String (nlist NListtree_mcc.h)
+*       MUIV_Listtree_DestructHook_String = (-1) -- = MUIV_NListtree_*Hook_String (nlist NListtree_mcc.h)
+*       MUIV_Listtree_SortHook_Head = 0 -- = MUIV_NListtree_CompareHook_* (nlist NListtree_mcc.h, Listtree-compatible)
+*       MUIV_Listtree_SortHook_Tail = (-1)
+*       MUIV_Listtree_SortHook_LeavesTop = (-2)
+*       MUIV_Listtree_SortHook_LeavesMixed = (-3)
+*       MUIV_Listtree_SortHook_LeavesBottom = (-4)
+*       MUIV_Listtree_DoubleClick_Off = (-1) -- = MUIV_NListtree_DoubleClick_* (nlist NListtree_mcc.h, Listtree-compatible)
+*       MUIV_Listtree_DoubleClick_All = (-2) -- notify on every node, a list opens or closes
+*       MUIV_Listtree_DoubleClick_Tree = (-3) -- notify on lists only
+*       MUIV_Listtree_DoubleClick_NoTrigger = (-4) -- notify on every node, lists do not open or close
+*       MUIV_Listtree_DoubleClick_Default = MUIV_Listtree_DoubleClick_All -- UP name for the start value
+*       MUIV_Listtree_FindName_ListNode_Root = 0
+*       MUIV_Listtree_FindName_ListNode_Active = (-2)
+*       MUIV_Listtree_FindName_Flags_Visible = (1 << 14)
+*       MUIV_Listtree_FindName_Flags_SameLevel = (1 << 15)
+*       MUIV_Listtree_Rename_TreeNode_Active = (-2)
+*       MUIV_Listtree_Rename_Flags_User = (1 << 8)
+*       MUIV_Listtree_Rename_Flags_NoRefresh = (1 << 9)
+*       MUIV_Listtree_Insert_PrevNode_Sorted = (-4)
+*
+*   NOTES
+*       Create it with MUI_NewObject("UP-Listtree.mcc", ...).
+*
+*   SEE ALSO
+*       <mcc/up.h>
+*
+******/

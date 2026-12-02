@@ -1,0 +1,36 @@
+TABLE OF CONTENTS
+
+UP-Scrollbutton.mcc/UPA_Scrollbutton_Direction
+UP-Scrollbutton.mcc/UPA_Scrollbutton_Pressed
+
+/****** UP-Scrollbutton.mcc/UPA_Scrollbutton_Direction ******
+*
+*   NAME
+*       UPA_Scrollbutton_Direction -- attribute of UP-Scrollbutton.mcc
+*
+*   FUNCTION
+*       ULONG: the arrow, UPV_Scrollbutton_Up (0), _Down (1), _Left (2) or _Right (3); default Up. The MUIC_Scrollbutton equivalent.
+*
+*   INPUTS
+*       UPA_Scrollbutton_Direction - access I.G. Tag value from <mcc/up.h>.
+*
+*   SEE ALSO
+*       <mcc/up.h>, UP-Scrollbutton.mcc
+*
+******/
+
+/****** UP-Scrollbutton.mcc/UPA_Scrollbutton_Pressed ******
+*
+*   NAME
+*       UPA_Scrollbutton_Pressed -- attribute of UP-Scrollbutton.mcc
+*
+*   FUNCTION
+*       ULONG: counts up by one on a press and on every IntuiTick while the button stays held (after 0.6 s). Notify on it to step a list or group.
+*
+*   INPUTS
+*       UPA_Scrollbutton_Pressed - access ..G. Tag value from <mcc/up.h>.
+*
+*   SEE ALSO
+*       <mcc/up.h>, UP-Scrollbutton.mcc
+*
+******/

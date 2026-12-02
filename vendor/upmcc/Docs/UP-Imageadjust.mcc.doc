@@ -1,0 +1,59 @@
+TABLE OF CONTENTS
+
+UP-Imageadjust.mcc/MUIA_Imageadjust_Type
+UP-Imageadjust.mcc/UPM_Imageadjust_Changed
+UP-Imageadjust.mcc/UPM_Imageadjust_Pick
+
+/****** UP-Imageadjust.mcc/MUIA_Imageadjust_Type ******
+*
+*   NAME
+*       MUIA_Imageadjust_Type -- attribute of UP-Imageadjust.mcc
+*
+*   FUNCTION
+*       ULONG: the spec kinds the kind cycle offers: MUIV_Imageadjust_Type_All (default), _Image (vector, class, brush, picture, preset), _Background (pattern, pen, picture), _Pen (pen spec only). The value after "<d>:" is edited in a UP-Field.
+*
+*   INPUTS
+*       MUIA_Imageadjust_Type - access I. Tag value from <mcc/up.h> (the MUI id; MUI 3.8's mui.h keeps the class private).
+*
+*   RESULT
+*       Read with GetAttr/get(), set with SetAttrs/set() or in the MUI_NewObject tag list, as the access letters allow (I = initial, S = set, G = get).
+*
+*   SEE ALSO
+*       <mcc/up.h>, UP-Imagedisplay.mcc, UP-Popimage.mcc
+*
+******/
+
+/****** UP-Imageadjust.mcc/UPM_Imageadjust_Changed ******
+*
+*   NAME
+*       UPM_Imageadjust_Changed -- method of UP-Imageadjust.mcc
+*
+*   FUNCTION
+*       The kind cycle or the value field of a UP-Imageadjust changed. Builds the image spec "<d>:<value>" from them, shows it in the preview without notifying, and sets MUIA_Imagedisplay_Spec on the object, so it notifies. Internal, run by the child notifies.
+*
+*   INPUTS
+*       UPM_Imageadjust_Changed - internal method. Tag value from <mcc/up.h>.
+*
+*   RESULT
+*       Call with DoMethod(); returns 0.
+*
+*   SEE ALSO
+*       <mcc/up.h>, UP-Imageadjust.mcc
+*
+******/
+
+/****** UP-Imageadjust.mcc/UPM_Imageadjust_Pick ******
+*
+*   NAME
+*       UPM_Imageadjust_Pick -- method of UP-Imageadjust.mcc
+*
+*   FUNCTION
+*       msg: page (0 pattern, 1 vector), image index. A grid image was selected: selects it and makes it the spec. Internal, sent by the class's own notification.
+*
+*   INPUTS
+*       UPM_Imageadjust_Pick - method id. Tag value from <mcc/up.h>.
+*
+*   SEE ALSO
+*       <mcc/up.h>, UP-Imageadjust.mcc, UPM_Imageadjust_Changed
+*
+******/

@@ -1,0 +1,62 @@
+TABLE OF CONTENTS
+
+UP-Poppen.mcc/UPM_Poppen_Click
+UP-Poppen.mcc/UPM_Poppen_Closed
+UP-Poppen.mcc/UPM_Poppen_Deactivated
+
+/****** UP-Poppen.mcc/UPM_Poppen_Click ******
+*
+*   NAME
+*       UPM_Poppen_Click -- method of UP-Poppen.mcc
+*
+*   FUNCTION
+*       UP-Poppen replaces MUIC_Poppen: a UP-Pendisplay (all its attributes and methods) that is a button. A click opens a UP-Penadjust in a popup window under the swatch; its changes set MUIA_Pendisplay_Spec. Leaving the popup closes it. UPM_Poppen_Click, UPM_Poppen_Closed and UPM_Poppen_Deactivated are internal.
+*
+*   INPUTS
+*       UPM_Poppen_Click - internal method. Tag value from <mcc/up.h>.
+*
+*   RESULT
+*       Call with DoMethod(); returns 0.
+*
+*   SEE ALSO
+*       <mcc/up.h>, UP-Poppen.mcc
+*
+******/
+
+/****** UP-Poppen.mcc/UPM_Poppen_Closed ******
+*
+*   NAME
+*       UPM_Poppen_Closed -- method of UP-Poppen.mcc
+*
+*   FUNCTION
+*       The popup window of a UP-Poppen closed (its MUIA_Window_Open went FALSE, through a click, a deactivation or a dispose). Records whether the close came from losing activation, so the click that follows on the swatch does not reopen it at once. Internal, run by the popup window notify.
+*
+*   INPUTS
+*       UPM_Poppen_Closed - internal method. Tag value from <mcc/up.h>.
+*
+*   RESULT
+*       Call with DoMethod(); returns 0.
+*
+*   SEE ALSO
+*       <mcc/up.h>, UP-Poppen.mcc
+*
+******/
+
+/****** UP-Poppen.mcc/UPM_Poppen_Deactivated ******
+*
+*   NAME
+*       UPM_Poppen_Deactivated -- method of UP-Poppen.mcc
+*
+*   FUNCTION
+*       The popup window of a UP-Poppen lost activation (the user clicked elsewhere). Marks the close as caused by deactivation and closes the popup. Internal, run by the popup window notify.
+*
+*   INPUTS
+*       UPM_Poppen_Deactivated - internal method. Tag value from <mcc/up.h>.
+*
+*   RESULT
+*       Call with DoMethod(); returns 0.
+*
+*   SEE ALSO
+*       <mcc/up.h>, UP-Poppen.mcc
+*
+******/

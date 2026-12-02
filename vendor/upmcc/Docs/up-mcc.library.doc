@@ -9,6 +9,24 @@ up-mcc.library/UP_ThemeDetach
 up-mcc.library/UP_ThemeObjects
 up-mcc.library/UP_IconFind
 up-mcc.library/UP_SetFontFile
+up-mcc.library/UP_SetLogHook
+up-mcc.library/UP_DrawBar
+up-mcc.library/UP_Log
+up-mcc.library/UP_FontFiles
+up-mcc.library/UP_IconBody
+up-mcc.library/UP_DrawSetup
+up-mcc.library/UP_DrawCleanup
+up-mcc.library/UP_DrawFont
+up-mcc.library/UP_DrawPen
+up-mcc.library/UP_DrawShape
+up-mcc.library/UP_DrawTextSize
+up-mcc.library/UP_DrawText
+up-mcc.library/UP_DrawLive
+up-mcc.library/UP_TipFire
+up-mcc.library/UP_TipSuperSet
+up-mcc.library/UP_TipGet
+up-mcc.library/UP_TipEvent
+up-mcc.library/UP_TipDrop
 
 /****** up-mcc.library/UP_ThemeLoad ******
 *
@@ -175,6 +193,363 @@ up-mcc.library/UP_SetFontFile
 *
 *   RESULT
 *       0, or -1.
+*
+*   SEE ALSO
+*       <mcc/up_lib.h>, dist/sfd/up-mcc_lib.sfd
+*
+******/
+
+/****** up-mcc.library/UP_SetLogHook ******
+*
+*   NAME
+*       UP_SetLogHook -- up-mcc.library function
+*
+*   FUNCTION
+*       Send every log line of the library and the classes to a struct Hook*. The hook message is the formatted NUL terminated line
+*       (up to 255 bytes), the object is NULL. The hook runs whether or not ENV:UP-MCC/Debug is set. NULL removes it. One hook per process.
+*
+*   INPUTS
+*       hook - struct Hook*, or NULL.
+*
+*   RESULT
+*       None.
+*
+*   SEE ALSO
+*       <mcc/up_lib.h>, dist/sfd/up-mcc_lib.sfd
+*
+******/
+
+/****** up-mcc.library/UP_DrawBar ******
+*
+*   NAME
+*       UP_DrawBar -- up-mcc.library function
+*
+*   SYNOPSIS
+*       result = UP_DrawBar(ctx, rp, bar)
+*       D0                  A0   A1  A2
+*
+*   FUNCTION
+*       The flat thumb-only UP-Scroller bar for every class that draws one (UP-Scroller, UP-TextArea): metrics, pens, paint and
+*       pointer maths in one copy. The metrics come from the context (font_px, aspect_q8) on every call. bar->op selects:
+*       UP_BAR_SETUP  hold the pens of every state (MUIM_Setup); returns width | min_h << 16.
+*       UP_BAR_PAINT  draw the bar in the box x, y, w, h for first/visible/entries in the colours of state
+*                     (MUI_AA_NORMAL, MUI_AA_HOVER, MUI_AA_PRESSED); returns 0.
+*       UP_BAR_PRESS  a button press at row py of a bar h high: returns the new first (a click on the track pages towards the
+*                     pointer) and sets grab to the pointer offset inside the thumb, -1 when the press missed it.
+*       UP_BAR_DRAG   returns the first that puts the thumb, held at grab, under row py.
+*       SETUP and PAINT do nothing on a context UP_DrawSetup refused.
+*
+*   INPUTS
+*       ctx - the aa_ctx of the calling class (UP_DrawSetup).
+*       rp  - struct RastPort* for UP_BAR_PAINT, else ignored.
+*       bar - struct up_bar* (<mcc/up_lib.h>, ABI, append only).
+*
+*   RESULT
+*       See FUNCTION.
+*
+*   SEE ALSO
+*       UP_DrawSetup, <mcc/up_lib.h>, dist/sfd/up-mcc_lib.sfd
+*
+******/
+
+/****** up-mcc.library/UP_Log ******
+*
+*   NAME
+*       UP_Log -- up-mcc.library function
+*
+*   FUNCTION
+*       Write a formatted line to the library's one stderr writer (aa_log of the class libraries).
+*
+*   INPUTS
+*       See the prototype in <mcc/up_lib.h>.
+*
+*   RESULT
+*       None.
+*
+*   SEE ALSO
+*       <mcc/up_lib.h>, dist/sfd/up-mcc_lib.sfd
+*
+******/
+
+/****** up-mcc.library/UP_FontFiles ******
+*
+*   NAME
+*       UP_FontFiles -- up-mcc.library function
+*
+*   FUNCTION
+*       Return the NULL terminated TrueType search list.
+*
+*   INPUTS
+*       See the prototype in <mcc/up_lib.h>.
+*
+*   RESULT
+*       Pointer to const char* const*.
+*
+*   SEE ALSO
+*       <mcc/up_lib.h>, dist/sfd/up-mcc_lib.sfd
+*
+******/
+
+/****** up-mcc.library/UP_IconBody ******
+*
+*   NAME
+*       UP_IconBody -- up-mcc.library function
+*
+*   FUNCTION
+*       Pick the baked icon body at w x h with the button fallbacks.
+*
+*   INPUTS
+*       See the prototype in <mcc/up_lib.h>.
+*
+*   RESULT
+*       Body pointer, or NULL; bwh[0], bwh[1] get its size.
+*
+*   SEE ALSO
+*       <mcc/up_lib.h>, dist/sfd/up-mcc_lib.sfd
+*
+******/
+
+/****** up-mcc.library/UP_DrawSetup ******
+*
+*   NAME
+*       UP_DrawSetup -- up-mcc.library function
+*
+*   FUNCTION
+*       Start the draw context of one object: pens, theme tokens and font. Refuses a class built with another aa_ctx or aatip_slot size (nsize) and logs one line.
+*
+*   INPUTS
+*       See the prototype in <mcc/up_lib.h>.
+*
+*   RESULT
+*       Non-zero when the context is ready, 0 when refused.
+*
+*   SEE ALSO
+*       <mcc/up_lib.h>, dist/sfd/up-mcc_lib.sfd
+*
+******/
+
+/****** up-mcc.library/UP_DrawCleanup ******
+*
+*   NAME
+*       UP_DrawCleanup -- up-mcc.library function
+*
+*   FUNCTION
+*       Release the pens and font a draw context holds.
+*
+*   INPUTS
+*       See the prototype in <mcc/up_lib.h>.
+*
+*   RESULT
+*       None.
+*
+*   SEE ALSO
+*       <mcc/up_lib.h>, dist/sfd/up-mcc_lib.sfd
+*
+******/
+
+/****** up-mcc.library/UP_DrawFont ******
+*
+*   NAME
+*       UP_DrawFont -- up-mcc.library function
+*
+*   FUNCTION
+*       Select the font of a draw context: a pixel size, or the plain face (flags UP_FONT_PLAIN, UP_FONT_BOLD).
+*
+*   INPUTS
+*       See the prototype in <mcc/up_lib.h>.
+*
+*   RESULT
+*       None.
+*
+*   SEE ALSO
+*       <mcc/up_lib.h>, dist/sfd/up-mcc_lib.sfd
+*
+******/
+
+/****** up-mcc.library/UP_DrawPen ******
+*
+*   NAME
+*       UP_DrawPen -- up-mcc.library function
+*
+*   FUNCTION
+*       Find the pen nearest to an RGB value, optionally held for the life of the context.
+*
+*   INPUTS
+*       See the prototype in <mcc/up_lib.h>.
+*
+*   RESULT
+*       The pen number.
+*
+*   SEE ALSO
+*       <mcc/up_lib.h>, dist/sfd/up-mcc_lib.sfd
+*
+******/
+
+/****** up-mcc.library/UP_DrawShape ******
+*
+*   NAME
+*       UP_DrawShape -- up-mcc.library function
+*
+*   FUNCTION
+*       Paint one shape (rectangle, rounded fill or frame, runs, erase and the others of UP_SHAPE_*) with the anti-aliased draw layer.
+*
+*   INPUTS
+*       See the prototype in <mcc/up_lib.h>.
+*
+*   RESULT
+*       None.
+*
+*   SEE ALSO
+*       <mcc/up_lib.h>, dist/sfd/up-mcc_lib.sfd
+*
+******/
+
+/****** up-mcc.library/UP_DrawTextSize ******
+*
+*   NAME
+*       UP_DrawTextSize -- up-mcc.library function
+*
+*   FUNCTION
+*       Width of a string in the context font, in pixels.
+*
+*   INPUTS
+*       See the prototype in <mcc/up_lib.h>.
+*
+*   RESULT
+*       The width.
+*
+*   SEE ALSO
+*       <mcc/up_lib.h>, dist/sfd/up-mcc_lib.sfd
+*
+******/
+
+/****** up-mcc.library/UP_DrawText ******
+*
+*   NAME
+*       UP_DrawText -- up-mcc.library function
+*
+*   FUNCTION
+*       Draw a string with the anti-aliased text path.
+*
+*   INPUTS
+*       See the prototype in <mcc/up_lib.h>.
+*
+*   RESULT
+*       None.
+*
+*   SEE ALSO
+*       <mcc/up_lib.h>, dist/sfd/up-mcc_lib.sfd
+*
+******/
+
+/****** up-mcc.library/UP_DrawLive ******
+*
+*   NAME
+*       UP_DrawLive -- up-mcc.library function
+*
+*   FUNCTION
+*       Tell whether the object has a window and a rastport to draw in.
+*
+*   INPUTS
+*       See the prototype in <mcc/up_lib.h>.
+*
+*   RESULT
+*       Non-zero when live.
+*
+*   SEE ALSO
+*       <mcc/up_lib.h>, dist/sfd/up-mcc_lib.sfd
+*
+******/
+
+/****** up-mcc.library/UP_TipFire ******
+*
+*   NAME
+*       UP_TipFire -- up-mcc.library function
+*
+*   FUNCTION
+*       Run the tooltip machinery of an object after a UPM_Shared_Fire message.
+*
+*   INPUTS
+*       See the prototype in <mcc/up_lib.h>.
+*
+*   RESULT
+*       The method result.
+*
+*   SEE ALSO
+*       <mcc/up_lib.h>, dist/sfd/up-mcc_lib.sfd
+*
+******/
+
+/****** up-mcc.library/UP_TipSuperSet ******
+*
+*   NAME
+*       UP_TipSuperSet -- up-mcc.library function
+*
+*   FUNCTION
+*       OM_NEW and OM_SET front end of a class with a tooltip slot: pass the tags to the super class and read MUIA_ShortHelp.
+*
+*   INPUTS
+*       See the prototype in <mcc/up_lib.h>.
+*
+*   RESULT
+*       The super class result.
+*
+*   SEE ALSO
+*       <mcc/up_lib.h>, dist/sfd/up-mcc_lib.sfd
+*
+******/
+
+/****** up-mcc.library/UP_TipGet ******
+*
+*   NAME
+*       UP_TipGet -- up-mcc.library function
+*
+*   FUNCTION
+*       OM_GET front end of a class with a tooltip slot.
+*
+*   INPUTS
+*       See the prototype in <mcc/up_lib.h>.
+*
+*   RESULT
+*       Non-zero when the attribute was answered.
+*
+*   SEE ALSO
+*       <mcc/up_lib.h>, dist/sfd/up-mcc_lib.sfd
+*
+******/
+
+/****** up-mcc.library/UP_TipEvent ******
+*
+*   NAME
+*       UP_TipEvent -- up-mcc.library function
+*
+*   FUNCTION
+*       Feed a window message to the tooltip slot of an object (hover, leave, click).
+*
+*   INPUTS
+*       See the prototype in <mcc/up_lib.h>.
+*
+*   RESULT
+*       None.
+*
+*   SEE ALSO
+*       <mcc/up_lib.h>, dist/sfd/up-mcc_lib.sfd
+*
+******/
+
+/****** up-mcc.library/UP_TipDrop ******
+*
+*   NAME
+*       UP_TipDrop -- up-mcc.library function
+*
+*   FUNCTION
+*       Close the tooltip window of an object, or of every object when obj is NULL.
+*
+*   INPUTS
+*       See the prototype in <mcc/up_lib.h>.
+*
+*   RESULT
+*       None.
 *
 *   SEE ALSO
 *       <mcc/up_lib.h>, dist/sfd/up-mcc_lib.sfd

@@ -1,0 +1,16 @@
+TABLE OF CONTENTS
+
+UP-Knob.mcc/UP-Knob.mcc
+
+/****** UP-Knob.mcc/UP-Knob.mcc ******
+*
+*   NAME
+*       UP-Knob.mcc -- MUI class, themed rotary knob (replaces MUIC_Knob)
+*
+*   FUNCTION
+*       A Numeric subclass like MUIC_Knob: MUIA_Numeric_Min, MUIA_Numeric_Max, MUIA_Numeric_Value, MUIA_Numeric_Default, MUIA_Numeric_Format and the MUIM_Numeric_* methods are the stock Numeric class's, value notifications included. The class has no UPA_ attributes of its own. A drag changes the value (right or up adds; two knob widths of travel sweep the range); when the knob is the active object the cursor keys step by 1, with shift by a tenth of the range. The dial sweeps 270 degrees. Default: no frame, on the cycle chain. Create it with MUI_NewObject("UP-Knob.mcc", ...) or UP_NewKnob.
+*
+*   SEE ALSO
+*       <mcc/up.h>, UP_NewKnob, UP-Slider.mcc
+*
+******/

@@ -1,0 +1,82 @@
+TABLE OF CONTENTS
+
+UP-Graph.mcc/UPA_Graph_Values
+UP-Graph.mcc/UPA_Graph_Count
+UP-Graph.mcc/UPA_Graph_Min
+UP-Graph.mcc/UPA_Graph_Max
+
+/****** UP-Graph.mcc/UPA_Graph_Values ******
+*
+*   NAME
+*       UPA_Graph_Values -- attribute of UP-Graph.mcc
+*
+*   FUNCTION
+*       LONG*: Count values to plot. The array is owned by the application and is not copied; it must stay valid while set. Setting it redraws.
+*
+*   INPUTS
+*       UPA_Graph_Values - access ISG. Tag value from <mcc/up.h>.
+*
+*   RESULT
+*       Read with GetAttr/get(), set with SetAttrs/set() or in the MUI_NewObject tag list, as the access letters allow (I = initial, S = set, G = get).
+*
+*   SEE ALSO
+*       <mcc/up.h>, UP-Graph.mcc, UPA_Graph_Count
+*
+******/
+
+/****** UP-Graph.mcc/UPA_Graph_Count ******
+*
+*   NAME
+*       UPA_Graph_Count -- attribute of UP-Graph.mcc
+*
+*   FUNCTION
+*       ULONG: the number of entries in the UPA_Graph_Values array. Setting it redraws.
+*
+*   INPUTS
+*       UPA_Graph_Count - access ISG. Tag value from <mcc/up.h>.
+*
+*   RESULT
+*       Read with GetAttr/get(), set with SetAttrs/set() or in the MUI_NewObject tag list, as the access letters allow (I = initial, S = set, G = get).
+*
+*   SEE ALSO
+*       <mcc/up.h>, UP-Graph.mcc, UPA_Graph_Values
+*
+******/
+
+/****** UP-Graph.mcc/UPA_Graph_Min ******
+*
+*   NAME
+*       UPA_Graph_Min -- attribute of UP-Graph.mcc
+*
+*   FUNCTION
+*       LONG: the bottom of the scale. With Min and Max both 0 the scale follows the values. Setting it redraws.
+*
+*   INPUTS
+*       UPA_Graph_Min - access ISG. Tag value from <mcc/up.h>.
+*
+*   RESULT
+*       Read with GetAttr/get(), set with SetAttrs/set() or in the MUI_NewObject tag list, as the access letters allow (I = initial, S = set, G = get).
+*
+*   SEE ALSO
+*       <mcc/up.h>, UP-Graph.mcc, UPA_Graph_Max
+*
+******/
+
+/****** UP-Graph.mcc/UPA_Graph_Max ******
+*
+*   NAME
+*       UPA_Graph_Max -- attribute of UP-Graph.mcc
+*
+*   FUNCTION
+*       LONG: the top of the scale. With Min and Max both 0 the scale follows the values. Setting it redraws.
+*
+*   INPUTS
+*       UPA_Graph_Max - access ISG. Tag value from <mcc/up.h>.
+*
+*   RESULT
+*       Read with GetAttr/get(), set with SetAttrs/set() or in the MUI_NewObject tag list, as the access letters allow (I = initial, S = set, G = get).
+*
+*   SEE ALSO
+*       <mcc/up.h>, UP-Graph.mcc, UPA_Graph_Min
+*
+******/

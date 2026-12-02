@@ -1,0 +1,23 @@
+TABLE OF CONTENTS
+
+UP-Bodychunk.mcc/MUIA_Bodychunk_Body
+
+/****** UP-Bodychunk.mcc/MUIA_Bodychunk_Body ******
+*
+*   NAME
+*       MUIA_Bodychunk_Body -- attribute of UP-Bodychunk.mcc
+*
+*   FUNCTION
+*       UBYTE*: ILBM BODY data, unpacked at Setup; must stay valid. UP-Bodychunk.mcc is UP-Image.mcc under the MUI name:
+*       MUIA_Bodychunk_Compression, _Depth and _Masking and every MUIA_Bitmap_* id work as on UP-Bitmap.mcc.
+*
+*   INPUTS
+*       MUIA_Bodychunk_Body - access ISG. Tag value from <mcc/up.h> or <libraries/mui.h>.
+*
+*   RESULT
+*       Read with GetAttr/get(), set with SetAttrs/set() or in the MUI_NewObject tag list, as the access letters allow (I = initial, S = set, G = get).
+*
+*   SEE ALSO
+*       <mcc/up.h>, UP-Image.mcc, UPA_Image_Body
+*
+******/

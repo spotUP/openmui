@@ -1,0 +1,51 @@
+TABLE OF CONTENTS
+
+UP-Floattext.mcc/UPA_Floattext_First
+UP-Floattext.mcc/UPA_Floattext_Scroller
+
+/****** UP-Floattext.mcc/UPA_Floattext_First ******
+*
+*   NAME
+*       UPA_Floattext_First -- attribute of UP-Floattext.mcc
+*
+*   FUNCTION
+*       LONG: index of the first visible wrapped line. Clamped to the
+*       scrollable range. Setting MUIA_Floattext_Text resets it to 0. The
+*       paired scroller and the mouse wheel set it; it notifies on change.
+*       The MUI 3.8 attributes MUIA_Floattext_Text, _Justify, _SkipChars and
+*       _TabSize are accepted as well. A SkipChars or TabSize set prepares
+*       the current text again at once. MUI text escape codes (ESC and one
+*       byte, ESC P[n], ESC I[...], ESC O[...]) are removed from the text;
+*       their alignment, style and pen are not applied.
+*
+*   INPUTS
+*       UPA_Floattext_First - access ISG. Tag value from <mcc/up.h>.
+*
+*   RESULT
+*       Read with GetAttr/get(), set with SetAttrs/set() or in the MUI_NewObject tag list, as the access letters allow (I = initial, S = set, G = get).
+*
+*   SEE ALSO
+*       <mcc/up.h>, UP-Floattext.mcc, UP-Scroller.mcc
+*
+******/
+
+/****** UP-Floattext.mcc/UPA_Floattext_Scroller ******
+*
+*   NAME
+*       UPA_Floattext_Scroller -- attribute of UP-Floattext.mcc
+*
+*   FUNCTION
+*       Object *: UP-Scroller the text view keeps in step (Visible, Entries,
+*       First). UP_NewFloattext() builds the text view and this scroller in
+*       one group and wires both directions.
+*
+*   INPUTS
+*       UPA_Floattext_Scroller - access I. Tag value from <mcc/up.h>.
+*
+*   RESULT
+*       Read with GetAttr/get(), set with SetAttrs/set() or in the MUI_NewObject tag list, as the access letters allow (I = initial, S = set, G = get).
+*
+*   SEE ALSO
+*       <mcc/up.h>, UP-Floattext.mcc, UP-Scroller.mcc
+*
+******/

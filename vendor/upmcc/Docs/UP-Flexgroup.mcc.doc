@@ -1,0 +1,39 @@
+TABLE OF CONTENTS
+
+UP-Flexgroup.mcc/UPA_Flexgroup_Spacing
+UP-Flexgroup.mcc/UPM_Flexgroup_Relayout
+
+/****** UP-Flexgroup.mcc/UPA_Flexgroup_Spacing ******
+*
+*   NAME
+*       UPA_Flexgroup_Spacing -- attribute of UP-Flexgroup.mcc
+*
+*   FUNCTION
+*       ULONG, default 4: pixels between the children and between the wrapped rows.
+*
+*   INPUTS
+*       UPA_Flexgroup_Spacing - access ISG. Tag value from <mcc/up.h>.
+*
+*   RESULT
+*       Read with GetAttr/get(), set with SetAttrs/set() or in the MUI_NewObject tag list, as the access letters allow (I = initial, S = set, G = get).
+*
+*   SEE ALSO
+*       <mcc/up.h>, UP-Flexgroup.mcc, UPM_Flexgroup_Relayout
+*
+******/
+
+/****** UP-Flexgroup.mcc/UPM_Flexgroup_Relayout ******
+*
+*   NAME
+*       UPM_Flexgroup_Relayout -- method of UP-Flexgroup.mcc
+*
+*   FUNCTION
+*       private: queued with PushMethod by a layout whose wrapped height changed; runs MUIM_Group_InitChange and MUIM_Group_ExitChange once. A queued one is dropped on MUIM_Cleanup.
+*
+*   INPUTS
+*       UPM_Flexgroup_Relayout - method id. Tag value from <mcc/up.h>.
+*
+*   SEE ALSO
+*       <mcc/up.h>, UP-Flexgroup.mcc, UPA_Flexgroup_Spacing
+*
+******/

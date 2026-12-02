@@ -1,0 +1,22 @@
+TABLE OF CONTENTS
+
+UP-Application.mcc/UPA_Application_Themed
+
+/****** UP-Application.mcc/UPA_Application_Themed ******
+*
+*   NAME
+*       UPA_Application_Themed -- attribute of UP-Application.mcc
+*
+*   FUNCTION
+*       BOOL, default TRUE: the application themes the windows passed as MUIA_Application_Window (and later ones, while TRUE) like UP-Window does. FALSE turns that off. Every other MUIA_Application_ attribute is MUI's.
+*
+*   INPUTS
+*       UPA_Application_Themed - access ISG. Tag value from <mcc/up.h>.
+*
+*   RESULT
+*       Read with GetAttr/get(), set with SetAttrs/set() or in the MUI_NewObject tag list, as the access letters allow (I = initial, S = set, G = get).
+*
+*   SEE ALSO
+*       <mcc/up.h>, UP-Application.mcc, UPA_Window_Themed
+*
+******/

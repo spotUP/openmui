@@ -1,0 +1,22 @@
+TABLE OF CONTENTS
+
+UP-Checkmark.mcc/UPA_Checkmark_Label
+
+/****** UP-Checkmark.mcc/UPA_Checkmark_Label ******
+*
+*   NAME
+*       UPA_Checkmark_Label -- attribute of UP-Checkmark.mcc
+*
+*   FUNCTION
+*       STRPTR: text right of the box; must outlive the object; absent = box only. The checked value is MUIA_Selected (ISG, notifies).
+*
+*   INPUTS
+*       UPA_Checkmark_Label - access I. Tag value from <mcc/up.h>.
+*
+*   RESULT
+*       Read with GetAttr/get(), set with SetAttrs/set() or in the MUI_NewObject tag list, as the access letters allow (I = initial, S = set, G = get).
+*
+*   SEE ALSO
+*       <mcc/up.h>, UP-Checkmark.mcc
+*
+******/

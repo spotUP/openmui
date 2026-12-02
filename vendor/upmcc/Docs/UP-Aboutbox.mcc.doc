@@ -1,0 +1,31 @@
+TABLE OF CONTENTS
+
+UP-Aboutbox.mcc/UP-Aboutbox.mcc
+
+/****** UP-Aboutbox.mcc/UP-Aboutbox.mcc ******
+*
+*   NAME
+*       UP-Aboutbox.mcc -- MUI class
+*
+*   FUNCTION
+*       Aboutbox.mcc equivalent: a Window subclass built from UP-Image, UP-Text and UP-Button. Shows the application's Title (or
+*       Version), Copyright, Author and Description, read when the window opens. A Close button and the close gadget set
+*       MUIA_Window_Open FALSE. LogoData and LogoFallbackMode are accepted and ignored.
+*
+*   TAGS AND METHODS
+*       Ids from <mcc/up.h>; the letters give the access (I = initial, S = set, G = get) where the header states them.
+*       MUIA_Aboutbox_Credits = 0xfed10001
+*       MUIA_Aboutbox_LogoData = 0xfed10002
+*       MUIA_Aboutbox_LogoFallbackMode = 0xfed10003
+*       MUIA_Aboutbox_LogoFile = 0xfed10004
+*       MUIA_Aboutbox_Build = 0xfed1001e
+*       MUIV_Aboutbox_LogoFallbackMode_NoLogo = 0
+*       MUIV_Aboutbox_LogoFallbackMode_Auto = MAKE_ID('D', 'E', 'I', '\0')
+*
+*   NOTES
+*       Create it with MUI_NewObject("UP-Aboutbox.mcc", ...) or UP_NewAboutbox.
+*
+*   SEE ALSO
+*       <mcc/up.h>
+*
+******/

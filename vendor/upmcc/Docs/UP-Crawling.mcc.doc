@@ -1,0 +1,16 @@
+TABLE OF CONTENTS
+
+UP-Crawling.mcc/--background--
+
+/****** UP-Crawling.mcc/--background-- ******
+*
+*   NAME
+*       --background-- -- class of UP-Crawling.mcc
+*
+*   FUNCTION
+*       A Virtgroup (UP-Virtgroup) that scrolls its children up one pixel per IntuiTick after a 5 second pause and wraps at the end, as MUIC_Crawling. Give it a fixed height (MUIA_FixHeightTxt); contents no taller than the group stay still.
+*
+*   SEE ALSO
+*       <mcc/up.h>, UP-Crawling.mcc
+*
+******/

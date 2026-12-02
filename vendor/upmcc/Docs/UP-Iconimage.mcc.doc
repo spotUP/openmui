@@ -1,0 +1,42 @@
+TABLE OF CONTENTS
+
+UP-Iconimage.mcc/UPA_Iconimage_File
+UP-Iconimage.mcc/UPA_Iconimage_DiskObject
+
+/****** UP-Iconimage.mcc/UPA_Iconimage_File ******
+*
+*   NAME
+*       UPA_Iconimage_File -- attribute of UP-Iconimage.mcc
+*
+*   FUNCTION
+*       char*: icon path without ".info", loaded with GetDiskObject (needs icon.library). The object owns the loaded DiskObject and frees it on the next set or dispose. A path that does not load leaves no image.
+*
+*   INPUTS
+*       UPA_Iconimage_File - access IS.. Tag value from <mcc/up.h>.
+*
+*   RESULT
+*       Read with GetAttr/get(), set with SetAttrs/set() or in the MUI_NewObject tag list, as the access letters allow (I = initial, S = set, G = get).
+*
+*   SEE ALSO
+*       <mcc/up.h>, UP-Iconimage.mcc, UPA_Iconimage_DiskObject
+*
+******/
+
+/****** UP-Iconimage.mcc/UPA_Iconimage_DiskObject ******
+*
+*   NAME
+*       UPA_Iconimage_DiskObject -- attribute of UP-Iconimage.mcc
+*
+*   FUNCTION
+*       struct DiskObject*: the icon to show. Owned by the application, not freed by the object. Get returns the current one (also one loaded through UPA_Iconimage_File).
+*
+*   INPUTS
+*       UPA_Iconimage_DiskObject - access ISG. Tag value from <mcc/up.h>.
+*
+*   RESULT
+*       Read with GetAttr/get(), set with SetAttrs/set() or in the MUI_NewObject tag list, as the access letters allow (I = initial, S = set, G = get).
+*
+*   SEE ALSO
+*       <mcc/up.h>, UP-Iconimage.mcc, UPA_Iconimage_File
+*
+******/

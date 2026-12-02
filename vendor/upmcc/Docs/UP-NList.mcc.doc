@@ -1,0 +1,77 @@
+TABLE OF CONTENTS
+
+UP-NList.mcc/UP-NList.mcc
+
+/****** UP-NList.mcc/UP-NList.mcc ******
+*
+*   NAME
+*       UP-NList.mcc -- MUI class
+*
+*   FUNCTION
+*       NList.mcc ids answered by a Group around a UP-List with its UP-Scroller. Entries are pointers, or AllocVec'd copies
+*       under MUIV_NList_ConstructHook_String. A display hook gives the column texts; without one an entry is the STRPTR of
+*       column 0. NList extras such as wrapping are ignored.
+*
+*   TAGS AND METHODS
+*       Ids from <mcc/up.h>; the letters give the access (I = initial, S = set, G = get) where the header states them.
+*       MUIA_NList_DoubleClick = 0x9d510047 -- ..GN LONG: row of the last double click or Return (notifies every time)
+*       MUIA_NList_Input = 0x9d510049 -- I.. BOOL: rows can be selected (default TRUE)
+*       MUIA_NList_MultiSelect = 0x9d51004a -- I.. LONG: same values as MUIA_Listview_MultiSelect
+*       MUIA_NList_TitleClick = 0x9d51009B -- ISGN LONG: column of the last title click
+*       MUIA_NList_DragSortable = 0x9d510054 -- ISG BOOL: drag a row to move it
+*       MUIA_NList_DropMark = 0x9d510055 -- ..G LONG: row a sortable drag would land on, -1 none
+*       MUIA_NList_Active = 0x9d51004c -- ISGN LONG: active row, MUIV_NList_Active_Off none
+*       MUIA_NList_ConstructHook = 0x9d510051 -- I.. only MUIV_NList_ConstructHook_String (copy the strings) is supported
+*       MUIA_NList_DisplayHook = 0x9d510053 -- I.. struct Hook*: object char** array (array[-1] = row), message the entry
+*       MUIA_NList_Entries = 0x9d510056 -- ..G LONG
+*       MUIA_NList_First = 0x9d510057 -- ..G LONG: first shown row
+*       MUIA_NList_Format = 0x9d510058 -- I.. STRPTR: only the column count (commas + 1, at most 5) is used
+*       MUIA_NList_Quiet = 0x9d51005f -- .S. BOOL
+*       MUIA_NList_SourceArray = 0x9d510061 -- I.. APTR*: NULL-terminated entries
+*       MUIA_NList_Title = 0x9d510062 -- I.. TRUE = ask the display hook with entry NULL, else the STRPTR of column 0
+*       MUIM_NList_Clear = 0x9d510070
+*       MUIM_NList_Exchange = 0x9d510073 -- layout unverified: pos1, pos2 as MUIM_List_Exchange
+*       MUIM_NList_GetEntry = 0x9d510074
+*       MUIM_NList_Insert = 0x9d510075
+*       MUIM_NList_InsertSingle = 0x9d510076
+*       MUIM_NList_Jump = 0x9d510077 -- layout unverified: pos
+*       MUIM_NList_NextSelected = 0x9d510079 -- layout unverified: as MUIM_List_NextSelected
+*       MUIM_NList_Redraw = 0x9d51007a
+*       MUIM_NList_Remove = 0x9d51007b
+*       MUIM_NList_Select = 0x9d51007c -- layout unverified: as MUIM_List_Select
+*       MUIV_NList_Insert_Top = 0
+*       MUIV_NList_Insert_Active = (-1)
+*       MUIV_NList_Insert_Sorted = (-2)
+*       MUIV_NList_Insert_Bottom = (-3)
+*       MUIV_NList_Remove_First = 0
+*       MUIV_NList_Remove_Active = (-1)
+*       MUIV_NList_Remove_Last = (-2)
+*       MUIV_NList_GetEntry_Active = (-1)
+*       MUIV_NList_Active_Off = (-1)
+*       MUIV_NList_ConstructHook_String = (-1)
+*       MUIA_NList_DestructHook = 0x9d510052 -- IS struct Hook*: as MUIA_List_DestructHook
+*       MUIA_NList_Pool = 0x9d51005c -- IG APTR: as MUIA_List_Pool
+*       MUIA_NList_InsertPosition = 0x9d510059 -- G LONG: index of the last insert
+*       MUIA_NList_Visible = 0x9d510063 -- G LONG: visible rows, -1 while hidden
+*       MUIM_NList_Move = 0x9d510078 -- as MUIM_List_Move
+*       MUIM_NList_ReplaceSingle = 0x9d510081
+*       MUIM_NList_InsertSingleWrap = 0x9d510083 -- wrapcol and align are ignored
+*       MUIM_NList_GetPos = 0x9d510096
+*       MUIM_NList_SetActive = 0x9d5100A7 -- MUIV_NList_SetActive_Jump_Center is ignored
+*       MUIV_NList_GetPos_Start = (-1)
+*       MUIV_NList_GetPos_End = (-1)
+*       MUIV_NList_SetActive_Entry = (1 << 0)
+*       MUIV_NList_SetActive_Jump_Center = (1 << 1)
+*       MUIA_NList_CompareHook = 0x9d510050 -- ISG struct Hook* (hook, entry1, entry2): < 0 puts entry1 first; without it strings use Stricmp
+*       MUIM_NList_Sort = 0x9d51007d
+*       MUIM_NList_PrevSelected = 0x9d510093 -- NList_mcc.h (amiga-mui nlist master)
+*       MUIV_NList_PrevSelected_Start = (-1)
+*       MUIV_NList_PrevSelected_End = (-1)
+*
+*   NOTES
+*       Create it with MUI_NewObject("UP-NList.mcc", ...).
+*
+*   SEE ALSO
+*       <mcc/up.h>
+*
+******/

@@ -1,0 +1,29 @@
+TABLE OF CONTENTS
+
+UP-Busy.mcc/UP-Busy.mcc
+
+/****** UP-Busy.mcc/UP-Busy.mcc ******
+*
+*   NAME
+*       UP-Busy.mcc -- MUI class
+*
+*   FUNCTION
+*       Busy.mcc equivalent: an indeterminate progress bar, an Accent block that slides across a Surface Pressed track.
+*       MUIA_Busy_Speed is the milliseconds between two steps (default 50); MUIV_Busy_Speed_Off stops it and
+*       MUIV_Busy_Speed_User steps only on MUIM_Busy_Move. The timer runs only while the object is shown.
+*
+*   TAGS AND METHODS
+*       Ids from <mcc/up.h>; the letters give the access (I = initial, S = set, G = get) where the header states them.
+*       MUIM_Busy_Move = 0x80020001
+*       MUIA_Busy_ShowHideIH = 0x800200a9
+*       MUIA_Busy_Speed = 0x80020049
+*       MUIV_Busy_Speed_Off = 0
+*       MUIV_Busy_Speed_User = -1
+*
+*   NOTES
+*       Create it with MUI_NewObject("UP-Busy.mcc", ...) or UP_NewBusy.
+*
+*   SEE ALSO
+*       <mcc/up.h>
+*
+******/

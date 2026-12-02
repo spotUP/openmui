@@ -1,0 +1,40 @@
+TABLE OF CONTENTS
+
+UP-NBitmap.mcc/UP-NBitmap.mcc
+
+/****** UP-NBitmap.mcc/UP-NBitmap.mcc ******
+*
+*   NAME
+*       UP-NBitmap.mcc -- MUI class
+*
+*   FUNCTION
+*       UP-Image under the NBitmap.mcc name (public ids of NBitmap_mcc.h). Normal is a file name (type File) or pixel data
+*       (CLUT8, RGB24, ARGB32 with Width and Height). Attributes marked ignored are accepted and stored nowhere.
+*
+*   TAGS AND METHODS
+*       Ids from <mcc/up.h>; the letters give the access (I = initial, S = set, G = get) where the header states them.
+*       MUIA_NBitmap_Type = 0xa94f0000UL -- I LONG: MUIV_NBitmap_Type_*
+*       MUIA_NBitmap_Label = 0xa94f0001UL -- I STRPTR: ignored
+*       MUIA_NBitmap_Button = 0xa94f0002UL -- I BOOL: ignored
+*       MUIA_NBitmap_Normal = 0xa94f0003UL -- I APTR: file name or pixel data; NOT copied for data, must stay valid
+*       MUIA_NBitmap_Ghosted = 0xa94f0004UL -- I APTR: ignored
+*       MUIA_NBitmap_Selected = 0xa94f0005UL -- I APTR: ignored
+*       MUIA_NBitmap_Width = 0xa94f0006UL -- I LONG: pixels per row of the data
+*       MUIA_NBitmap_Height = 0xa94f0007UL -- I LONG: rows of the data
+*       MUIA_NBitmap_MaxWidth = 0xa94f0008UL -- I LONG: ignored
+*       MUIA_NBitmap_MaxHeight = 0xa94f0009UL -- I LONG: ignored
+*       MUIA_NBitmap_CLUT = 0xa94f000aUL -- I ULONG*: 256 0x00RRGGBB entries for CLUT8
+*       MUIA_NBitmap_Alpha = 0xa94f000bUL -- I LONG: ignored
+*       MUIV_NBitmap_Type_File = 0
+*       MUIV_NBitmap_Type_DTObject = 1
+*       MUIV_NBitmap_Type_CLUT8 = 2
+*       MUIV_NBitmap_Type_RGB24 = 3
+*       MUIV_NBitmap_Type_ARGB32 = 4
+*
+*   NOTES
+*       Create it with MUI_NewObject("UP-NBitmap.mcc", ...) or UP_NewNBitmap.
+*
+*   SEE ALSO
+*       <mcc/up.h>
+*
+******/

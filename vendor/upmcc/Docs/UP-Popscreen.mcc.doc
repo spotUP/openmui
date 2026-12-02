@@ -1,0 +1,22 @@
+TABLE OF CONTENTS
+
+UP-Popscreen.mcc/UP-Popscreen
+
+/****** UP-Popscreen.mcc/UP-Popscreen ******
+*
+*   NAME
+*       UP-Popscreen -- class of UP-Popscreen.mcc
+*
+*   FUNCTION
+*       UP-Popscreen replaces MUIC_Popscreen: a UP-Poplist (a UP-Popstring whose popup is a list) whose entries are the public screen names. The names are read under LockPubScreenList before each open, so the list follows screens that opened or closed since; at most 32 names are shown. The class has no attributes or methods of its own; use those of UP-Poplist and UP-Popstring.
+*
+*   INPUTS
+*       Create with MUI_NewObject("UP-Popscreen.mcc", ...) or UP_NewPopscreen() from <mcc/up.h>.
+*
+*   RESULT
+*       An object of the class, or NULL.
+*
+*   SEE ALSO
+*       <mcc/up.h>, UP-Popscreen.mcc
+*
+******/

@@ -1,0 +1,42 @@
+TABLE OF CONTENTS
+
+UP-Popframe.mcc/UPM_Popframe_Changed
+UP-Popframe.mcc/UP-Popframe
+
+/****** UP-Popframe.mcc/UPM_Popframe_Changed ******
+*
+*   NAME
+*       UPM_Popframe_Changed -- method of UP-Popframe.mcc
+*
+*   FUNCTION
+*       The UP-Frameadjust popup of a UP-Popframe changed its spec. Shows the spec in the display and sets MUIA_Framedisplay_Spec on the pop, so it notifies. Does nothing while no popup exists. Internal, run by the popup notify.
+*
+*   INPUTS
+*       UPM_Popframe_Changed - internal method. Tag value from <mcc/up.h>.
+*
+*   RESULT
+*       Call with DoMethod(); returns 0.
+*
+*   SEE ALSO
+*       <mcc/up.h>, UP-Popframe.mcc
+*
+******/
+
+/****** UP-Popframe.mcc/UP-Popframe ******
+*
+*   NAME
+*       UP-Popframe -- class of UP-Popframe.mcc
+*
+*   FUNCTION
+*       UP-Popframe replaces MUIC_Popframe: a UP-Popstring whose string is a UP-Framedisplay preview and whose popup is a UP-Frameadjust. MUIA_Framedisplay_Spec (ISG, notifies) is the frame spec "TSLRTB". The popup is built at the first open. UPM_Popframe_Changed is internal.
+*
+*   INPUTS
+*       Create with MUI_NewObject("UP-Popframe.mcc", ...) or UP_NewPopframe() from <mcc/up.h>.
+*
+*   RESULT
+*       An object of the class, or NULL.
+*
+*   SEE ALSO
+*       <mcc/up.h>, UP-Popframe.mcc
+*
+******/

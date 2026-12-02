@@ -1,0 +1,62 @@
+TABLE OF CONTENTS
+
+UP-Scale.mcc/UPA_Scale_Min
+UP-Scale.mcc/UPA_Scale_Max
+UP-Scale.mcc/UPA_Scale_Ticks
+
+/****** UP-Scale.mcc/UPA_Scale_Min ******
+*
+*   NAME
+*       UPA_Scale_Min -- attribute of UP-Scale.mcc
+*
+*   FUNCTION
+*       LONG: the value at the left end of the ruler (default 0)
+*
+*   INPUTS
+*       UPA_Scale_Min - access ISG. Tag value from <mcc/up.h>.
+*
+*   RESULT
+*       Read with GetAttr/get(), set with SetAttrs/set() or in the MUI_NewObject tag list, as the access letters allow (I = initial, S = set, G = get).
+*
+*   SEE ALSO
+*       <mcc/up.h>, UP-Scale.mcc
+*
+******/
+
+/****** UP-Scale.mcc/UPA_Scale_Max ******
+*
+*   NAME
+*       UPA_Scale_Max -- attribute of UP-Scale.mcc
+*
+*   FUNCTION
+*       LONG: the value at the right end of the ruler (default 100)
+*
+*   INPUTS
+*       UPA_Scale_Max - access ISG. Tag value from <mcc/up.h>.
+*
+*   RESULT
+*       Read with GetAttr/get(), set with SetAttrs/set() or in the MUI_NewObject tag list, as the access letters allow (I = initial, S = set, G = get).
+*
+*   SEE ALSO
+*       <mcc/up.h>, UP-Scale.mcc
+*
+******/
+
+/****** UP-Scale.mcc/UPA_Scale_Ticks ******
+*
+*   NAME
+*       UPA_Scale_Ticks -- attribute of UP-Scale.mcc
+*
+*   FUNCTION
+*       LONG: number of ticks, 2..64 (default 11)
+*
+*   INPUTS
+*       UPA_Scale_Ticks - access ISG. Tag value from <mcc/up.h>.
+*
+*   RESULT
+*       Read with GetAttr/get(), set with SetAttrs/set() or in the MUI_NewObject tag list, as the access letters allow (I = initial, S = set, G = get).
+*
+*   SEE ALSO
+*       <mcc/up.h>, UP-Scale.mcc
+*
+******/

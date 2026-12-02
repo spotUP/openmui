@@ -1,0 +1,19 @@
+TABLE OF CONTENTS
+
+UP-Coloradjust.mcc/MUIA_Coloradjust_Red
+
+/****** UP-Coloradjust.mcc/MUIA_Coloradjust_Red ******
+*
+*   NAME
+*       MUIA_Coloradjust_Red -- attribute of UP-Coloradjust.mcc
+*
+*   FUNCTION
+*       ULONG: 32 bit gun; also MUIA_Coloradjust_Green, _Blue, _RGB and _ModeID. UP-Coloradjust is UP-Penadjust with UPA_Penadjust_Coloradjust TRUE (RGB sliders only), loadable by name as MUIC_Coloradjust.
+*
+*   INPUTS
+*       MUIA_Coloradjust_Red - access ISG. Tag value from <mcc/up.h>.
+*
+*   SEE ALSO
+*       <mcc/up.h>, UP-Coloradjust.mcc
+*
+******/

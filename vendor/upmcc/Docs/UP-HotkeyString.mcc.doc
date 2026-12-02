@@ -1,0 +1,26 @@
+TABLE OF CONTENTS
+
+UP-HotkeyString.mcc/UP-HotkeyString.mcc
+
+/****** UP-HotkeyString.mcc/UP-HotkeyString.mcc ******
+*
+*   NAME
+*       UP-HotkeyString.mcc -- MUI class
+*
+*   FUNCTION
+*       UP-Field under another name (every MUIA_String_ and MUIA_BetterString_ id). While MUIA_HotkeyString_Snoop is on, key
+*       presses replace the text with the commodities description of the key, for example "lshift control f1".
+*       MUIA_HotkeyString_IX is stored only.
+*
+*   TAGS AND METHODS
+*       Ids from <mcc/up.h>; the letters give the access (I = initial, S = set, G = get) where the header states them.
+*       MUIA_HotkeyString_Snoop = 0xad001000UL
+*       MUIA_HotkeyString_IX = 0xad001002UL
+*
+*   NOTES
+*       Create it with MUI_NewObject("UP-HotkeyString.mcc", ...) or UP_NewHotkeyString.
+*
+*   SEE ALSO
+*       <mcc/up.h>
+*
+******/

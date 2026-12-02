@@ -1,0 +1,42 @@
+TABLE OF CONTENTS
+
+UP-Poplist.mcc/UPA_Poplist_Entries
+UP-Poplist.mcc/UPA_Poplist_Active
+
+/****** UP-Poplist.mcc/UPA_Poplist_Entries ******
+*
+*   NAME
+*       UPA_Poplist_Entries -- attribute of UP-Poplist.mcc
+*
+*   FUNCTION
+*       Char**: NULL terminated, must outlive the object
+*
+*   INPUTS
+*       UPA_Poplist_Entries - access I. Tag value from <mcc/up.h>.
+*
+*   RESULT
+*       Read with GetAttr/get(), set with SetAttrs/set() or in the MUI_NewObject tag list, as the access letters allow (I = initial, S = set, G = get).
+*
+*   SEE ALSO
+*       <mcc/up.h>, UP-Poplist.mcc
+*
+******/
+
+/****** UP-Poplist.mcc/UPA_Poplist_Active ******
+*
+*   NAME
+*       UPA_Poplist_Active -- attribute of UP-Poplist.mcc
+*
+*   FUNCTION
+*       LONG: chosen entry, -1 none (default); setting it fills the string; notifies
+*
+*   INPUTS
+*       UPA_Poplist_Active - access ISG. Tag value from <mcc/up.h>.
+*
+*   RESULT
+*       Read with GetAttr/get(), set with SetAttrs/set() or in the MUI_NewObject tag list, as the access letters allow (I = initial, S = set, G = get).
+*
+*   SEE ALSO
+*       <mcc/up.h>, UP-Poplist.mcc
+*
+******/

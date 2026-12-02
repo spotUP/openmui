@@ -1,0 +1,122 @@
+TABLE OF CONTENTS
+
+UP-Menustrip.mcc/UP-Menustrip
+UP-Menustrip.mcc/UPA_Menustrip_Enabled
+UP-Menustrip.mcc/UPA_Menustrip_Trigger
+UP-Menustrip.mcc/UPM_Menustrip_Picked
+UP-Menustrip.mcc/UPM_Menustrip_Check
+UP-Menustrip.mcc/UPM_Menustrip_Step
+
+/****** UP-Menustrip.mcc/UP-Menustrip ******
+*
+*   NAME
+*       UP-Menustrip -- class of UP-Menustrip.mcc
+*
+*   FUNCTION
+*       UP-Menustrip replaces MUIC_Menustrip and MUIA_Window_Menustrip: a window menu bar drawn in the UP-MCC theme. The object is invisible; put it anywhere in the window that gets the menus (MUI's Window class takes only its own Menustrip class as MUIA_Window_Menustrip). Its children are UP-Menu objects, one per menu title: pass each as MUIA_Family_Child in the creation tag list, or use MUIM_Family_AddHead, MUIM_Family_AddTail, MUIM_Family_Insert and MUIM_Family_Remove later (ids of <libraries/mui.h>; a removed menu belongs to the caller again). The strip disposes its menus. The items of a menu are its UPA_Menu_Entries array (struct UP_MenuItem: title, shortcut, Checkit, Toggle, Exclude, Disabled); the item Family methods of UP-Menu (see UPA_Menu_Entries) change the items of a menu. The right mouse button over the window opens the bar at the window's top-left inner corner. Keyboard: a tap of the Right Amiga key (press and release with no other key between) opens the bar with the first enabled menu open and its popup active; Up and Down move over the items, Return picks, Esc closes, Left and Right move to the next menu (UPA_Menu_Step); another tap while the application window is active closes the bar. Click style: release the button, then a click on a title opens that menu and a click on an item picks it. Hold style: keep the button down, move over the titles (each opens its menu), release over an item to pick it or anywhere else to close the bar without a pick. The bar closes after a pick, on a second right button press, or when another window gets active. A one-character shortcut is Amiga+key while the window is active. Every pick sets UPA_Menustrip_Trigger and UPA_Menu_Chosen of the menu, both notify. Checkmarks follow UPA_Menu_Checked of each menu. Limits: a disabled item cannot be picked and its shortcut is off; Right Amiga while a menu popup is active does not close the bar (use Esc); there is no separate menu key, only the Right Amiga tap; exclude masks are not renumbered by the item Family methods; AddHead and Insert keep their position for up to UP_MENUSTRIP_MAXMENUS (16) menus; do not send a Family method from inside a pick notification. The strip sets WFLG_RMBTRAP on the window, so the window cannot have Intuition menus as well.
+*
+*   INPUTS
+*       Create with MUI_NewObject("UP-Menustrip.mcc", MUIA_Family_Child, menu, ..., TAG_DONE) or UP_NewMenustrip() from <mcc/up.h>.
+*
+*   RESULT
+*       An object of the class, or NULL.
+*
+*   SEE ALSO
+*       <mcc/up.h>, UP-Menustrip.mcc, UP-Menu.mcc
+*
+******/
+
+/****** UP-Menustrip.mcc/UPA_Menustrip_Enabled ******
+*
+*   NAME
+*       UPA_Menustrip_Enabled -- attribute of UP-Menustrip.mcc
+*
+*   FUNCTION
+*       BOOL: the bar opens on the right mouse button and the Amiga+key shortcuts work (MUIA_Menustrip_Enabled); default TRUE. One menu is switched with UPA_Menu_Enabled, one item with UPA_Menu_Disabled.
+*
+*   INPUTS
+*       UPA_Menustrip_Enabled - access ISG. Tag value from <mcc/up.h>.
+*
+*   RESULT
+*       Read with GetAttr/get(), set with SetAttrs/set() or in the MUI_NewObject tag list, as the access letters allow (I = initial, S = set, G = get).
+*
+*   SEE ALSO
+*       <mcc/up.h>, UP-Menustrip.mcc, UP-Menu.mcc
+*
+******/
+
+/****** UP-Menustrip.mcc/UPA_Menustrip_Trigger ******
+*
+*   NAME
+*       UPA_Menustrip_Trigger -- attribute of UP-Menustrip.mcc
+*
+*   FUNCTION
+*       ULONG: the last pick as (menu index << 8) | item index, both counted from 0; the menu index is the position in the bar. Notifies on every pick, from the bar or from a shortcut (MUIA_Menuitem_Trigger): use MUIM_Notify with MUIV_EveryTime, or with one value for one item. The set is delivered through MUIM_Application_PushMethod after the pick returns, so a notify on it may close or iconify the application's windows; a get() right after the pick (from inside a UPA_Menu_Chosen notify) still returns the previous pick. A pick still queued when the strip is removed from its window (MUIM_DisconnectParent) is dropped (MUIM_Application_UnpushMethod, MUI V20 and OpenMUI).
+*
+*   INPUTS
+*       UPA_Menustrip_Trigger - access ..G. Tag value from <mcc/up.h>.
+*
+*   RESULT
+*       Read with GetAttr/get(), set with SetAttrs/set() or in the MUI_NewObject tag list, as the access letters allow (I = initial, S = set, G = get).
+*
+*   SEE ALSO
+*       <mcc/up.h>, UP-Menustrip.mcc, UP-Menu.mcc
+*
+******/
+
+/****** UP-Menustrip.mcc/UPM_Menustrip_Picked ******
+*
+*   NAME
+*       UPM_Menustrip_Picked -- method of UP-Menustrip.mcc
+*
+*   FUNCTION
+*       a menu chose an item (menu object, item index); internal. Esc closes the bar (-1 = no pick). Any Picked value closes the bar.
+*
+*   INPUTS
+*       UPM_Menustrip_Picked - method id. Tag value from <mcc/up.h>.
+*
+*   RESULT
+*       Send with DoMethod(); the class handles it.
+*
+*   SEE ALSO
+*       <mcc/up.h>, UP-Menustrip.mcc, UP-Menu.mcc
+*
+******/
+
+/****** UP-Menustrip.mcc/UPM_Menustrip_Check ******
+*
+*   NAME
+*       UPM_Menustrip_Check -- method of UP-Menustrip.mcc
+*
+*   FUNCTION
+*       the bar lost activation or a menu popup closed; internal
+*
+*   INPUTS
+*       UPM_Menustrip_Check - method id. Tag value from <mcc/up.h>.
+*
+*   RESULT
+*       Send with DoMethod(); the class handles it.
+*
+*   SEE ALSO
+*       <mcc/up.h>, UP-Menustrip.mcc, UP-Menu.mcc
+*
+******/
+
+/****** UP-Menustrip.mcc/UPM_Menustrip_Step ******
+*
+*   NAME
+*       UPM_Menustrip_Step -- method of UP-Menustrip.mcc
+*
+*   FUNCTION
+*       Internal: Left or Right was pressed in a menu popup (UPA_Menu_Step notify). Arguments: the menu object, -1 or +1. The strip opens the next enabled menu with its popup active, then closes the menu the key came from.
+*
+*   INPUTS
+*       UPM_Menustrip_Step - method id. Tag value from <mcc/up.h>.
+*
+*   RESULT
+*       Send with DoMethod(); the class handles it.
+*
+*   SEE ALSO
+*       <mcc/up.h>, UP-Menustrip.mcc, UP-Menu.mcc
+*
+******/

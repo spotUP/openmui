@@ -1,0 +1,340 @@
+TABLE OF CONTENTS
+
+UP-Menu.mcc/UPA_Menu_Title
+UP-Menu.mcc/UPA_Menu_Items
+UP-Menu.mcc/UPA_Menu_Chosen
+UP-Menu.mcc/UPA_Menu_Open
+UP-Menu.mcc/UPA_Menu_Step
+UP-Menu.mcc/UPA_Menu_Cancelled
+UP-Menu.mcc/UPM_Menu_PushClose
+UP-Menu.mcc/UPA_Menu_Entries
+UP-Menu.mcc/UPA_Menu_Enabled
+UP-Menu.mcc/UPA_Menu_Checked
+UP-Menu.mcc/UPA_Menu_Disabled
+UP-Menu.mcc/UPM_Menu_Click
+UP-Menu.mcc/UPM_Menu_Closed
+UP-Menu.mcc/UPM_Menu_Deactivated
+UP-Menu.mcc/UPM_Menu_Track
+UP-Menu.mcc/UPM_Menu_Bar
+UP-Menu.mcc/UPM_Menu_Cancel
+
+/****** UP-Menu.mcc/UPA_Menu_Title ******
+*
+*   NAME
+*       UPA_Menu_Title -- attribute of UP-Menu.mcc
+*
+*   FUNCTION
+*       STRPTR caption of the menu button; must outlive the object
+*
+*   INPUTS
+*       UPA_Menu_Title - access I. Tag value from <mcc/up.h>.
+*
+*   RESULT
+*       Read with GetAttr/get(), set with SetAttrs/set() or in the MUI_NewObject tag list, as the access letters allow (I = initial, S = set, G = get).
+*
+*   SEE ALSO
+*       <mcc/up.h>, UP-Menu.mcc
+*
+******/
+
+/****** UP-Menu.mcc/UPA_Menu_Items ******
+*
+*   NAME
+*       UPA_Menu_Items -- attribute of UP-Menu.mcc
+*
+*   FUNCTION
+*       char**: NULL terminated item texts, "-" is a separator row; must outlive the object
+*
+*   INPUTS
+*       UPA_Menu_Items - access I. Tag value from <mcc/up.h>.
+*
+*   RESULT
+*       Read with GetAttr/get(), set with SetAttrs/set() or in the MUI_NewObject tag list, as the access letters allow (I = initial, S = set, G = get).
+*
+*   SEE ALSO
+*       <mcc/up.h>, UP-Menu.mcc
+*
+******/
+
+/****** UP-Menu.mcc/UPA_Menu_Chosen ******
+*
+*   NAME
+*       UPA_Menu_Chosen -- attribute of UP-Menu.mcc
+*
+*   FUNCTION
+*       LONG: index of the item last chosen, -1 before any (notifies on every pick, also the same item again)
+*
+*   INPUTS
+*       UPA_Menu_Chosen - access ISG. Tag value from <mcc/up.h>.
+*
+*   RESULT
+*       Read with GetAttr/get(), set with SetAttrs/set() or in the MUI_NewObject tag list, as the access letters allow (I = initial, S = set, G = get).
+*
+*   SEE ALSO
+*       <mcc/up.h>, UP-Menu.mcc
+*
+******/
+
+/****** UP-Menu.mcc/UPA_Menu_Open ******
+*
+*   NAME
+*       UPA_Menu_Open -- attribute of UP-Menu.mcc
+*
+*   FUNCTION
+*       BOOL: the popup is open; set TRUE opens, FALSE closes. Set UPV_Menu_Open_Keys (2) opens it with the popup active, as the cursor keys of UP-Menustrip do; a plain TRUE activates the popup only when the menu's window is active.
+*
+*   INPUTS
+*       UPA_Menu_Open - access ISG. Tag value from <mcc/up.h>.
+*
+*   RESULT
+*       Read with GetAttr/get(), set with SetAttrs/set() or in the MUI_NewObject tag list, as the access letters allow (I = initial, S = set, G = get).
+*
+*   SEE ALSO
+*       <mcc/up.h>, UP-Menu.mcc
+*
+******/
+
+/****** UP-Menu.mcc/UPA_Menu_Step ******
+*
+*   NAME
+*       UPA_Menu_Step -- attribute of UP-Menu.mcc
+*
+*   FUNCTION
+*       LONG: -1 when Left, +1 when Right is pressed in the open popup; notifies on every press. UP-Menustrip listens and opens the menu to the left or right (wrapping, skipping disabled menus), so the cursor keys move between the titles.
+*
+*   INPUTS
+*       UPA_Menu_Step - access G. Tag value from <mcc/up.h>.
+*
+*   RESULT
+*       Read with GetAttr/get(), set with SetAttrs/set() or in the MUI_NewObject tag list, as the access letters allow (I = initial, S = set, G = get).
+*
+*   SEE ALSO
+*       <mcc/up.h>, UP-Menu.mcc, UP-Menustrip.mcc
+*
+******/
+
+/****** UP-Menu.mcc/UPA_Menu_Cancelled ******
+*
+*   NAME
+*       UPA_Menu_Cancelled -- attribute of UP-Menu.mcc
+*
+*   FUNCTION
+*       BOOL: set TRUE when Esc closes the open popup; notifies on every press. UP-Menustrip listens and closes the bar without a pick (UPM_Menustrip_Picked with -1).
+*
+*   INPUTS
+*       UPA_Menu_Cancelled - access ..N. Tag value from <mcc/up.h>.
+*
+*   RESULT
+*       Read with GetAttr/get(), set with SetAttrs/set() or in the MUI_NewObject tag list, as the access letters allow (I = initial, S = set, G = get).
+*
+*   SEE ALSO
+*       <mcc/up.h>, UP-Menu.mcc, UP-Menustrip.mcc, UPA_Menu_Step
+*
+******/
+
+/****** UP-Menu.mcc/UPM_Menu_PushClose ******
+*
+*   NAME
+*       UPM_Menu_PushClose -- method of UP-Menu.mcc
+*
+*   FUNCTION
+*       queue the close of the popup window through PushMethod (a pick or Esc in it), so the window is not closed from inside its own notification; internal.
+*
+*   INPUTS
+*       UPM_Menu_PushClose - method id. Tag value from <mcc/up.h>.
+*
+*   RESULT
+*       Send with DoMethod(); the class handles it.
+*
+*   SEE ALSO
+*       <mcc/up.h>, UP-Menu.mcc, UPA_Menu_Cancelled
+*
+******/
+
+/****** UP-Menu.mcc/UPA_Menu_Entries ******
+*
+*   NAME
+*       UPA_Menu_Entries -- attribute of UP-Menu.mcc
+*
+*   FUNCTION
+*       UP_MenuItem*: the rich item array (MUIC_Menuitem model), ended by a NULL title, at most UP_MENU_MAXITEMS; wins over UPA_Menu_Items. Per item: title ("-" = separator), shortcut (one character = Amiga+key, shown "Amiga+X"; with UPV_MenuItem_CommandString shown as is), flags UPV_MenuItem_Checkit / Toggle / Checked / Disabled / CommandString, exclude bitmask (MUIA_Menuitem_Exclude). A checked item shows "*" left of its title. UPA_Menu_Chosen stands for MUIA_Menuitem_Trigger. The menu keeps a copy of the array (the strings stay the application's and must outlive the object). Item Family methods, as MUIC_Menu with MUIC_Menuitem children: MUIM_Family_AddHead, MUIM_Family_AddTail and MUIM_Family_Insert take a UP_MenuItem* (copied; Insert's second argument is the predecessor, NULL or not found = head), MUIM_Family_Remove takes the item to remove. An item is found by its title pointer. Checked and Disabled bits move with the items; exclude masks are item positions and are not renumbered. A full menu (UP_MENU_MAXITEMS) refuses an add (result 0). An open popup shows the change within its row count; the next open builds it again. Without UPA_Menu_Entries the Family methods go to the Group super class.
+*
+*   INPUTS
+*       UPA_Menu_Entries - access I. Tag value from <mcc/up.h>.
+*
+*   RESULT
+*       Read with GetAttr/get(), set with SetAttrs/set() or in the MUI_NewObject tag list, as the access letters allow (I = initial, S = set, G = get).
+*
+*   SEE ALSO
+*       <mcc/up.h>, UP-Menu.mcc
+*
+******/
+
+/****** UP-Menu.mcc/UPA_Menu_Enabled ******
+*
+*   NAME
+*       UPA_Menu_Enabled -- attribute of UP-Menu.mcc
+*
+*   FUNCTION
+*       BOOL: MUIA_Menu_Enabled; FALSE disables the whole menu (MUIA_Disabled)
+*
+*   INPUTS
+*       UPA_Menu_Enabled - access ISG. Tag value from <mcc/up.h>.
+*
+*   RESULT
+*       Read with GetAttr/get(), set with SetAttrs/set() or in the MUI_NewObject tag list, as the access letters allow (I = initial, S = set, G = get).
+*
+*   SEE ALSO
+*       <mcc/up.h>, UP-Menu.mcc
+*
+******/
+
+/****** UP-Menu.mcc/UPA_Menu_Checked ******
+*
+*   NAME
+*       UPA_Menu_Checked -- attribute of UP-Menu.mcc
+*
+*   FUNCTION
+*       ULONG: bit i = item i is checked (MUIA_Menuitem_Checked); a pick updates it through Checkit / Toggle / Exclude and notifies
+*
+*   INPUTS
+*       UPA_Menu_Checked - access ISG. Tag value from <mcc/up.h>.
+*
+*   RESULT
+*       Read with GetAttr/get(), set with SetAttrs/set() or in the MUI_NewObject tag list, as the access letters allow (I = initial, S = set, G = get).
+*
+*   SEE ALSO
+*       <mcc/up.h>, UP-Menu.mcc
+*
+******/
+
+/****** UP-Menu.mcc/UPA_Menu_Disabled ******
+*
+*   NAME
+*       UPA_Menu_Disabled -- attribute of UP-Menu.mcc
+*
+*   FUNCTION
+*       ULONG: bit i = item i is disabled (MUIA_Menuitem_Enabled inverted); a disabled item is drawn grey and cannot be chosen (UPA_List_Disabled of the popup list)
+*
+*   INPUTS
+*       UPA_Menu_Disabled - access ISG. Tag value from <mcc/up.h>.
+*
+*   RESULT
+*       Read with GetAttr/get(), set with SetAttrs/set() or in the MUI_NewObject tag list, as the access letters allow (I = initial, S = set, G = get).
+*
+*   SEE ALSO
+*       <mcc/up.h>, UP-Menu.mcc
+*
+******/
+
+/****** UP-Menu.mcc/UPM_Menu_Click ******
+*
+*   NAME
+*       UPM_Menu_Click -- method of UP-Menu.mcc
+*
+*   FUNCTION
+*       the title button was pressed; internal
+*
+*   INPUTS
+*       UPM_Menu_Click - method id. Tag value from <mcc/up.h>.
+*
+*   RESULT
+*       Send with DoMethod(); the class handles it.
+*
+*   SEE ALSO
+*       <mcc/up.h>, UP-Menu.mcc
+*
+******/
+
+/****** UP-Menu.mcc/UPM_Menu_Closed ******
+*
+*   NAME
+*       UPM_Menu_Closed -- method of UP-Menu.mcc
+*
+*   FUNCTION
+*       the popup window closed; internal
+*
+*   INPUTS
+*       UPM_Menu_Closed - method id. Tag value from <mcc/up.h>.
+*
+*   RESULT
+*       Send with DoMethod(); the class handles it.
+*
+*   SEE ALSO
+*       <mcc/up.h>, UP-Menu.mcc
+*
+******/
+
+/****** UP-Menu.mcc/UPM_Menu_Deactivated ******
+*
+*   NAME
+*       UPM_Menu_Deactivated -- method of UP-Menu.mcc
+*
+*   FUNCTION
+*       the popup window lost activation; internal
+*
+*   INPUTS
+*       UPM_Menu_Deactivated - method id. Tag value from <mcc/up.h>.
+*
+*   RESULT
+*       Send with DoMethod(); the class handles it.
+*
+*   SEE ALSO
+*       <mcc/up.h>, UP-Menu.mcc
+*       <mcc/up.h>, UP-Scrollgroup.mcc
+*
+******/
+
+/****** UP-Menu.mcc/UPM_Menu_Track ******
+*
+*   NAME
+*       UPM_Menu_Track -- method of UP-Menu.mcc
+*
+*   SYNOPSIS
+*       DoMethod(menu, UPM_Menu_Track, struct IntuiMessage* im)
+*
+*   FUNCTION
+*       Hands a pointer event of another window to the open item list: a mouse move hovers the item under the pointer, a button event picks it (UPA_Menu_Chosen notifies). Does nothing while the popup is closed. Internal, sent by UP-Menustrip during a hold-drag-release.
+*
+*   INPUTS
+*       im - the IntuiMessage, coordinates relative to its IDCMPWindow.
+*
+*   RESULT
+*       MUI_EventHandlerRC_Eat when the event fell on an item, else 0.
+*
+*   SEE ALSO
+*       <mcc/up.h>, UP-Menu.mcc, UP-Menustrip.mcc
+*
+******/
+
+/****** UP-Menu.mcc/UPM_Menu_Bar ******
+*
+*   NAME
+*       UPM_Menu_Bar -- method of UP-Menu.mcc
+*
+*   FUNCTION
+*       msg: LONG height. The menu sits in the UP-Menustrip screen bar: its title becomes a slim flat button of that height, lit while open, with the popup below the bar; also clears UPA_Menu_Cancelled. Only while the menu is not set up. Internal.
+*
+*   INPUTS
+*       UPM_Menu_Bar - method id. Tag value from <mcc/up.h>.
+*
+*   SEE ALSO
+*       <mcc/up.h>, UP-Menu.mcc, UP-Menustrip.mcc, UPA_Menu_Cancelled
+*
+******/
+
+/****** UP-Menu.mcc/UPM_Menu_Cancel ******
+*
+*   NAME
+*       UPM_Menu_Cancel -- method of UP-Menu.mcc
+*
+*   FUNCTION
+*       Esc in the open popup: records the cancel (UPA_Menu_Cancelled set TRUE) and queues the popup close; does nothing when the popup is not open. Internal.
+*
+*   INPUTS
+*       UPM_Menu_Cancel - method id. Tag value from <mcc/up.h>.
+*
+*   SEE ALSO
+*       <mcc/up.h>, UP-Menu.mcc, UPA_Menu_Cancelled, UPM_Menu_PushClose
+*
+******/

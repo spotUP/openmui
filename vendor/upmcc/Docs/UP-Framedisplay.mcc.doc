@@ -1,0 +1,22 @@
+TABLE OF CONTENTS
+
+UP-Framedisplay.mcc/MUIA_Framedisplay_Spec
+
+/****** UP-Framedisplay.mcc/MUIA_Framedisplay_Spec ******
+*
+*   NAME
+*       MUIA_Framedisplay_Spec -- attribute of UP-Framedisplay.mcc
+*
+*   FUNCTION
+*       char*: the frame spec "TSLRTB", one hex digit each: frame type (0 none), state (1 recessed), inner spacing left, right, top, bottom. UP-Popframe and UP-Frameadjust take it too, and notify it on a change. The preview is a themed frame, raised or recessed, with the spacing shown as an inner accent rectangle.
+*
+*   INPUTS
+*       MUIA_Framedisplay_Spec - access ISG. Tag value from <mcc/up.h> (the MUI id; MUI 3.8's mui.h keeps the class private).
+*
+*   RESULT
+*       Read with GetAttr/get(), set with SetAttrs/set() or in the MUI_NewObject tag list, as the access letters allow (I = initial, S = set, G = get).
+*
+*   SEE ALSO
+*       <mcc/up.h>, UP-Popframe.mcc, UP-Frameadjust.mcc
+*
+******/

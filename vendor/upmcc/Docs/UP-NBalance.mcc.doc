@@ -1,0 +1,25 @@
+TABLE OF CONTENTS
+
+UP-NBalance.mcc/UP-NBalance.mcc
+
+/****** UP-NBalance.mcc/UP-NBalance.mcc ******
+*
+*   NAME
+*       UP-NBalance.mcc -- MUI class
+*
+*   FUNCTION
+*       UP-Balance under the NBalance.mcc name. MUIA_NBalance_Pointer is accepted and reads Off.
+*
+*   TAGS AND METHODS
+*       Ids from <mcc/up.h>; the letters give the access (I = initial, S = set, G = get) where the header states them.
+*       MUIA_NBalance_Pointer = 0xa95f0000UL -- IS. LONG MUIV_NBalance_Pointer_*: ignored, reads Off
+*       MUIV_NBalance_Pointer_Off = 0
+*       MUIV_NBalance_Pointer_Standard = 1
+*
+*   NOTES
+*       Create it with MUI_NewObject("UP-NBalance.mcc", ...).
+*
+*   SEE ALSO
+*       <mcc/up.h>
+*
+******/

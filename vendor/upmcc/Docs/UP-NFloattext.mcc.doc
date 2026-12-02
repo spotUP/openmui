@@ -1,0 +1,29 @@
+TABLE OF CONTENTS
+
+UP-NFloattext.mcc/UP-NFloattext.mcc
+
+/****** UP-NFloattext.mcc/UP-NFloattext.mcc ******
+*
+*   NAME
+*       UP-NFloattext.mcc -- MUI class
+*
+*   FUNCTION
+*       UP-Floattext under the NFloattext.mcc name. Text, SkipChars, TabSize and Justify are the Floattext twins; Align
+*       ALIGN_JUSTIFY (0x0400) justifies, centre and right draw left; GetEntry gives the pos'th wrapped line.
+*
+*   TAGS AND METHODS
+*       Ids from <mcc/up.h>; the letters give the access (I = initial, S = set, G = get) where the header states them.
+*       MUIA_NFloattext_Text = 0x9d5100a1UL -- ISG STRPTR: as MUIA_Floattext_Text
+*       MUIA_NFloattext_SkipChars = 0x9d5100a2UL -- ISG char*: as MUIA_Floattext_SkipChars
+*       MUIA_NFloattext_TabSize = 0x9d5100a3UL -- ISG ULONG: as MUIA_Floattext_TabSize
+*       MUIA_NFloattext_Justify = 0x9d5100a4UL -- ISG BOOL: as MUIA_Floattext_Justify
+*       MUIA_NFloattext_Align = 0x9d5100a5UL -- ISG LONG: ALIGN_JUSTIFY justifies, the rest left
+*       MUIM_NFloattext_GetEntry = 0x9d5100afUL
+*
+*   NOTES
+*       Create it with MUI_NewObject("UP-NFloattext.mcc", ...).
+*
+*   SEE ALSO
+*       <mcc/up.h>
+*
+******/

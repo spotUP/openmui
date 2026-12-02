@@ -1,0 +1,23 @@
+TABLE OF CONTENTS
+
+UP-Rectangle.mcc/UP-Rectangle.mcc
+
+/****** UP-Rectangle.mcc/UP-Rectangle.mcc ******
+*
+*   NAME
+*       UP-Rectangle.mcc -- MUI class, themed spacer and separator bar
+*
+*   FUNCTION
+*       The class has no UPA_ attributes of its own: it is used like the MUI
+*       Rectangle class. With no tags it is an invisible spacer that takes
+*       the free space. It accepts the MUI 3.8 attributes
+*       MUIA_Rectangle_HBar and MUIA_Rectangle_VBar (a 1 pixel line in the
+*       DIVIDER token colour) and MUIA_Rectangle_BarTitle (a horizontal bar
+*       with the title centred in TEXT_MUTED; implies HBar), all access IG.
+*       Create it with MUI_NewObject("UP-Rectangle.mcc", ...) or
+*       UP_NewRectangle.
+*
+*   SEE ALSO
+*       <mcc/up.h>, UP_NewRectangle
+*
+******/

@@ -1,0 +1,42 @@
+TABLE OF CONTENTS
+
+UP-Frameadjust.mcc/UPM_Frameadjust_Changed
+UP-Frameadjust.mcc/UP-Frameadjust
+
+/****** UP-Frameadjust.mcc/UPM_Frameadjust_Changed ******
+*
+*   NAME
+*       UPM_Frameadjust_Changed -- method of UP-Frameadjust.mcc
+*
+*   FUNCTION
+*       The recessed checkmark or one of the type and spacing sliders of a UP-Frameadjust changed. Builds the frame spec "TSLRTB" from them, shows it in the preview without notifying, and sets MUIA_Framedisplay_Spec on the object, so it notifies. Internal, run by the child notifies.
+*
+*   INPUTS
+*       UPM_Frameadjust_Changed - internal method. Tag value from <mcc/up.h>.
+*
+*   RESULT
+*       Call with DoMethod(); returns 0.
+*
+*   SEE ALSO
+*       <mcc/up.h>, UP-Frameadjust.mcc
+*
+******/
+
+/****** UP-Frameadjust.mcc/UP-Frameadjust ******
+*
+*   NAME
+*       UP-Frameadjust -- class of UP-Frameadjust.mcc
+*
+*   FUNCTION
+*       UP-Frameadjust replaces MUIC_Frameadjust: a UP-Framedisplay preview, a UP-Checkmark for recessed and UP-Text / UP-Slider rows for the frame type and the four inner spacings. MUIA_Framedisplay_Spec (ISG, notifies) is the frame spec "TSLRTB"; setting it updates the controls without notifying them. UPM_Frameadjust_Changed is internal.
+*
+*   INPUTS
+*       Create with MUI_NewObject("UP-Frameadjust.mcc", ...) or UP_NewFrameadjust() from <mcc/up.h>.
+*
+*   RESULT
+*       An object of the class, or NULL.
+*
+*   SEE ALSO
+*       <mcc/up.h>, UP-Frameadjust.mcc
+*
+******/

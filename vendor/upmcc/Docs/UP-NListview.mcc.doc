@@ -1,0 +1,31 @@
+TABLE OF CONTENTS
+
+UP-NListview.mcc/UP-NListview.mcc
+
+/****** UP-NListview.mcc/UP-NListview.mcc ******
+*
+*   NAME
+*       UP-NListview.mcc -- MUI class
+*
+*   FUNCTION
+*       A Group around a UP-NList, given as MUIA_NListview_NList or made from the NListview's own tags. NList methods, NList
+*       attributes and MUIM_Notify on NList attributes sent to it go to the list. Vert and Horiz scroll bar attributes are
+*       accepted and ignored (the list keeps its one vertical scroller); VSB_Width and HSB_Height read 0.
+*
+*   TAGS AND METHODS
+*       Ids from <mcc/up.h>; the letters give the access (I = initial, S = set, G = get) where the header states them.
+*       MUIA_NListview_NList = 0x9d510020UL -- I.G Object*: the list; a UP-NList is made when none is given
+*       MUIA_NListview_Vert_ScrollBar = 0x9d510021UL -- ISG LONG MUIV_NListview_VSB_*: ignored
+*       MUIA_NListview_Horiz_ScrollBar = 0x9d510022UL -- ISG LONG MUIV_NListview_HSB_*: ignored
+*       MUIA_NListview_VSB_Width = 0x9d510023UL -- ..G LONG: 0
+*       MUIA_NListview_HSB_Height = 0x9d510024UL -- ..G LONG: 0
+*       MUIV_NListview_VSB_Default = 5
+*       MUIV_NListview_HSB_Default = 5
+*
+*   NOTES
+*       Create it with MUI_NewObject("UP-NListview.mcc", ...) or UP_NewNListview.
+*
+*   SEE ALSO
+*       <mcc/up.h>
+*
+******/

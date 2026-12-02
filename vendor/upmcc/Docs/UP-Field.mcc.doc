@@ -5,6 +5,10 @@ UP-Field.mcc/UPA_Field_Tokens
 UP-Field.mcc/UPA_Field_String
 UP-Field.mcc/UPA_Field_Placeholder
 UP-Field.mcc/UPA_Field_MaxWidth
+UP-Field.mcc/UPA_Field_EscClose
+UP-Field.mcc/UPA_Field_Error
+UP-Field.mcc/UPA_Field_Key
+UP-Field.mcc/UPM_Field_Edited
 
 /****** UP-Field.mcc/UPM_Field_Redraw ******
 *
@@ -50,7 +54,27 @@ UP-Field.mcc/UPA_Field_MaxWidth
 *       UPA_Field_String -- attribute of UP-Field.mcc
 *
 *   FUNCTION
-*       Object*: the inner string gadget (for MUIA_String_Acknowledge notifies)
+*       Object*: the field itself (it answers MUIA_String_Contents, _Acknowledge,
+*       _Accept, _MaxLen); kept for older callers. The field also answers
+*       MUIA_String_Reject (ISG, checked before Accept), _Integer (ISG: set
+*       writes the decimal text and notifies Contents, an unchanged value is
+*       not notified; get reads a leading number, 0 when none; Return on a
+*       number notifies it), _Format (IG: Left, Center, Right; aligns the
+*       inactive text only), _AdvanceOnCR (ISG: Return activates the next
+*       cycle chain object), _AttachedList (ISG: Up and Down set the list's
+*       MUIA_List_Active to MUIV_List_Active_Up/Down, Shift for PageUp/
+*       PageDown, Alt for Top/Bottom), _Secret (I, G), _BufferPos (SG) and
+*       _EditHook (ISG, struct Hook*): called as Intuition calls a string
+*       edit hook, object = struct SGWork*, message = ULONG* SGH_KEY, after
+*       each edit (WorkBuffer holds the new text, PrevBuffer the old; EditOp
+*       EO_INSERTCHAR, _DELBACKWARD, _DELFORWARD, _CLEAR or _BIGCHANGE) and
+*       on Return (EO_ENTER, Actions SGA_USE|SGA_END). The hook may change
+*       WorkBuffer (MaxLen bytes), NumChars, BufferPos and Actions: no
+*       SGA_USE restores the old text, no SGA_END on Return skips the
+*       Acknowledge, SGA_END after an edit acknowledges, SGA_BEEP flashes
+*       the screen, SGA_NEXTACTIVE/_PREVACTIVE move the activation. Gadget
+*       and GadgetInfo are NULL; StringInfo describes the old text. Cursor
+*       moves and clicks (SGH_CLICK) do not call it; SGA_REUSE is ignored
 *
 *   INPUTS
 *       UPA_Field_String - access G. Tag value from <mcc/up.h>.
@@ -95,6 +119,87 @@ UP-Field.mcc/UPA_Field_MaxWidth
 *
 *   RESULT
 *       Read with GetAttr/get(), set with SetAttrs/set() or in the MUI_NewObject tag list, as the access letters allow (I = initial, S = set, G = get).
+*
+*   SEE ALSO
+*       <mcc/up.h>, UP-Field.mcc
+*
+******/
+
+/****** UP-Field.mcc/UPA_Field_EscClose ******
+*
+*   NAME
+*       UPA_Field_EscClose -- attribute of UP-Field.mcc
+*
+*   FUNCTION
+*       BOOL: Esc in the active field sets MUIA_Window_CloseRequest on its
+*       window. The field eats Esc either way, so the window never sees it;
+*       a dialog with a field sets this to close on Esc (I1360).
+*
+*   INPUTS
+*       UPA_Field_EscClose - access IS. Tag value from <mcc/up.h>.
+*
+*   RESULT
+*       Read with GetAttr/get(), set with SetAttrs/set() or in the MUI_NewObject tag list, as the access letters allow (I = initial, S = set, G = get).
+*
+*   SEE ALSO
+*       <mcc/up.h>, UP-Field.mcc
+*
+******/
+
+/****** UP-Field.mcc/UPA_Field_Error ******
+*
+*   NAME
+*       UPA_Field_Error -- attribute of UP-Field.mcc
+*
+*   FUNCTION
+*       BOOL: draw the outline in the ERROR token colour, over the focus ring,
+*       to mark the field a validation error names. Any change of the contents
+*       clears it (the field repaints with its normal outline).
+*
+*   INPUTS
+*       UPA_Field_Error - access SG. Tag value from <mcc/up.h>.
+*
+*   RESULT
+*       Read with GetAttr/get(), set with SetAttrs/set() or in the MUI_NewObject tag list, as the access letters allow (I = initial, S = set, G = get).
+*
+*   SEE ALSO
+*       <mcc/up.h>, UP-Field.mcc
+*
+******/
+
+/****** UP-Field.mcc/UPA_Field_Key ******
+*
+*   NAME
+*       UPA_Field_Key -- attribute of UP-Field.mcc
+*
+*   FUNCTION
+*       LONG: raw code of the last Up (0x4C), Down (0x4D), Esc (0x45) or Tab (0x42) pressed in the active field; notifies on every press. Up, Down and
+*       Shift+Tab then reach the window; Tab cycles to the next object.
+*
+*   INPUTS
+*       UPA_Field_Key - access G. Tag value from <mcc/up.h>.
+*
+*   RESULT
+*       Read with GetAttr/get(), set with SetAttrs/set() or in the MUI_NewObject tag list, as the access letters allow (I = initial, S = set, G = get).
+*
+*   SEE ALSO
+*       <mcc/up.h>, UP-Field.mcc
+*
+******/
+
+/****** UP-Field.mcc/UPM_Field_Edited ******
+*
+*   NAME
+*       UPM_Field_Edited -- method of UP-Field.mcc
+*
+*   FUNCTION
+*       Method: clears UPA_Field_Error and repaints (an edit does the same itself). Internal.
+*
+*   INPUTS
+*       UPM_Field_Edited - method id. Tag value from <mcc/up.h>.
+*
+*   RESULT
+*       Send with DoMethod; see FUNCTION for the return value.
 *
 *   SEE ALSO
 *       <mcc/up.h>, UP-Field.mcc

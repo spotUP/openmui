@@ -1,0 +1,142 @@
+TABLE OF CONTENTS
+
+UP-Popobject.mcc/UPA_Popobject_Object
+UP-Popobject.mcc/UPA_Popobject_StrObjHook
+UP-Popobject.mcc/UPA_Popobject_ObjStrHook
+UP-Popobject.mcc/UPA_Popobject_WindowHook
+UP-Popobject.mcc/UPA_Popobject_Follow
+UP-Popobject.mcc/UPA_Popobject_Light
+UP-Popobject.mcc/UPA_Popobject_Volatile
+
+/****** UP-Popobject.mcc/UPA_Popobject_Object ******
+*
+*   NAME
+*       UPA_Popobject_Object -- attribute of UP-Popobject.mcc
+*
+*   FUNCTION
+*       Object*: the popup object (as UPA_Popstring_Popup). The MUI 3.8 id MUIA_Popobject_Object is accepted as well.
+*
+*   INPUTS
+*       UPA_Popobject_Object - access IG. Tag value from <mcc/up.h>.
+*
+*   RESULT
+*       Read with GetAttr/get(), set with SetAttrs/set() or in the MUI_NewObject tag list, as the access letters allow (I = initial, S = set, G = get).
+*
+*   SEE ALSO
+*       <mcc/up.h>, UP-Popobject.mcc, UP-Popstring.mcc
+*
+******/
+
+/****** UP-Popobject.mcc/UPA_Popobject_StrObjHook ******
+*
+*   NAME
+*       UPA_Popobject_StrObjHook -- attribute of UP-Popobject.mcc
+*
+*   FUNCTION
+*       struct Hook*: before the popup opens (string to object); FALSE refuses the open. The MUI 3.8 id MUIA_Popobject_StrObjHook is accepted as well.
+*
+*   INPUTS
+*       UPA_Popobject_StrObjHook - access ISG. Tag value from <mcc/up.h>.
+*
+*   RESULT
+*       Read with GetAttr/get(), set with SetAttrs/set() or in the MUI_NewObject tag list, as the access letters allow (I = initial, S = set, G = get).
+*
+*   SEE ALSO
+*       <mcc/up.h>, UP-Popobject.mcc, UP-Popstring.mcc
+*
+******/
+
+/****** UP-Popobject.mcc/UPA_Popobject_ObjStrHook ******
+*
+*   NAME
+*       UPA_Popobject_ObjStrHook -- attribute of UP-Popobject.mcc
+*
+*   FUNCTION
+*       struct Hook*: after a successful close, MUIM_Popstring_Close TRUE (object to string). The MUI 3.8 id MUIA_Popobject_ObjStrHook is accepted as well.
+*
+*   INPUTS
+*       UPA_Popobject_ObjStrHook - access ISG. Tag value from <mcc/up.h>.
+*
+*   RESULT
+*       Read with GetAttr/get(), set with SetAttrs/set() or in the MUI_NewObject tag list, as the access letters allow (I = initial, S = set, G = get).
+*
+*   SEE ALSO
+*       <mcc/up.h>, UP-Popobject.mcc, UP-Popstring.mcc
+*
+******/
+
+/****** UP-Popobject.mcc/UPA_Popobject_WindowHook ******
+*
+*   NAME
+*       UPA_Popobject_WindowHook -- attribute of UP-Popobject.mcc
+*
+*   FUNCTION
+*       struct Hook*: before every open, object = the popup object, message = the popup window. The MUI 3.8 id MUIA_Popobject_WindowHook is accepted as well.
+*
+*   INPUTS
+*       UPA_Popobject_WindowHook - access ISG. Tag value from <mcc/up.h>.
+*
+*   RESULT
+*       Read with GetAttr/get(), set with SetAttrs/set() or in the MUI_NewObject tag list, as the access letters allow (I = initial, S = set, G = get).
+*
+*   SEE ALSO
+*       <mcc/up.h>, UP-Popobject.mcc, UP-Popstring.mcc
+*
+******/
+
+/****** UP-Popobject.mcc/UPA_Popobject_Follow ******
+*
+*   NAME
+*       UPA_Popobject_Follow -- attribute of UP-Popobject.mcc
+*
+*   FUNCTION
+*       BOOL: stored for MUI compatibility (default TRUE); the popup is placed under the object at every open. The MUI 3.8 id MUIA_Popobject_Follow is accepted as well.
+*
+*   INPUTS
+*       UPA_Popobject_Follow - access ISG. Tag value from <mcc/up.h>.
+*
+*   RESULT
+*       Read with GetAttr/get(), set with SetAttrs/set() or in the MUI_NewObject tag list, as the access letters allow (I = initial, S = set, G = get).
+*
+*   SEE ALSO
+*       <mcc/up.h>, UP-Popobject.mcc, UP-Popstring.mcc
+*
+******/
+
+/****** UP-Popobject.mcc/UPA_Popobject_Light ******
+*
+*   NAME
+*       UPA_Popobject_Light -- attribute of UP-Popobject.mcc
+*
+*   FUNCTION
+*       BOOL: stored for MUI compatibility (default FALSE); the popup window is always borderless. The MUI 3.8 id MUIA_Popobject_Light is accepted as well.
+*
+*   INPUTS
+*       UPA_Popobject_Light - access ISG. Tag value from <mcc/up.h>.
+*
+*   RESULT
+*       Read with GetAttr/get(), set with SetAttrs/set() or in the MUI_NewObject tag list, as the access letters allow (I = initial, S = set, G = get).
+*
+*   SEE ALSO
+*       <mcc/up.h>, UP-Popobject.mcc, UP-Popstring.mcc
+*
+******/
+
+/****** UP-Popobject.mcc/UPA_Popobject_Volatile ******
+*
+*   NAME
+*       UPA_Popobject_Volatile -- attribute of UP-Popobject.mcc
+*
+*   FUNCTION
+*       BOOL: stored for MUI compatibility (default TRUE); a hidden object always closes its popup. The MUI 3.8 id MUIA_Popobject_Volatile is accepted as well.
+*
+*   INPUTS
+*       UPA_Popobject_Volatile - access ISG. Tag value from <mcc/up.h>.
+*
+*   RESULT
+*       Read with GetAttr/get(), set with SetAttrs/set() or in the MUI_NewObject tag list, as the access letters allow (I = initial, S = set, G = get).
+*
+*   SEE ALSO
+*       <mcc/up.h>, UP-Popobject.mcc, UP-Popstring.mcc
+*
+******/

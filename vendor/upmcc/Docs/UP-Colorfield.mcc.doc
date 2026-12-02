@@ -1,0 +1,22 @@
+TABLE OF CONTENTS
+
+UP-Colorfield.mcc/UPA_Colorfield_RGB
+
+/****** UP-Colorfield.mcc/UPA_Colorfield_RGB ******
+*
+*   NAME
+*       UPA_Colorfield_RGB -- attribute of UP-Colorfield.mcc
+*
+*   FUNCTION
+*       ULONG: 0xRRGGBB shown (default 0, black)
+*
+*   INPUTS
+*       UPA_Colorfield_RGB - access ISG. Tag value from <mcc/up.h>.
+*
+*   RESULT
+*       Read with GetAttr/get(), set with SetAttrs/set() or in the MUI_NewObject tag list, as the access letters allow (I = initial, S = set, G = get).
+*
+*   SEE ALSO
+*       <mcc/up.h>, UP-Colorfield.mcc
+*
+******/

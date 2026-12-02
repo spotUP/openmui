@@ -42,9 +42,7 @@ CLASS_FILES = (*PLUGINS.values(), *IMAGE_CLASSES)
 # (release.py package_path); the installer gives each the same care as the
 # bundled classes (dist/Install).
 UPMCC = ROOT / 'vendor/upmcc'
-UPMCC_CLASSES = ('UP-Balance.mcc', 'UP-Button.mcc', 'UP-Cycle.mcc', 'UP-Field.mcc',
-                 'UP-List.mcc', 'UP-Panel.mcc', 'UP-Progress.mcc', 'UP-Scroller.mcc',
-                 'UP-Slider.mcc', 'UP-Tabs.mcc', 'UP-Text.mcc', 'UP-MCC.mcp')
+UPMCC_CLASSES = ('UP-Aboutbox.mcc','UP-Application.mcc','UP-Balance.mcc','UP-Bitmap.mcc','UP-Bodychunk.mcc','UP-Busy.mcc','UP-Button.mcc','UP-Checkmark.mcc','UP-Coloradjust.mcc','UP-Colorfield.mcc','UP-Crawling.mcc','UP-Cycle.mcc','UP-Dirlist.mcc','UP-Dtpic.mcc','UP-Field.mcc','UP-Flexgroup.mcc','UP-Floattext.mcc','UP-Frameadjust.mcc','UP-Framedisplay.mcc','UP-Graph.mcc','UP-HotkeyString.mcc','UP-Hyperlink.mcc','UP-Iconimage.mcc','UP-Image.mcc','UP-Imageadjust.mcc','UP-Imagedisplay.mcc','UP-Knob.mcc','UP-Lamp.mcc','UP-Levelmeter.mcc','UP-List.mcc','UP-Listtree.mcc','UP-MCC.mcp','UP-Menu.mcc','UP-Menustrip.mcc','UP-NBalance.mcc','UP-NBitmap.mcc','UP-NFloattext.mcc','UP-NList.mcc','UP-NListtree.mcc','UP-NListview.mcc','UP-Numericbutton.mcc','UP-Palette.mcc','UP-Panel.mcc','UP-Penadjust.mcc','UP-Pendisplay.mcc','UP-Pixmap.mcc','UP-Popasl.mcc','UP-Popframe.mcc','UP-Popimage.mcc','UP-Poplist.mcc','UP-Popobject.mcc','UP-Poppen.mcc','UP-Popscreen.mcc','UP-Popstring.mcc','UP-Progress.mcc','UP-Qrcode.mcc','UP-Radio.mcc','UP-Rawimage.mcc','UP-Rectangle.mcc','UP-Register.mcc','UP-Scale.mcc','UP-Scrmodelist.mcc','UP-Scrollbutton.mcc','UP-Scroller.mcc','UP-Scrollgroup.mcc','UP-Slider.mcc','UP-Tabs.mcc','UP-Text.mcc','UP-Textarea.mcc','UP-Thebar.mcc','UP-Title.mcc','UP-Virtgroup.mcc','UP-Volumelist.mcc','UP-Window.mcc')
 UPMCC_FILES = (*('UP-MCC/Libs/mui/' + n for n in UPMCC_CLASSES),
                'UP-MCC/Libs/up-mcc.library', 'UP-MCC/Fonts/Inter-Regular.ttf',
                'UP-MCC/Themes/Dark.theme', 'UP-MCC/Themes/Light.theme')

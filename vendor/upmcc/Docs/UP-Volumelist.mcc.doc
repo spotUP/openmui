@@ -1,0 +1,16 @@
+TABLE OF CONTENTS
+
+UP-Volumelist.mcc/--background--
+
+/****** UP-Volumelist.mcc/--background-- ******
+*
+*   NAME
+*       UP-Volumelist.mcc -- MUIC_Volumelist equivalent: the mounted volumes and assigns
+*
+*   FUNCTION
+*       A group around a UP-List and its scroller, filled from the DOS list when created. No attributes of its own. Answers MUIA_List_Active (ISG, notifies), MUIA_List_Entries (G), MUIA_Listview_DoubleClick (G, notifies) and MUIM_List_GetEntry; an entry is a "Name:" STRPTR
+*
+*   SEE ALSO
+*       <mcc/up.h>, UP-List.mcc, UP-Dirlist.mcc
+*
+******/

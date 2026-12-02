@@ -1,0 +1,144 @@
+TABLE OF CONTENTS
+
+UP-Textarea.mcc/UPA_TextArea_Text
+UP-Textarea.mcc/UPA_TextArea_MaxLen
+UP-Textarea.mcc/UPA_TextArea_Placeholder
+UP-Textarea.mcc/UPA_TextArea_Error
+UP-Textarea.mcc/UPM_TextArea_Redraw
+UP-Textarea.mcc/UPA_TextArea_LookupCmd
+UP-Textarea.mcc/UPA_TextArea_SuggestCmd
+
+/****** UP-Textarea.mcc/UPA_TextArea_Text ******
+*
+*   NAME
+*       UPA_TextArea_Text -- attribute of UP-Textarea.mcc
+*
+*   FUNCTION
+*       STRPTR: the text. A set copies the string in (cut at the capacity); a get returns the object's own NUL terminated buffer, valid until the next edit. Notifies on every change: notify with MUIV_EveryTime, the pointer stays the same
+*
+*   INPUTS
+*       UPA_TextArea_Text - access ISG. Tag value from <mcc/up.h>.
+*
+*   RESULT
+*       Read with GetAttr/get(), set with SetAttrs/set() or in the MUI_NewObject tag list, as the access letters allow (I = initial, S = set, G = get).
+*
+*   SEE ALSO
+*       <mcc/up.h>, UP-Textarea.mcc
+*
+******/
+
+/****** UP-Textarea.mcc/UPA_TextArea_MaxLen ******
+*
+*   NAME
+*       UPA_TextArea_MaxLen -- attribute of UP-Textarea.mcc
+*
+*   FUNCTION
+*       LONG: capacity in bytes, default 1024 (a value below 1 gives the default); longer text is cut. Fixed at creation, a get returns the capacity
+*
+*   INPUTS
+*       UPA_TextArea_MaxLen - access IG. Tag value from <mcc/up.h>.
+*
+*   RESULT
+*       Read with GetAttr/get(), set with SetAttrs/set() or in the MUI_NewObject tag list, as the access letters allow (I = initial, S = set, G = get).
+*
+*   SEE ALSO
+*       <mcc/up.h>, UP-Textarea.mcc
+*
+******/
+
+/****** UP-Textarea.mcc/UPA_TextArea_Placeholder ******
+*
+*   NAME
+*       UPA_TextArea_Placeholder -- attribute of UP-Textarea.mcc
+*
+*   FUNCTION
+*       STRPTR: hint drawn while the text is empty and the object is not active. The string is not copied and must outlive the object
+*
+*   INPUTS
+*       UPA_TextArea_Placeholder - access I. Tag value from <mcc/up.h>.
+*
+*   RESULT
+*       Read with GetAttr/get(), set with SetAttrs/set() or in the MUI_NewObject tag list, as the access letters allow (I = initial, S = set, G = get).
+*
+*   SEE ALSO
+*       <mcc/up.h>, UP-Textarea.mcc
+*
+******/
+
+/****** UP-Textarea.mcc/UPA_TextArea_Error ******
+*
+*   NAME
+*       UPA_TextArea_Error -- attribute of UP-Textarea.mcc
+*
+*   FUNCTION
+*       BOOL: draw the outline in the ERROR token colour, over the focus ring,
+*       to mark the field a validation error names. The next user edit clears
+*       it.
+*
+*   INPUTS
+*       UPA_TextArea_Error - access SG. Tag value from <mcc/up.h>.
+*
+*   RESULT
+*       Read with GetAttr/get(), set with SetAttrs/set() or in the MUI_NewObject tag list, as the access letters allow (I = initial, S = set, G = get).
+*
+*   SEE ALSO
+*       <mcc/up.h>, UP-Textarea.mcc
+*
+******/
+
+/****** UP-Textarea.mcc/UPM_TextArea_Redraw ******
+*
+*   NAME
+*       UPM_TextArea_Redraw -- method of UP-Textarea.mcc
+*
+*   FUNCTION
+*       Method, internal: the window's active object changed, repaint the outline. The class installs the notify on MUIA_Window_ActiveObject itself; callers do not send it
+*
+*   INPUTS
+*       UPM_TextArea_Redraw - method id. Tag value from <mcc/up.h>.
+*
+*   RESULT
+*       Send with DoMethod; see FUNCTION for the return value.
+*
+*   SEE ALSO
+*       <mcc/up.h>, UP-Textarea.mcc
+*
+******/
+
+/****** UP-Textarea.mcc/UPA_TextArea_LookupCmd ******
+*
+*   NAME
+*       UPA_TextArea_LookupCmd -- attribute of UP-Textarea.mcc
+*
+*   FUNCTION
+*       STRPTR: command TypeAndSpell runs for each typed word through SystemTags. As in TextEditor.mcc it may be a template whose first %s becomes the word; without %s it runs as "<cmd> <word>". The word is unknown, and DisplayBeep sounds, when the return code is not 0 or the command sets ENV:Found to 0. Copied.
+*
+*   INPUTS
+*       UPA_TextArea_LookupCmd - access ISG. Tag value from <mcc/up.h>.
+*
+*   RESULT
+*       Read with GetAttr/get(), set with SetAttrs/set() or in the MUI_NewObject tag list, as the access letters allow (I = initial, S = set, G = get).
+*
+*   SEE ALSO
+*       <mcc/up.h>, UP-Textarea.mcc, UPA_TextArea_SuggestCmd
+*
+******/
+
+/****** UP-Textarea.mcc/UPA_TextArea_SuggestCmd ******
+*
+*   NAME
+*       UPA_TextArea_SuggestCmd -- attribute of UP-Textarea.mcc
+*
+*   FUNCTION
+*       STRPTR: command for SuggestWord. As in TextEditor.mcc it may be a template whose first %s becomes the word, and the command writes its suggestions to T:Matches, one per line; without %s it runs as "<cmd> <word>" with its output sent to T:Matches. Each press replaces the word with the next line. Copied.
+*
+*   INPUTS
+*       UPA_TextArea_SuggestCmd - access ISG. Tag value from <mcc/up.h>.
+*
+*   RESULT
+*       Read with GetAttr/get(), set with SetAttrs/set() or in the MUI_NewObject tag list, as the access letters allow (I = initial, S = set, G = get).
+*
+*   SEE ALSO
+*       <mcc/up.h>, UP-Textarea.mcc, UPA_TextArea_LookupCmd
+*
+******/

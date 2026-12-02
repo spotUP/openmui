@@ -56,4 +56,76 @@ typedef ULONG _sfdc_vararg;
       LP0(0x4e, ULONG, UP_ThemeObjects ,\
       , UP_MCC_BASE_NAME)
 
+#define UP_Log(___fmt, ___args) \
+      LP2NR(0x54, UP_Log , STRPTR, ___fmt, a0, APTR, ___args, a1,\
+      , UP_MCC_BASE_NAME)
+
+#define UP_FontFiles() \
+      LP0(0x5a, APTR, UP_FontFiles ,\
+      , UP_MCC_BASE_NAME)
+
+#define UP_IconBody(___icon, ___w, ___h, ___bwh) \
+      LP4(0x60, APTR, UP_IconBody , LONG, ___icon, d0, LONG, ___w, d1, LONG, ___h, d2, LONG *, ___bwh, a0,\
+      , UP_MCC_BASE_NAME)
+
+#define UP_DrawSetup(___ctx, ___obj, ___rgb, ___nsize) \
+      LP4(0x66, LONG, UP_DrawSetup , APTR, ___ctx, a0, APTR, ___obj, a1, const ULONG *, ___rgb, a2, ULONG, ___nsize, d0,\
+      , UP_MCC_BASE_NAME)
+
+#define UP_DrawCleanup(___ctx) \
+      LP1NR(0x6c, UP_DrawCleanup , APTR, ___ctx, a0,\
+      , UP_MCC_BASE_NAME)
+
+#define UP_DrawFont(___ctx, ___obj, ___px, ___flags) \
+      LP4NR(0x72, UP_DrawFont , APTR, ___ctx, a0, APTR, ___obj, a1, LONG, ___px, d0, LONG, ___flags, d1,\
+      , UP_MCC_BASE_NAME)
+
+#define UP_DrawPen(___ctx, ___rgb, ___hold) \
+      LP3(0x78, LONG, UP_DrawPen , APTR, ___ctx, a0, ULONG, ___rgb, d0, LONG, ___hold, d1,\
+      , UP_MCC_BASE_NAME)
+
+#define UP_DrawShape(___ctx, ___rp, ___obj, ___shape) \
+      LP4NR(0x7e, UP_DrawShape , APTR, ___ctx, a0, APTR, ___rp, a1, APTR, ___obj, a2, const void *, ___shape, a3,\
+      , UP_MCC_BASE_NAME)
+
+#define UP_DrawTextSize(___ctx, ___obj, ___str) \
+      LP3(0x84, LONG, UP_DrawTextSize , APTR, ___ctx, a0, APTR, ___obj, a1, STRPTR, ___str, a2,\
+      , UP_MCC_BASE_NAME)
+
+#define UP_DrawText(___ctx, ___obj, ___rp, ___text) \
+      LP4NR(0x8a, UP_DrawText , APTR, ___ctx, a0, APTR, ___obj, a1, APTR, ___rp, a2, const void *, ___text, a3,\
+      , UP_MCC_BASE_NAME)
+
+#define UP_DrawLive(___obj) \
+      LP1(0x90, LONG, UP_DrawLive , APTR, ___obj, a0,\
+      , UP_MCC_BASE_NAME)
+
+#define UP_TipFire(___obj, ___ctx, ___slot) \
+      LP3(0x96, ULONG, UP_TipFire , APTR, ___obj, a0, APTR, ___ctx, a1, APTR, ___slot, a2,\
+      , UP_MCC_BASE_NAME)
+
+#define UP_TipSuperSet(___cl, ___obj, ___msg, ___slotoff) \
+      LP4(0x9c, ULONG, UP_TipSuperSet , APTR, ___cl, a0, APTR, ___obj, a1, APTR, ___msg, a2, ULONG, ___slotoff, d0,\
+      , UP_MCC_BASE_NAME)
+
+#define UP_TipGet(___msg, ___slot) \
+      LP2(0xa2, LONG, UP_TipGet , APTR, ___msg, a0, APTR, ___slot, a1,\
+      , UP_MCC_BASE_NAME)
+
+#define UP_TipEvent(___obj, ___slot, ___imsg, ___in) \
+      LP4NR(0xa8, UP_TipEvent , APTR, ___obj, a0, APTR, ___slot, a1, APTR, ___imsg, a2, LONG, ___in, d0,\
+      , UP_MCC_BASE_NAME)
+
+#define UP_TipDrop(___obj) \
+      LP1NR(0xae, UP_TipDrop , APTR, ___obj, a0,\
+      , UP_MCC_BASE_NAME)
+
+#define UP_SetLogHook(___hook) \
+      LP1NR(0xb4, UP_SetLogHook , APTR, ___hook, a0,\
+      , UP_MCC_BASE_NAME)
+
+#define UP_DrawBar(___ctx, ___rp, ___bar) \
+      LP3(0xba, LONG, UP_DrawBar , APTR, ___ctx, a0, APTR, ___rp, a1, APTR, ___bar, a2,\
+      , UP_MCC_BASE_NAME)
+
 #endif /* !_INLINE_UP_MCC_H */

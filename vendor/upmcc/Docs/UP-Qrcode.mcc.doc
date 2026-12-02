@@ -1,0 +1,42 @@
+TABLE OF CONTENTS
+
+UP-Qrcode.mcc/UPA_Qrcode_Text
+UP-Qrcode.mcc/UPA_Qrcode_ECC
+
+/****** UP-Qrcode.mcc/UPA_Qrcode_Text ******
+*
+*   NAME
+*       UPA_Qrcode_Text -- attribute of UP-Qrcode.mcc
+*
+*   FUNCTION
+*       char*: the text to encode, copied. Versions 1..40, at most 2953 bytes (level L). Empty, NULL or longer text shows no code. Setting it re-encodes and relayouts when the side changes.
+*
+*   INPUTS
+*       UPA_Qrcode_Text - access ISG. Tag value from <mcc/up.h>.
+*
+*   RESULT
+*       Read with GetAttr/get(), set with SetAttrs/set() or in the MUI_NewObject tag list, as the access letters allow (I = initial, S = set, G = get).
+*
+*   SEE ALSO
+*       <mcc/up.h>, UP-Qrcode.mcc, UPA_Qrcode_ECC
+*
+******/
+
+/****** UP-Qrcode.mcc/UPA_Qrcode_ECC ******
+*
+*   NAME
+*       UPA_Qrcode_ECC -- attribute of UP-Qrcode.mcc
+*
+*   FUNCTION
+*       LONG: error correction level, 0 L, 1 M, 2 Q, 3 H (default L; only the low two bits are used). Setting it re-encodes the text.
+*
+*   INPUTS
+*       UPA_Qrcode_ECC - access ISG. Tag value from <mcc/up.h>.
+*
+*   RESULT
+*       Read with GetAttr/get(), set with SetAttrs/set() or in the MUI_NewObject tag list, as the access letters allow (I = initial, S = set, G = get).
+*
+*   SEE ALSO
+*       <mcc/up.h>, UP-Qrcode.mcc, UPA_Qrcode_Text
+*
+******/

@@ -1,0 +1,30 @@
+TABLE OF CONTENTS
+
+UP-Register.mcc/UP-Register
+
+/****** UP-Register.mcc/UP-Register ******
+*
+*   NAME
+*       UP-Register -- class of UP-Register.mcc
+*
+*   FUNCTION
+*       UP-Register replaces MUIC_Register: a UP-Tabs strip with one tab per entry of MUIA_Register_Titles (char **, NULL
+*       terminated, at most 8, required) over a UP-Panel holding the pages. Each MUIA_Group_Child is a page, one per title; only
+*       the active page shows. A click on a tab, or cursor left and right on a focused tab, switches the page. Setting
+*       MUIA_Group_ActivePage (a page number or MUIV_Group_ActivePage_First, _Last, _Prev, _Next, _Advance) switches the page
+*       and lights its tab; the register notifies MUIA_Group_ActivePage with the page number shown. MUIA_Register_Frame TRUE
+*       draws the pages in a raised panel card, FALSE on the window surface. OM_ADDMEMBER, OM_REMMEMBER, MUIM_Group_Sort and
+*       MUIM_Group_MoveMember act on the pages; the tab captions stay those given at creation.
+*       Not supported: MUIA_Register_Columns (tabs in several rows).
+*
+*   INPUTS
+*       Create with MUI_NewObject("UP-Register.mcc", MUIA_Register_Titles, titles, MUIA_Group_Child, page, ..., TAG_DONE) or
+*       UP_NewRegister() from <mcc/up.h>. MUIA_Register_Titles and MUIA_Register_Frame: access IG. MUIA_Group_ActivePage: ISG.
+*
+*   RESULT
+*       An object of the class, or NULL (no titles, or out of memory).
+*
+*   SEE ALSO
+*       <mcc/up.h>, UP-Tabs.mcc, UP-Panel.mcc
+*
+******/

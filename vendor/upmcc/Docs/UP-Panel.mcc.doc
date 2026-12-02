@@ -2,9 +2,13 @@ TABLE OF CONTENTS
 
 UP-Panel.mcc/UPA_Panel_Tokens
 UP-Panel.mcc/UPA_Panel_Role
+UP-Panel.mcc/UPA_Panel_Popup
 UP-Panel.mcc/UPA_Panel_Self
 UP-Panel.mcc/UPA_Panel_FixedWidth
 UP-Panel.mcc/UPA_Panel_FixedHeight
+UP-Panel.mcc/UPA_Panel_FlatTopLeft
+UP-Panel.mcc/UPA_Panel_SizeGrip
+UP-Panel.mcc/Group_attributes
 
 /****** UP-Panel.mcc/UPA_Panel_Tokens ******
 *
@@ -35,6 +39,25 @@ UP-Panel.mcc/UPA_Panel_FixedHeight
 *
 *   INPUTS
 *       UPA_Panel_Role - access I. Tag value from <mcc/up.h>.
+*
+*   RESULT
+*       Read with GetAttr/get(), set with SetAttrs/set() or in the MUI_NewObject tag list, as the access letters allow (I = initial, S = set, G = get).
+*
+*   SEE ALSO
+*       <mcc/up.h>, UP-Panel.mcc
+*
+******/
+
+/****** UP-Panel.mcc/UPA_Panel_Popup ******
+*
+*   NAME
+*       UPA_Panel_Popup -- attribute of UP-Panel.mcc
+*
+*   FUNCTION
+*       TRUE when the panel is the root of a borderless popup window. The window rectangle is the shape, so the corners stay square and the card adds no padding of its own.
+*
+*   INPUTS
+*       UPA_Panel_Popup - access I. Tag value from <mcc/up.h>.
 *
 *   RESULT
 *       Read with GetAttr/get(), set with SetAttrs/set() or in the MUI_NewObject tag list, as the access letters allow (I = initial, S = set, G = get).
@@ -100,5 +123,66 @@ UP-Panel.mcc/UPA_Panel_FixedHeight
 *
 *   SEE ALSO
 *       <mcc/up.h>, UP-Panel.mcc
+*
+******/
+
+/****** UP-Panel.mcc/UPA_Panel_FlatTopLeft ******
+*
+*   NAME
+*       UPA_Panel_FlatTopLeft -- attribute of UP-Panel.mcc
+*
+*   FUNCTION
+*       BOOL: square top left corner, so the card sits flush against the first tab. Read once when the object is created
+*
+*   INPUTS
+*       UPA_Panel_FlatTopLeft - access I. Tag value from <mcc/up.h>.
+*
+*   RESULT
+*       Read with GetAttr/get(), set with SetAttrs/set() or in the MUI_NewObject tag list, as the access letters allow (I = initial, S = set, G = get).
+*
+*   SEE ALSO
+*       <mcc/up.h>, UP-Panel.mcc
+*
+******/
+
+/****** UP-Panel.mcc/UPA_Panel_SizeGrip ******
+*
+*   NAME
+*       UPA_Panel_SizeGrip -- attribute of UP-Panel.mcc
+*
+*   FUNCTION
+*       BOOL: on the root of a borderless window: a size grip in the bottom right corner that resizes the window. The grip is a
+*       triangle of dots in the muted text colour of the theme, in a 12 px square inside the window margin. Dragging it draws an
+*       outline of the new window box, kept within the MUI minimum and maximum of the root object and the screen; the window takes
+*       that size on the release and MUI lays it out once. Esc or the right mouse button cancels the drag.
+*       Read once when the object is created
+*
+*   INPUTS
+*       UPA_Panel_SizeGrip - access I. Tag value from <mcc/up.h>.
+*
+*   RESULT
+*       Read with GetAttr/get(), set with SetAttrs/set() or in the MUI_NewObject tag list, as the access letters allow (I = initial, S = set, G = get).
+*
+*   SEE ALSO
+*       <mcc/up.h>, UP-Panel.mcc, UPA_Panel_Popup
+*
+******/
+
+/****** UP-Panel.mcc/Group_attributes ******
+*
+*   NAME
+*       Group attributes -- MUIC_Group attributes and methods that UP-Panel passes to its inner group
+*
+*   FUNCTION
+*       UP-Panel lays its children out in an inner MUIC_Group. These creation tags go to that inner group: MUIA_Group_Horiz,
+*       MUIA_Group_Columns, MUIA_Group_Rows, MUIA_Group_SameSize, MUIA_Group_SameWidth, MUIA_Group_SameHeight,
+*       MUIA_Group_PageMode, MUIA_Group_ActivePage, MUIA_Group_Spacing, MUIA_Group_HorizSpacing, MUIA_Group_VertSpacing and
+*       MUIA_Group_LayoutHook. A panel given any spacing tag keeps that spacing; without one the theme spacing applies as
+*       before. MUIA_Group_ActivePage can also be set and read later. OM_ADDMEMBER, OM_REMMEMBER, MUIM_Group_Sort and
+*       MUIM_Group_MoveMember (OpenMUI) work on the inner group, so MUIM_Group_InitChange / ExitChange around them on the panel
+*       relayout it as for a plain Group.
+*
+*   SEE ALSO
+*       <mcc/up.h>, UP-Panel.mcc, UP-Register.mcc
 *
 ******/

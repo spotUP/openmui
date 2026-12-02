@@ -1,0 +1,164 @@
+TABLE OF CONTENTS
+
+UP-NListtree.mcc/UP-NListtree.mcc
+
+/****** UP-NListtree.mcc/UP-NListtree.mcc ******
+*
+*   NAME
+*       UP-NListtree.mcc -- MUI class
+*
+*   FUNCTION
+*       NListtree.mcc ids answered with the same tree engine as UP-Listtree: message layouts, TNF_ flags and MUIV values are
+*       those of the Listtree ids. Hooks are called as NListtree does.
+*
+*   TAGS AND METHODS
+*       Ids from <mcc/up.h>; the letters give the access (I = initial, S = set, G = get) where the header states them.
+*       MUIA_NListtree_Active = 0xfec81201UL -- ISGN struct MUIS_Listtree_TreeNode*: active node, NULL none
+*       MUIA_NListtree_ActiveList = 0xfec81202UL -- ..G list node of the active node, 0 root
+*       MUIA_NListtree_ConstructHook = 0xfec81204UL -- I.. struct Hook* or MUIV_NListtree_ConstructHook_String
+*       MUIA_NListtree_DestructHook = 0xfec81205UL -- I.. struct Hook* or MUIV_NListtree_DestructHook_String
+*       MUIA_NListtree_DisplayHook = 0xfec81206UL -- I.. struct Hook*: message struct MUIP_NListtree_DisplayMessage
+*       MUIA_NListtree_DoubleClick = 0xfec81207UL -- ISGN MUIV_NListtree_DoubleClick_*; notifies the node double clicked
+*       MUIA_NListtree_Format = 0xfec8120bUL -- I.. STRPTR: only the column count (commas + 1, at most 5) is used
+*       MUIA_NListtree_Quiet = 0xfec8120dUL -- .S. BOOL
+*       MUIA_NListtree_CompareHook = 0xfec8120eUL -- IS struct Hook* or MUIV_NListtree_CompareHook_* (= MUIV_Listtree_SortHook_*)
+*       MUIA_NListtree_Title = 0xfec8120fUL -- I.. BOOL: ask the display hook with TreeNode NULL
+*       MUIM_NListtree_Open = 0xfec81101UL
+*       MUIM_NListtree_Close = 0xfec81102UL
+*       MUIM_NListtree_Insert = 0xfec81103UL
+*       MUIM_NListtree_Remove = 0xfec81104UL
+*       MUIM_NListtree_Rename = 0xfec81107UL
+*       MUIM_NListtree_FindName = 0xfec81108UL
+*       MUIM_NListtree_GetEntry = 0xfec81109UL
+*       MUIM_NListtree_GetNr = 0xfec8110aUL
+*       MUIM_NListtree_Sort = 0xfec8110bUL
+*       MUIM_NListtree_Clear = 0xfec8111bUL -- ListNode and Flags are ignored: every node goes
+*       MUIV_NListtree_ConstructHook_String = (-1)
+*       MUIV_NListtree_DestructHook_String = (-1)
+*       MUIV_NListtree_ActiveList_Off = 0
+*       MUIA_NListtree_CloseHook = 0xfec81203UL -- IS. struct Hook*: struct MUIP_NListtree_CloseMessage, after a node closes
+*       MUIA_NListtree_DragDropSort = 0xfec81208UL -- IS. BOOL: stored only (drag sort is UP-List's, not yet the tree's)
+*       MUIA_NListtree_DupNodeName = 0xfec81209UL -- IS. BOOL: stored only, names are always copied
+*       MUIA_NListtree_EmptyNodes = 0xfec8120aUL -- IS. BOOL: stored only
+*       MUIA_NListtree_OpenHook = 0xfec8120cUL -- IS. struct Hook*: struct MUIP_NListtree_OpenMessage, after a node opens
+*       MUIA_NListtree_TreeColumn = 0xfec81210UL -- ISG ULONG: the column showing the tree indent and sign
+*       MUIA_NListtree_AutoVisible = 0xfec81211UL -- ISG MUIV_NListtree_AutoVisible_*: stored only
+*       MUIA_NListtree_FindNameHook = 0xfec81212UL -- IS. struct Hook* (0 on match) or MUIV_NListtree_FindNameHook_*
+*       MUIA_NListtree_MultiSelect = 0xfec81213UL -- I.. MUIV_NListtree_MultiSelect_*: selection is TNF_SELECTED
+*       MUIA_NListtree_MultiTestHook = 0xfec81214UL -- IS. struct Hook*: struct MUIP_NListtree_MultiTestMessage, TRUE allows
+*       MUIA_NListtree_CopyToClipHook = 0xfec81217UL -- IS. struct Hook* (returns STRPTR) or MUIV_NListtree_CopyToClipHook_Default
+*       MUIA_NListtree_DropType = 0xfec81218UL -- ..G MUIV_NListtree_DropType_*: always None
+*       MUIA_NListtree_DropTarget = 0xfec81219UL -- ..G always 0
+*       MUIA_NListtree_DropTargetPos = 0xfec8121aUL -- ..G always 0
+*       MUIA_NListtree_FindUserDataHook = 0xfec8121bUL -- IS. struct Hook* (0 on match) or MUIV_NListtree_FindUserDataHook_*
+*       MUIA_NListtree_ShowTree = 0xfec8121cUL -- ISG BOOL or MUIV_NListtree_ShowTree_Toggle: indent and sign shown
+*       MUIA_NListtree_SelectChange = 0xfec8121dUL -- ISGN BOOL: set TRUE (notify) when MUIM_NListtree_Select changes a node
+*       MUIM_NListtree_Exchange = 0xfec81105UL -- nodes with subtrees swap; neither may hold the other
+*       MUIM_NListtree_Move = 0xfec81106UL -- KeepStructure rebuilds the parent path, by name, in NewListNode
+*       MUIM_NListtree_TestPos = 0xfec8110cUL -- Result: always type None
+*       MUIM_NListtree_Redraw = 0xfec8110dUL
+*       MUIM_NListtree_NextSelected = 0xfec81110UL
+*       MUIM_NListtree_MultiTest = 0xfec81111UL -- calls MUIA_NListtree_MultiTestHook (TRUE without one)
+*       MUIM_NListtree_Select = 0xfec81112UL -- turning on asks MultiTestHook unless Flag_Force
+*       MUIM_NListtree_Copy = 0xfec81113UL -- the subtree, user data through the ConstructHook; KeepStructure as Move
+*       MUIM_NListtree_InsertStruct = 0xfec81114UL -- Flags (1<<11) AllowDuplicates for the leaf
+*       MUIM_NListtree_Active = 0xfec81115UL -- subclass notify method: returns 0
+*       MUIM_NListtree_DoubleClick = 0xfec81116UL -- subclass notify method: returns 0
+*       MUIM_NListtree_PrevSelected = 0xfec81118UL
+*       MUIM_NListtree_CopyToClip = 0xfec81119UL -- CopyToClipHook text, else node name; Unit is ignored: clipboard unit 0
+*       MUIM_NListtree_FindUserData = 0xfec8111aUL
+*       MUIM_NListtree_DropType = 0xfec8111eUL -- *Type = None
+*       MUIM_NListtree_DropDraw = 0xfec8111fUL -- draws nothing
+*       MUIM_NListtree_Construct = 0xfec81120UL
+*       MUIM_NListtree_Destruct = 0xfec81121UL
+*       MUIM_NListtree_Display = 0xfec81122UL
+*       MUIM_NListtree_Compare = 0xfec81123UL
+*       MUIV_NListtree_Active_Off = 0
+*       MUIV_NListtree_Active_Parent = (-2)
+*       MUIV_NListtree_Active_First = (-3)
+*       MUIV_NListtree_Active_FirstVisible = (-4)
+*       MUIV_NListtree_Active_LastVisible = (-5)
+*       MUIV_NListtree_AutoVisible_Off = 0
+*       MUIV_NListtree_AutoVisible_Normal = 1
+*       MUIV_NListtree_AutoVisible_FirstOpen = 2
+*       MUIV_NListtree_AutoVisible_Expand = 3
+*       MUIV_NListtree_CopyToClipHook_Default = 0
+*       MUIV_NListtree_DropType_None = 0
+*       MUIV_NListtree_DropType_Above = 1
+*       MUIV_NListtree_DropType_Below = 2
+*       MUIV_NListtree_DropType_Onto = 3
+*       MUIV_NListtree_DropType_Sorted = 4
+*       MUIV_NListtree_FindNameHook_CaseSensitive = 0
+*       MUIV_NListtree_FindNameHook_CaseInsensitive = (-1)
+*       MUIV_NListtree_FindNameHook_Part = (-2)
+*       MUIV_NListtree_FindNameHook_PartCaseInsensitive = (-3)
+*       MUIV_NListtree_FindNameHook_PointerCompare = (-4)
+*       MUIV_NListtree_FindUserDataHook_CaseSensitive = 0
+*       MUIV_NListtree_FindUserDataHook_CaseInsensitive = (-1)
+*       MUIV_NListtree_FindUserDataHook_Part = (-2)
+*       MUIV_NListtree_FindUserDataHook_PartCaseInsensitive = (-3)
+*       MUIV_NListtree_FindUserDataHook_PointerCompare = (-4)
+*       MUIV_NListtree_MultiSelect_None = 0
+*       MUIV_NListtree_MultiSelect_Default = 1
+*       MUIV_NListtree_MultiSelect_Shifted = 2
+*       MUIV_NListtree_MultiSelect_Always = 3
+*       MUIV_NListtree_ShowTree_Toggle = (-1)
+*       MUIV_NListtree_Exchange_TreeNode1_Head = 0
+*       MUIV_NListtree_Exchange_TreeNode1_Tail = (-1)
+*       MUIV_NListtree_Exchange_TreeNode1_Active = (-2)
+*       MUIV_NListtree_Exchange_TreeNode2_Head = 0
+*       MUIV_NListtree_Exchange_TreeNode2_Tail = (-1)
+*       MUIV_NListtree_Exchange_TreeNode2_Active = (-2)
+*       MUIV_NListtree_Exchange_TreeNode2_Up = (-5)
+*       MUIV_NListtree_Exchange_TreeNode2_Down = (-6)
+*       MUIV_NListtree_FindName_Flag_SameLevel = (1 << 15)
+*       MUIV_NListtree_FindName_Flag_Visible = (1 << 14)
+*       MUIV_NListtree_FindName_Flag_Activate = (1 << 13)
+*       MUIV_NListtree_FindName_Flag_Selected = (1 << 11)
+*       MUIV_NListtree_FindName_Flag_StartNode = (1 << 10)
+*       MUIV_NListtree_FindName_Flag_Reverse = (1 << 9)
+*       MUIV_NListtree_FindUserData_Flag_SameLevel = (1 << 15)
+*       MUIV_NListtree_FindUserData_Flag_Visible = (1 << 14)
+*       MUIV_NListtree_FindUserData_Flag_Activate = (1 << 13)
+*       MUIV_NListtree_FindUserData_Flag_Selected = (1 << 11)
+*       MUIV_NListtree_FindUserData_Flag_StartNode = (1 << 10)
+*       MUIV_NListtree_FindUserData_Flag_Reverse = (1 << 9)
+*       MUIV_NListtree_Move_OldTreeNode_Head = 0
+*       MUIV_NListtree_Move_OldTreeNode_Tail = (-1)
+*       MUIV_NListtree_Move_OldTreeNode_Active = (-2)
+*       MUIV_NListtree_Move_NewTreeNode_Head = 0
+*       MUIV_NListtree_Move_NewTreeNode_Tail = (-1)
+*       MUIV_NListtree_Move_NewTreeNode_Sorted = (-4)
+*       MUIV_NListtree_Move_Flag_KeepStructure = (1 << 13)
+*       MUIV_NListtree_Copy_SourceTreeNode_Head = 0
+*       MUIV_NListtree_Copy_SourceTreeNode_Tail = (-1)
+*       MUIV_NListtree_Copy_SourceTreeNode_Active = (-2)
+*       MUIV_NListtree_Copy_DestTreeNode_Head = 0
+*       MUIV_NListtree_Copy_DestTreeNode_Tail = (-1)
+*       MUIV_NListtree_Copy_DestTreeNode_Sorted = (-4)
+*       MUIV_NListtree_Copy_Flag_KeepStructure = (1 << 13)
+*       MUIV_NListtree_TestPos_Result_None = 0
+*       MUIV_NListtree_Redraw_Active = (-1)
+*       MUIV_NListtree_Redraw_All = (-2)
+*       MUIV_NListtree_Redraw_Flag_Nr = (1 << 15)
+*       MUIV_NListtree_Select_Active = (-1)
+*       MUIV_NListtree_Select_All = (-2)
+*       MUIV_NListtree_Select_Visible = (-3)
+*       MUIV_NListtree_Select_Off = 0
+*       MUIV_NListtree_Select_On = 1
+*       MUIV_NListtree_Select_Toggle = 2
+*       MUIV_NListtree_Select_Ask = 3
+*       MUIV_NListtree_Select_Flag_Force = (1 << 15)
+*       MUIV_NListtree_NextSelected_Start = (-1)
+*       MUIV_NListtree_NextSelected_End = (-1)
+*       MUIV_NListtree_PrevSelected_Start = (-1)
+*       MUIV_NListtree_PrevSelected_End = (-1)
+*       MUIV_NListtree_CopyToClip_Active = (-1)
+*
+*   NOTES
+*       Create it with MUI_NewObject("UP-NListtree.mcc", ...).
+*
+*   SEE ALSO
+*       <mcc/up.h>
+*
+******/

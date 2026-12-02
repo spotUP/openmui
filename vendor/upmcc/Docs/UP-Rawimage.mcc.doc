@@ -1,0 +1,24 @@
+TABLE OF CONTENTS
+
+UP-Rawimage.mcc/MUIA_Rawimage_Data
+
+/****** UP-Rawimage.mcc/MUIA_Rawimage_Data ******
+*
+*   NAME
+*       MUIA_Rawimage_Data -- attribute of UP-Rawimage.mcc
+*
+*   FUNCTION
+*       struct MUI_RawimageData*: ri_Width, ri_Height, ri_Format, ri_Size, then the pixels; NOT copied. ri_Format 0 raw
+*       ARGB, 1 raw RGB; MAKE_ID('R','L','E', f) RLE as in UP-Pixmap.mcc with f 0 ARGB, 1 RGB and ri_Size packed bytes.
+*       BZip2, zlib and LZMA data leave the box empty.
+*
+*   INPUTS
+*       MUIA_Rawimage_Data - access IS. Tag value from <mcc/up.h> or <libraries/mui.h>.
+*
+*   RESULT
+*       Read with GetAttr/get(), set with SetAttrs/set() or in the MUI_NewObject tag list, as the access letters allow (I = initial, S = set, G = get).
+*
+*   SEE ALSO
+*       <mcc/up.h>, UP-Pixmap.mcc, UP-Image.mcc
+*
+******/

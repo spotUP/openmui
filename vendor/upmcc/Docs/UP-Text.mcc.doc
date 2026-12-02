@@ -6,6 +6,8 @@ UP-Text.mcc/UPA_Text_Tone
 UP-Text.mcc/UPA_Text_Align
 UP-Text.mcc/UPA_Text_Ellipsis
 UP-Text.mcc/UPA_Text_Fixed
+UP-Text.mcc/UPA_Text_FillHeight
+UP-Text.mcc/UPA_Text_Timeout
 
 /****** UP-Text.mcc/UPA_Text_Contents ******
 *
@@ -112,6 +114,47 @@ UP-Text.mcc/UPA_Text_Fixed
 *
 *   INPUTS
 *       UPA_Text_Fixed - access I. Tag value from <mcc/up.h>.
+*
+*   RESULT
+*       Read with GetAttr/get(), set with SetAttrs/set() or in the MUI_NewObject tag list, as the access letters allow (I = initial, S = set, G = get).
+*
+*   SEE ALSO
+*       <mcc/up.h>, UP-Text.mcc
+*
+******/
+
+/****** UP-Text.mcc/UPA_Text_FillHeight ******
+*
+*   NAME
+*       UPA_Text_FillHeight -- attribute of UP-Text.mcc
+*
+*   FUNCTION
+*       BOOL grow to the height of the row, so the erase covers the whole row
+*
+*   INPUTS
+*       UPA_Text_FillHeight - access I. Tag value from <mcc/up.h>.
+*
+*   RESULT
+*       Read with GetAttr/get(), set with SetAttrs/set() or in the MUI_NewObject tag list, as the access letters allow (I = initial, S = set, G = get).
+*
+*   SEE ALSO
+*       <mcc/up.h>, UP-Text.mcc
+*
+******/
+
+/****** UP-Text.mcc/UPA_Text_Timeout ******
+*
+*   NAME
+*       UPA_Text_Timeout -- attribute of UP-Text.mcc
+*
+*   FUNCTION
+*       ULONG milliseconds. A non-empty UPA_Text_Contents set clears the text
+*       this long later (an MUIIHNF_TIMER input handler, armed only while the
+*       object is set up). A newer text restarts the clock, so the newest
+*       notice wins. 0 (default) keeps the text until the next set.
+*
+*   INPUTS
+*       UPA_Text_Timeout - access IS. Tag value from <mcc/up.h>.
 *
 *   RESULT
 *       Read with GetAttr/get(), set with SetAttrs/set() or in the MUI_NewObject tag list, as the access letters allow (I = initial, S = set, G = get).

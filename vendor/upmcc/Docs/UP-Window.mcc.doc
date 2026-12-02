@@ -1,0 +1,22 @@
+TABLE OF CONTENTS
+
+UP-Window.mcc/UPA_Window_Themed
+
+/****** UP-Window.mcc/UPA_Window_Themed ******
+*
+*   NAME
+*       UPA_Window_Themed -- attribute of UP-Window.mcc
+*
+*   FUNCTION
+*       BOOL, default TRUE: the window root object gets the theme window background (MUI_TH_WINDOW) when the root object is set. FALSE leaves the root as MUI draws it. Every other MUIA_Window_ attribute is MUI's.
+*
+*   INPUTS
+*       UPA_Window_Themed - access ISG. Tag value from <mcc/up.h>.
+*
+*   RESULT
+*       Read with GetAttr/get(), set with SetAttrs/set() or in the MUI_NewObject tag list, as the access letters allow (I = initial, S = set, G = get).
+*
+*   SEE ALSO
+*       <mcc/up.h>, UP-Window.mcc, UPA_Application_Themed
+*
+******/

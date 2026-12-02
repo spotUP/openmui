@@ -1,0 +1,23 @@
+TABLE OF CONTENTS
+
+UP-Dtpic.mcc/MUIA_Dtpic_Name
+
+/****** UP-Dtpic.mcc/MUIA_Dtpic_Name ******
+*
+*   NAME
+*       MUIA_Dtpic_Name -- attribute of UP-Dtpic.mcc
+*
+*   FUNCTION
+*       STRPTR: picture file loaded through picture.datatype at Setup (copied, at most 255 characters). UP-Dtpic.mcc is
+*       UP-Image.mcc under the MUI name; MUIA_Dtpic_Name is UPA_Image_File.
+*
+*   INPUTS
+*       MUIA_Dtpic_Name - access ISG. Tag value from <mcc/up.h> or <libraries/mui.h>.
+*
+*   RESULT
+*       Read with GetAttr/get(), set with SetAttrs/set() or in the MUI_NewObject tag list, as the access letters allow (I = initial, S = set, G = get).
+*
+*   SEE ALSO
+*       <mcc/up.h>, UP-Image.mcc, UPA_Image_File
+*
+******/

@@ -1,0 +1,33 @@
+TABLE OF CONTENTS
+
+UP-Hyperlink.mcc/UP-Hyperlink.mcc
+
+/****** UP-Hyperlink.mcc/UP-Hyperlink.mcc ******
+*
+*   NAME
+*       UP-Hyperlink.mcc -- MUI class
+*
+*   FUNCTION
+*       Hyperlink.mcc equivalent: a UP-Text subclass in the Link tone (Accent). The URI is also the text when no
+*       MUIA_Text_Contents is given, and the tooltip. A click sends MUIM_Hyperlink_Follow, which opens the URI through
+*       openurl.library; MUIM_Hyperlink_Copy puts it on the clipboard; Encode and Decode percent-encode and decode.
+*
+*   TAGS AND METHODS
+*       Ids from <mcc/up.h>; the letters give the access (I = initial, S = set, G = get) where the header states them.
+*       MUIA_Hyperlink_URI = 0xfed10033
+*       MUIA_Hyperlink_HoverTip = 0xfed10036
+*       MUIA_Hyperlink_Text = MUIA_Text_Contents
+*       MUIA_Hyperlink_SetMax = MUIA_Text_SetMax
+*       MUIM_Hyperlink_Follow = 0xfed10034
+*       MUIM_Hyperlink_Copy = 0xfed10035
+*       MUIM_Hyperlink_Encode = 0xfed10037
+*       MUIM_Hyperlink_Decode = 0xfed10038
+*       MUIV_Hyperlink_Encode_Count = NULL
+*
+*   NOTES
+*       Create it with MUI_NewObject("UP-Hyperlink.mcc", ...) or UP_NewHyperlink.
+*
+*   SEE ALSO
+*       <mcc/up.h>
+*
+******/

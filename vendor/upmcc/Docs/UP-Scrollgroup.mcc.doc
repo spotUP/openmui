@@ -1,0 +1,22 @@
+TABLE OF CONTENTS
+
+UP-Scrollgroup.mcc/UPA_Scrollgroup_Top
+
+/****** UP-Scrollgroup.mcc/UPA_Scrollgroup_Top ******
+*
+*   NAME
+*       UPA_Scrollgroup_Top -- attribute of UP-Scrollgroup.mcc
+*
+*   FUNCTION
+*       LONG: pixels the contents are scrolled up; the vertical bar shows only while the contents are taller than the view
+*
+*   INPUTS
+*       UPA_Scrollgroup_Top - access ISG. Tag value from <mcc/up.h>.
+*
+*   RESULT
+*       Read with GetAttr/get(), set with SetAttrs/set() or in the MUI_NewObject tag list, as the access letters allow (I = initial, S = set, G = get).
+*
+*   SEE ALSO
+*       <mcc/up.h>, UP-Popstring.mcc
+*
+******/

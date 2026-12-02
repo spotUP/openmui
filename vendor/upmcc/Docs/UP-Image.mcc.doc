@@ -1,0 +1,302 @@
+TABLE OF CONTENTS
+
+UP-Image.mcc/UPA_Image_File
+UP-Image.mcc/UPA_Image_Bitmap
+UP-Image.mcc/UPA_Image_Fit
+UP-Image.mcc/UPA_Image_Width
+UP-Image.mcc/UPA_Image_Height
+UP-Image.mcc/UPA_Image_SourceColors
+UP-Image.mcc/UPA_Image_MappingTable
+UP-Image.mcc/UPA_Image_Precision
+UP-Image.mcc/UPA_Image_Transparent
+UP-Image.mcc/UPA_Image_UseFriend
+UP-Image.mcc/UPA_Image_RemappedBitmap
+UP-Image.mcc/UPA_Image_Body
+UP-Image.mcc/UPA_Image_Compression
+UP-Image.mcc/UPA_Image_Depth
+UP-Image.mcc/UPA_Image_Masking
+
+/****** UP-Image.mcc/UPA_Image_File ******
+*
+*   NAME
+*       UPA_Image_File -- attribute of UP-Image.mcc
+*
+*   FUNCTION
+*       path of the picture (STRPTR), copied, at most 255 characters; set reloads and redraws
+*
+*   INPUTS
+*       UPA_Image_File - access IS. Tag value from <mcc/up.h>.
+*
+*   RESULT
+*       Read with GetAttr/get(), set with SetAttrs/set() or in the MUI_NewObject tag list, as the access letters allow (I = initial, S = set, G = get).
+*
+*   SEE ALSO
+*       <mcc/up.h>, UP-Image.mcc
+*
+******/
+
+/****** UP-Image.mcc/UPA_Image_Bitmap ******
+*
+*   NAME
+*       UPA_Image_Bitmap -- attribute of UP-Image.mcc
+*
+*   FUNCTION
+*       struct BitMap*: caller bitmap shown instead of a file, not copied and must stay valid; wins over the file
+*
+*   INPUTS
+*       UPA_Image_Bitmap - access IS. Tag value from <mcc/up.h>.
+*
+*   RESULT
+*       Read with GetAttr/get(), set with SetAttrs/set() or in the MUI_NewObject tag list, as the access letters allow (I = initial, S = set, G = get).
+*
+*   SEE ALSO
+*       <mcc/up.h>, UP-Image.mcc
+*
+******/
+
+/****** UP-Image.mcc/UPA_Image_Fit ******
+*
+*   NAME
+*       UPA_Image_Fit -- attribute of UP-Image.mcc
+*
+*   FUNCTION
+*       BOOL: scale to the box keeping the aspect (the box then stretches); default FALSE = the picture size
+*
+*   INPUTS
+*       UPA_Image_Fit - access I. Tag value from <mcc/up.h>.
+*
+*   RESULT
+*       Read with GetAttr/get(), set with SetAttrs/set() or in the MUI_NewObject tag list, as the access letters allow (I = initial, S = set, G = get).
+*
+*   SEE ALSO
+*       <mcc/up.h>, UP-Image.mcc
+*
+******/
+
+/****** UP-Image.mcc/UPA_Image_Width ******
+*
+*   NAME
+*       UPA_Image_Width -- attribute of UP-Image.mcc
+*
+*   FUNCTION
+*       LONG: MUIA_Bitmap_Width; the drawn width of the bitmap or body (0 = the bitmap width)
+*
+*   INPUTS
+*       UPA_Image_Width - access IS. Tag value from <mcc/up.h>.
+*
+*   RESULT
+*       Read with GetAttr/get(), set with SetAttrs/set() or in the MUI_NewObject tag list, as the access letters allow (I = initial, S = set, G = get).
+*
+*   SEE ALSO
+*       <mcc/up.h>, UP-Image.mcc
+*
+******/
+
+/****** UP-Image.mcc/UPA_Image_Height ******
+*
+*   NAME
+*       UPA_Image_Height -- attribute of UP-Image.mcc
+*
+*   FUNCTION
+*       LONG: MUIA_Bitmap_Height; the drawn height of the bitmap or body (0 = the bitmap height)
+*
+*   INPUTS
+*       UPA_Image_Height - access IS. Tag value from <mcc/up.h>.
+*
+*   RESULT
+*       Read with GetAttr/get(), set with SetAttrs/set() or in the MUI_NewObject tag list, as the access letters allow (I = initial, S = set, G = get).
+*
+*   SEE ALSO
+*       <mcc/up.h>, UP-Image.mcc
+*
+******/
+
+/****** UP-Image.mcc/UPA_Image_SourceColors ******
+*
+*   NAME
+*       UPA_Image_SourceColors -- attribute of UP-Image.mcc
+*
+*   FUNCTION
+*       ULONG*: MUIA_Bitmap_SourceColors; 32-bit R,G,B triplets per source colour; the picture is remapped to the best screen pens at Setup
+*
+*   INPUTS
+*       UPA_Image_SourceColors - access IS. Tag value from <mcc/up.h>.
+*
+*   RESULT
+*       Read with GetAttr/get(), set with SetAttrs/set() or in the MUI_NewObject tag list, as the access letters allow (I = initial, S = set, G = get).
+*
+*   SEE ALSO
+*       <mcc/up.h>, UP-Image.mcc
+*
+******/
+
+/****** UP-Image.mcc/UPA_Image_MappingTable ******
+*
+*   NAME
+*       UPA_Image_MappingTable -- attribute of UP-Image.mcc
+*
+*   FUNCTION
+*       UBYTE*: MUIA_Bitmap_MappingTable; source colour to screen pen, wins over SourceColors; no pens are obtained
+*
+*   INPUTS
+*       UPA_Image_MappingTable - access IS. Tag value from <mcc/up.h>.
+*
+*   RESULT
+*       Read with GetAttr/get(), set with SetAttrs/set() or in the MUI_NewObject tag list, as the access letters allow (I = initial, S = set, G = get).
+*
+*   SEE ALSO
+*       <mcc/up.h>, UP-Image.mcc
+*
+******/
+
+/****** UP-Image.mcc/UPA_Image_Precision ******
+*
+*   NAME
+*       UPA_Image_Precision -- attribute of UP-Image.mcc
+*
+*   FUNCTION
+*       LONG: MUIA_Bitmap_Precision; ObtainBestPen OBP_Precision for SourceColors (default PRECISION_GUI)
+*
+*   INPUTS
+*       UPA_Image_Precision - access IS. Tag value from <mcc/up.h>.
+*
+*   RESULT
+*       Read with GetAttr/get(), set with SetAttrs/set() or in the MUI_NewObject tag list, as the access letters allow (I = initial, S = set, G = get).
+*
+*   SEE ALSO
+*       <mcc/up.h>, UP-Image.mcc
+*
+******/
+
+/****** UP-Image.mcc/UPA_Image_Transparent ******
+*
+*   NAME
+*       UPA_Image_Transparent -- attribute of UP-Image.mcc
+*
+*   FUNCTION
+*       LONG: MUIA_Bitmap_Transparent; this source colour is not drawn (-1 = none, the default); not applied to a Fit-scaled picture
+*
+*   INPUTS
+*       UPA_Image_Transparent - access IS. Tag value from <mcc/up.h>.
+*
+*   RESULT
+*       Read with GetAttr/get(), set with SetAttrs/set() or in the MUI_NewObject tag list, as the access letters allow (I = initial, S = set, G = get).
+*
+*   SEE ALSO
+*       <mcc/up.h>, UP-Image.mcc
+*
+******/
+
+/****** UP-Image.mcc/UPA_Image_UseFriend ******
+*
+*   NAME
+*       UPA_Image_UseFriend -- attribute of UP-Image.mcc
+*
+*   FUNCTION
+*       BOOL: MUIA_Bitmap_UseFriend; the remapped bitmap is a friend of the screen bitmap
+*
+*   INPUTS
+*       UPA_Image_UseFriend - access I. Tag value from <mcc/up.h>.
+*
+*   RESULT
+*       Read with GetAttr/get(), set with SetAttrs/set() or in the MUI_NewObject tag list, as the access letters allow (I = initial, S = set, G = get).
+*
+*   SEE ALSO
+*       <mcc/up.h>, UP-Image.mcc
+*
+******/
+
+/****** UP-Image.mcc/UPA_Image_RemappedBitmap ******
+*
+*   NAME
+*       UPA_Image_RemappedBitmap -- attribute of UP-Image.mcc
+*
+*   FUNCTION
+*       struct BitMap*: MUIA_Bitmap_RemappedBitmap; the bitmap drawn after Setup (remapped copy, unpacked body or the caller bitmap), NULL before Setup
+*
+*   INPUTS
+*       UPA_Image_RemappedBitmap - access G. Tag value from <mcc/up.h>.
+*
+*   RESULT
+*       Read with GetAttr/get(), set with SetAttrs/set() or in the MUI_NewObject tag list, as the access letters allow (I = initial, S = set, G = get).
+*
+*   SEE ALSO
+*       <mcc/up.h>, UP-Image.mcc
+*
+******/
+
+/****** UP-Image.mcc/UPA_Image_Body ******
+*
+*   NAME
+*       UPA_Image_Body -- attribute of UP-Image.mcc
+*
+*   FUNCTION
+*       UBYTE*: MUIA_Bodychunk_Body; an ILBM BODY, needs Width, Height and Depth; usually with SourceColors
+*
+*   INPUTS
+*       UPA_Image_Body - access IS. Tag value from <mcc/up.h>.
+*
+*   RESULT
+*       Read with GetAttr/get(), set with SetAttrs/set() or in the MUI_NewObject tag list, as the access letters allow (I = initial, S = set, G = get).
+*
+*   SEE ALSO
+*       <mcc/up.h>, UP-Image.mcc
+*
+******/
+
+/****** UP-Image.mcc/UPA_Image_Compression ******
+*
+*   NAME
+*       UPA_Image_Compression -- attribute of UP-Image.mcc
+*
+*   FUNCTION
+*       LONG: MUIA_Bodychunk_Compression; 0 none, 1 ByteRun1; anything else draws an empty box
+*
+*   INPUTS
+*       UPA_Image_Compression - access IS. Tag value from <mcc/up.h>.
+*
+*   RESULT
+*       Read with GetAttr/get(), set with SetAttrs/set() or in the MUI_NewObject tag list, as the access letters allow (I = initial, S = set, G = get).
+*
+*   SEE ALSO
+*       <mcc/up.h>, UP-Image.mcc
+*
+******/
+
+/****** UP-Image.mcc/UPA_Image_Depth ******
+*
+*   NAME
+*       UPA_Image_Depth -- attribute of UP-Image.mcc
+*
+*   FUNCTION
+*       LONG: MUIA_Bodychunk_Depth; body planes 1..8
+*
+*   INPUTS
+*       UPA_Image_Depth - access IS. Tag value from <mcc/up.h>.
+*
+*   RESULT
+*       Read with GetAttr/get(), set with SetAttrs/set() or in the MUI_NewObject tag list, as the access letters allow (I = initial, S = set, G = get).
+*
+*   SEE ALSO
+*       <mcc/up.h>, UP-Image.mcc
+*
+******/
+
+/****** UP-Image.mcc/UPA_Image_Masking ******
+*
+*   NAME
+*       UPA_Image_Masking -- attribute of UP-Image.mcc
+*
+*   FUNCTION
+*       LONG: MUIA_Bodychunk_Masking; 0 none, 1 the body has a mask plane (used as the draw mask), 2 transparent colour (UPA_Image_Transparent)
+*
+*   INPUTS
+*       UPA_Image_Masking - access IS. Tag value from <mcc/up.h>.
+*
+*   RESULT
+*       Read with GetAttr/get(), set with SetAttrs/set() or in the MUI_NewObject tag list, as the access letters allow (I = initial, S = set, G = get).
+*
+*   SEE ALSO
+*       <mcc/up.h>, UP-Image.mcc
+*
+******/
