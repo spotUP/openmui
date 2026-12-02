@@ -71,6 +71,8 @@ struct MUI_FrameSpec_intern
     UBYTE innerBottom;
     UBYTE border_radius;        /* 0-15, optional */
     UBYTE border_width;         /* 0-15, optional */
+    UBYTE fade;                 /* MUI 4 100 - VIS=, 100: no frame */
+    ULONG tint;                 /* MUI 4 TI=: 0x01RRGGBB, 0 untinted */
 };
 
 struct MUI_RenderInfo;

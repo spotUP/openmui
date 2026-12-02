@@ -473,10 +473,18 @@ BOOL zune_frame_spec_to_intern(CONST_STRPTR spec,
 
     if (!intern || !spec)
         return FALSE;
-    /* shortcut: MUI 4 tint and opacity ("\xa7TI=1fa6ff VIS=50") are
-     * ignored, the frame draws in the usual pens; upgrade when alpha blits
-     * are cheap enough on the chipset. Picture frames (":00000:x.png")
-     * fail here: configdata.c maps them to custom frame slots. */
+    /* MUI 4 tint and opacity ("\xa7TI=1fa6ff VIS=50"): window setup
+     * obtains the tint over the background at that opacity (no alpha
+     * blit), VIS=0 draws no frame. Picture frames (":00000:x.png") fail
+     * here: configdata.c maps them to custom frame slots. */
+    {
+        long v;
+
+        intern->tint = mui4_mod_value(spec, "TI", &v, 1)
+            ? 0x1000000 | (v & 0xffffff) : 0;
+        intern->fade = !mui4_mod_value(spec, "VIS", &v, 0) || v >= 100
+            ? 0 : v <= 0 ? 100 : 100 - v;
+    }
     len = mui4_spec_len(spec);
     if (len < 6 || len > 8)
         return FALSE;

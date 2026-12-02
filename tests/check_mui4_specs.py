@@ -104,6 +104,37 @@ THICKNESS = [
     (24, -1, 0, 0, 0, (0, 0, 0, 0)),         # no content area
 ]
 
+FONT_COLORS = [
+    (b"Verdana/15/ca3acb3/Ca2b5d3", 0xa3acb3),
+    (b"/c88b2d3", 0x88b2d3),
+    (b"Verdana/15", -1),
+    (b"Verdana/15/Ca2b5d3", -1),           # shadow colour only
+    (b"Verdana/15/c12345", -1),            # five digits
+]
+
+MODS = [
+    (b"102211" + MOD + b"TI=1fa6ff VIS=50", b"TI", 1, 0x1fa6ff),
+    (b"102211" + MOD + b"TI=1fa6ff VIS=50", b"VIS", 0, 50),
+    (b"102211" + MOD + b"VIS=0", b"VIS", 0, 0),
+    (MOD + b"BR=-12", b"BR", 0, -12),
+    (MOD + b"BR=36", b"BR", 0, 36),
+    (b"5:x.png" + MOD + b"BR=4 C=2", b"C", 0, 2),
+    (b"102211" + MOD + b"TI=1fa6ff", b"VIS", 0, None),
+    (b"102211", b"TI", 1, None),
+    (MOD + b"XBR=3", b"BR", 0, None),
+]
+
+# (function, colour, argument, result); blend packs (b << 8) | percent
+COLOURS = [
+    ("mui4_blend", 0xff0000, (0x0000ff << 8) | 50, 0x7f007f),
+    ("mui4_blend", 0x1fa6ff, (0x000000 << 8) | 100, 0x1fa6ff),
+    ("mui4_blend", 0x1fa6ff, (0xffffff << 8) | 0, 0xffffff),
+    ("mui4_brighten", 0x808080, 50, 0xbfbfbf),
+    ("mui4_brighten", 0x808080, -50, 0x404040),
+    ("mui4_brighten", 0x808080, 0, 0x808080),
+    ("mui4_brighten", 0x808080, 200, 0xffffff),
+]
+
 
 def main():
     with tempfile.TemporaryDirectory() as tmp:
@@ -164,7 +195,28 @@ def main():
                 print("[ERROR] thickness", cell, (l, r, t, b), tuple(out), "want", want)
                 fails += 1
 
-    total = len(PICTURE_FRAMES) + len(FRAME_NAMES) + len(THICKNESS) + len(GRADIENTS) + len(BAD_GRADIENTS) + len(SPECS) + len(FONTS)
+        so.mui4_font_color.restype = ctypes.c_long
+        for value, want in FONT_COLORS:
+            got = so.mui4_font_color(value)
+            if got != want:
+                print("[ERROR] font colour", value, hex(got))
+                fails += 1
+        for value, key, hexa, want in MODS:
+            v = ctypes.c_long()
+            got = so.mui4_mod_value(value, key, ctypes.byref(v), hexa)
+            if (v.value if got else None) != want:
+                print("[ERROR] modifier", value, key, got, v.value)
+                fails += 1
+        so.mui4_blend.restype = ctypes.c_ulong
+        so.mui4_brighten.restype = ctypes.c_ulong
+        for fn, a, b, want in COLOURS:
+            got = getattr(so, fn)(ctypes.c_ulong(a), ctypes.c_long(b)) if fn == "mui4_brighten" \
+                else so.mui4_blend(ctypes.c_ulong(a), ctypes.c_ulong(b >> 8), b & 0xff)
+            if got != want:
+                print("[ERROR]", fn, hex(a), b, hex(got))
+                fails += 1
+
+    total = len(FONT_COLORS) + len(MODS) + len(COLOURS) + len(PICTURE_FRAMES) + len(FRAME_NAMES) + len(THICKNESS) + len(GRADIENTS) + len(BAD_GRADIENTS) + len(SPECS) + len(FONTS)
     print(("[OK]" if not fails else "[ERROR]"), f"{total - fails}/{total} MUI 4 values")
     return 1 if fails else 0
 

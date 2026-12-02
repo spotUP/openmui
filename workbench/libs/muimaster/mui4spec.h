@@ -45,4 +45,12 @@ int mui4_frame_name(char *name, int size, const char *dir, int frames,
 void mui4_frame_thickness(const unsigned int *argb, int w, int h,
     unsigned short t[4]);
 
+long mui4_font_color(const char *name);
+
+int mui4_mod_value(const char *s, const char *key, long *val, int hex);
+
+unsigned long mui4_blend(unsigned long a, unsigned long b, int pct);
+
+unsigned long mui4_brighten(unsigned long rgb, long n);
+
 #endif
