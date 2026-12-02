@@ -23,6 +23,7 @@
 #include "support.h"
 #include "support_classes.h"
 #include "imspec.h"
+#include "imspec_intern.h"
 #include "gauge_private.h"
 
 /*  #define MYDEBUG 1 */
@@ -639,6 +640,23 @@ static void Gauge_DrawInfo(Object *obj, struct Gauge_DATA *data)
 }
 
 /*
+ * The tile row a horizontal gauge picture starts with: its bottom row sits
+ * on the gauge's bottom edge. MUI 4 skins draw the bar in a picture's
+ * bottom rows (FlatPapillon: 3x33, bar in rows 30-32); tiled from the top,
+ * a 12-16 pixel gauge showed only the plain rows above it. Other specs: 0.
+ */
+static LONG Gauge_TileRow(struct MUI_ImageSpec_intern *spec, LONG height)
+{
+    struct MUI_MinMax mm;
+    LONG h;
+
+    if (!spec || spec->type != IST_BITMAP || !zune_imspec_askminmax(spec, &mm)
+        || (h = mm.DefHeight) <= 0)
+        return 0;
+    return ((h - height) % h + h) % h;
+}
+
+/*
  * Call Area and paint oriented fill plus the info text; Max zero paints no
  * fill. Return zero without checking draw flags locally. Requires valid
  * render context; multiplication may overflow. Does not reformat cached
@@ -669,11 +687,13 @@ IPTR Gauge__MUIM_Draw(struct IClass *cl, Object *obj,
         /* MUI 4 gauge images (MUII_GaugeFull/Empty); MUI 3.9 defaults */
         if (w > 0)
             zune_imspec_draw(data->full, muiRenderInfo(obj), _mleft(obj),
-                _mtop(obj), w, _mheight(obj), 0, 0, 0);
+                _mtop(obj), w, _mheight(obj), 0,
+                Gauge_TileRow(data->full, _mheight(obj)), 0);
         if (data->empty && w < _mwidth(obj))
             zune_imspec_draw(data->empty, muiRenderInfo(obj),
                 _mleft(obj) + w, _mtop(obj), _mwidth(obj) - w,
-                _mheight(obj), w, 0, 0);
+                _mheight(obj), w, Gauge_TileRow(data->empty, _mheight(obj)),
+                0);
 
         if (data->info)
             Gauge_DrawInfo(obj, data);
