@@ -124,6 +124,15 @@ struct TextFont *zune_font_get(Object *obj, IPTR font)
         if (!name)
             name = mgi->mgi_Prefs->fonts[-preset];
         D(bug("zune_font_get : preset=%d, name=%s\n", preset, name));
+        /* the MUI 4 text colour, also for a colour-only spec "/c88b2d3" */
+        if (!(mri->mri_Tail->FontPenDone & (1UL << -preset)))
+        {
+            long rgb = name ? mui4_font_color(name) : -1;
+
+            mri->mri_Tail->FontPen[-preset] =
+                rgb < 0 ? -1 : zune_obtain_rgb_pen(mri, rgb);
+            mri->mri_Tail->FontPenDone |= 1UL << -preset;
+        }
         if (name != NULL && name[0] != 0)
         {
             struct TextAttr ta;
@@ -196,4 +205,24 @@ struct TextFont *zune_font_get(Object *obj, IPTR font)
         return mri->mri_Fonts[-preset];
     }
     return (struct TextFont *)font;
+}
+
+/* The pen of the MUI 4 text colour of the object's font preset, -1 when
+ * the font spec names none. Presets, not TextFonts: OpenFont shares one
+ * TextFont between presets of the same name and size. */
+LONG zune_font_pen(Object *obj)
+{
+    struct MUI_RenderInfo *mri = muiRenderInfo(obj);
+    SIPTR preset = MUIV_Font_Inherit;
+    Object *o;
+
+    for (o = obj; o && preset == (SIPTR)MUIV_Font_Inherit; o = _parent(o))
+        preset = (SIPTR)muiAreaData(o)->mad_FontPreset;
+    if (preset == (SIPTR)MUIV_Font_Inherit)
+        preset = MUIV_Font_Normal;
+    if (!mri || !mri->mri_Tail || preset > 0
+        || preset <= (SIPTR)MUIV_Font_NegCount
+        || !(mri->mri_Tail->FontPenDone & (1UL << -preset)))
+        return -1;
+    return mri->mri_Tail->FontPen[-preset];
 }
