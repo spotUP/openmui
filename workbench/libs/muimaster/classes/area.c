@@ -3216,7 +3216,8 @@ static IPTR area_draw_background(Object *obj, struct MUI_AreaData *data,
         /* MUI 4 "C=1": the picture sits mid-object (FlatPapillon's slider
          * track is rows 15-17 of a 32 row image), the offset is the
          * picture column/row at msg->left/top */
-        if (zune_imspec_centred_size(bg, &w, &h))
+        if (bg->type == IST_BITMAP && bg->u.bitmap.centre
+            && zune_imspec_centred_size(bg, &w, &h))
         {
             xo = msg->left - (_mleft(obj) + (_mwidth(obj) - w) / 2);
             yo = msg->top - (_mtop(obj) + (_mheight(obj) - h) / 2);
