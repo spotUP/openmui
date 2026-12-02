@@ -1234,7 +1234,19 @@ static __attribute__((noinline)) void Application_SetupConfigNotify(
         data->app_CfgNotifyName = NULL;
         ZuneDeleteSharedPort(data->app_CfgNotifyPort);
         data->app_CfgNotifyPort = NULL;
+        return;
     }
+
+    /* The global settings (the settings program's Use or Save, a theme
+     * picked) reach a running application the same way; settings of its
+     * own still win, as at start. A NULL nr_Name marks no notification. */
+    memset(&data->app_GlobalNotifyRequest, 0, sizeof(struct NotifyRequest));
+    data->app_GlobalNotifyRequest.nr_Name = (STRPTR)"ENV:OpenMUI/global.prefs";
+    data->app_GlobalNotifyRequest.nr_Flags = NRF_SEND_MESSAGE;
+    data->app_GlobalNotifyRequest.nr_stuff.nr_Msg.nr_Port =
+        data->app_CfgNotifyPort;
+    if (!StartNotify(&data->app_GlobalNotifyRequest))
+        data->app_GlobalNotifyRequest.nr_Name = NULL;
 }
 
 /* The prefs file notification and the Configdata's public screen file
@@ -1854,6 +1866,8 @@ static IPTR Application__OM_DISPOSE(struct IClass *cl, Object *obj,
     if (data->app_CfgNotifyPort)
     {
         EndNotify(&data->app_CfgNotifyRequest);
+        if (data->app_GlobalNotifyRequest.nr_Name)
+            EndNotify(&data->app_GlobalNotifyRequest);
         ZuneDeleteSharedPort(data->app_CfgNotifyPort);
     }
     FreeVec(data->app_CfgNotifyName);
@@ -2492,8 +2506,8 @@ static __attribute__((noinline)) void app_other_ports(struct IClass *cl,
             ReplyMsg(m);
         }
 
-    /* the settings file was written (the settings program): a new
-     * Configdata from it */
+    /* the settings file or global.prefs was written (the settings
+     * program): a new Configdata from them */
     if (APP_PORT_SIGNALLED(data->app_CfgNotifyPort, signal)
         && app_drain(data->app_CfgNotifyPort))
         Application_ReloadConfigdata(cl, obj);
