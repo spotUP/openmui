@@ -748,3 +748,18 @@ Fill
 MSG_MARK (//)
 Mark
 ;
+;
+; systemp.c, theme group (OpenMUI)
+;----------
+MSG_THEME (//)
+Theme
+;
+MSG_THEME_NAME (//)
+_Theme
+;
+MSG_THEME_STOCK (//)
+Stock OpenMUI
+;
+MSG_THEME_HELP (//)
+A theme from ENV:OpenMUI/Themes under your own settings.\nWhat you set yourself wins over the theme.
+;

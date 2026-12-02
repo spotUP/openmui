@@ -945,3 +945,19 @@ MSG_MARK
 Markering
 ; Mark
 ;
+MSG_THEME
+Tema
+; Theme
+;
+MSG_THEME_NAME
+_Tema
+; _Theme
+;
+MSG_THEME_STOCK
+OpenMUI som standard
+; Stock OpenMUI
+;
+MSG_THEME_HELP
+Ett tema från ENV:OpenMUI/Themes under dina egna inställningar.\nDet du själv ställer in vinner över temat.
+; A theme from ENV:OpenMUI/Themes under your own settings.\nWhat you set yourself wins over the theme.
+;

@@ -17,6 +17,13 @@ OpenMUI is not MUI and is not affiliated with MUI's authors.
   popup image; without it the popup arrow is used as before. Self-check:
   `tests/check_mui4_specs.py`.
 
+- Themes (spotUP). The System page of the settings has a Theme cycle: Stock
+  OpenMUI, or any settings file in ENV:OpenMUI/Themes by its name. A chosen
+  theme lies under the global settings, and each application's own settings
+  stay on top, so anything the user set still wins; the theme only fills
+  what nobody set. It is read again when the theme file changes. The
+  settings editor's Load and Save never mix the theme in. Unset (the
+  default), nothing changes. OpenMUI's own setting id 0x516.
 - The MUI pens (shine, half shine, background, half shadow, shadow, text,
   fill, mark) can be set in the settings, Special page (spotUP). Unset, each
   is the screen's pen as before; set, a dark theme on a plain Workbench

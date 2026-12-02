@@ -268,6 +268,7 @@ struct MUI_SystemPData
     Object *on_startup_checkmark;
     Object *arexx_checkmark;
     Object *identity_cycle;
+    Object *theme_cycle;
     Object *program_list;
     Object *program_string;
     Object *program_cycle;
@@ -315,6 +316,47 @@ static CONST_STRPTR identity_labels[] = {
     NULL, "MUI 3.8", "MUI 4", "MUI 5", NULL };  /* [0]: the catalog's */
 static CONST_STRPTR program_labels[] = { "MUI 3.8", "MUI 4", "MUI 5", NULL };
 static CONST_STRPTR const identity_words[] = { "Auto", "MUI3.8", "MUI4", "MUI5" };
+
+/* The themes (MUICFG_Theme): the stock look, then every settings file
+ * in ENV:OpenMUI/Themes by its name, read when the page is made. A
+ * theme no longer there shows as the stock look, which is what the
+ * library then draws. */
+#define THEMES_DIR "ENV:OpenMUI/Themes"
+#define THEMES_MAX 16
+static char theme_names[THEMES_MAX][64];
+static CONST_STRPTR theme_labels[THEMES_MAX + 2];  /* [0]: the catalog's */
+
+static void read_themes(void)
+{
+    struct FileInfoBlock *fib;
+    BPTR dir;
+    LONG n, count = 0;
+
+    theme_labels[0] = _(MSG_THEME_STOCK);
+    if ((dir = Lock(THEMES_DIR, SHARED_LOCK)))
+    {
+        if ((fib = AllocDosObject(DOS_FIB, NULL)))
+        {
+            if (Examine(dir, fib))
+                while (count < THEMES_MAX && ExNext(dir, fib))
+                {
+                    n = strlen(fib->fib_FileName) - 6;
+                    /* a name too long for the list is left out, not cut */
+                    if (fib->fib_DirEntryType >= 0 || n < 1
+                        || n >= sizeof(theme_names[0])
+                        || Stricmp(fib->fib_FileName + n, ".prefs"))
+                        continue;
+                    memcpy(theme_names[count], fib->fib_FileName, n);
+                    theme_names[count][n] = 0;
+                    theme_labels[count + 1] = theme_names[count];
+                    count++;
+                }
+            FreeDosObject(DOS_FIB, fib);
+        }
+        UnLock(dir);
+    }
+    theme_labels[count + 1] = NULL;
+}
 
 /* "MUI3.8", "MUI4", "MUI5" (any case, "MUI3" too) at s: 1-3, else 0 */
 static int identity_word(CONST_STRPTR s, CONST_STRPTR *end)
@@ -406,6 +448,7 @@ static IPTR SystemP_New(struct IClass *cl, Object *obj, struct opSet *msg)
         return (IPTR)NULL;
 
     identity_labels[0] = _(MSG_BEHAVE_AUTOMATIC);
+    read_themes();
 
     obj = (Object *) DoSuperNewTags
     (
@@ -467,6 +510,12 @@ static IPTR SystemP_New(struct IClass *cl, Object *obj, struct opSet *msg)
             End,
 
         Child, (IPTR) VGroup,
+            Child, (IPTR) HGroup,
+                GroupFrameT(_(MSG_THEME)),
+                Child, (IPTR) Label1(_(MSG_THEME_NAME)),
+                Child, (IPTR) (d.theme_cycle = MakeCycle(_(MSG_THEME_NAME), theme_labels)),
+                MUIA_ShortHelp, (IPTR) _(MSG_THEME_HELP),
+                End,
             Child, (IPTR) VGroup,
                 GroupFrameT(_(MSG_ICONIFICATION)),
                 MUIA_Group_VertSpacing, 0,
@@ -595,6 +644,15 @@ static IPTR SystemP_ConfigToGadgets(struct IClass *cl, Object *obj,
         FreeVec(text);
         set(data->identity_cycle, MUIA_Cycle_Active, id);
     }
+    {
+        CONST_STRPTR t = (CONST_STRPTR)DoMethod(msg->configdata,
+            MUIM_Configdata_GetString, MUICFG_Theme);
+        LONG i;
+
+        for (i = 1; theme_labels[i] && Stricmp(t, theme_labels[i]); i++)
+            ;
+        set(data->theme_cycle, MUIA_Cycle_Active, theme_labels[i] ? i : 0);
+    }
     ConfigToSlider(msg->configdata, MUICFG_BubbleHelp_FirstDelay, data->first_bubble_slider);
     ConfigToSlider(msg->configdata, MUICFG_BubbleHelp_NextDelay, data->next_bubble_slider);
 
@@ -630,6 +688,12 @@ static IPTR SystemP_GadgetsToConfig(struct IClass *cl, Object *obj,
                 break;
             n += snprintf(t + n, ZUNE_BEHAVE_AS_SIZE - n, "%s\n", line);
         }
+    }
+    {
+        LONG i = XGET(data->theme_cycle, MUIA_Cycle_Active);
+
+        DoMethod(msg->configdata, MUIM_Configdata_SetString, MUICFG_Theme,
+            (IPTR)(i ? theme_labels[i] : (CONST_STRPTR)""));
     }
     SliderToConfig(data->first_bubble_slider, msg->configdata, MUICFG_BubbleHelp_FirstDelay);
     SliderToConfig(data->next_bubble_slider, msg->configdata, MUICFG_BubbleHelp_NextDelay);

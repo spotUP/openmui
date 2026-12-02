@@ -47,6 +47,7 @@ struct cfg_global
     LONG users;                 /* its applications, and 1 while current */
     Object *ds;                 /* the file's records: a Dataspace */
     LONG stamp[5];              /* the file's date, size and key */
+    LONG theme[5];              /* the same of its theme file (cfg_theme) */
     struct ZunePrefsNew prefs;  /* built from the records alone */
 };
 static struct cfg_global *cfg_glob;     /* the current one, or NULL */
@@ -397,6 +398,7 @@ const static struct def_strval DefStrValues[] = {
     {MUICFG_Pen_Text, FIELD(mui_pens[MPEN_TEXT]), ""},
     {MUICFG_Pen_Fill, FIELD(mui_pens[MPEN_FILL]), ""},
     {MUICFG_Pen_Mark, FIELD(mui_pens[MPEN_MARK]), ""},
+    {MUICFG_Theme, NOFIELD, ""},
     {MUICFG_Keyboard_Press, FIELD(muikeys[MUIKEY_PRESS]) | KEYFIELD, "-upstroke return"},
     {MUICFG_Keyboard_Toggle, FIELD(muikeys[MUIKEY_TOGGLE]) | KEYFIELD, "-repeat space"},
     {MUICFG_Keyboard_Up, FIELD(muikeys[MUIKEY_UP]) | KEYFIELD, "-repeat up"},
@@ -679,10 +681,11 @@ static inline __attribute__((always_inline)) BOOL cfg_plain(
         && !strcmp(cl->cl_Super->cl_ID, MUIC_Dataspace);
 }
 
-/* The date, size and key of ENV:OpenMUI/global.prefs; FALSE without it */
+/* The date, size and key of a settings file (open, or by name); FALSE
+ * without it */
 #define CFG_GLOBAL "ENV:OpenMUI/global.prefs"
 static __attribute__((noinline)) BOOL cfg_stamp(LONG *stamp,
-    struct IFFHandle *iff)
+    struct IFFHandle *iff, CONST_STRPTR name)
 {
     BPTR fh = iff ? (BPTR)iff->iff_Stream : 0;  /* open, or by name */
     UBYTE room[sizeof(struct FileInfoBlock) + 2];
@@ -690,7 +693,7 @@ static __attribute__((noinline)) BOOL cfg_stamp(LONG *stamp,
     BPTR lock = 0;
     BOOL ok;
 
-    if (!fh && !(lock = Lock(CFG_GLOBAL, SHARED_LOCK)))
+    if (!fh && !(lock = Lock(name, SHARED_LOCK)))
         return FALSE;
     if ((ok = fh ? ExamineFH(fh, fib) : Examine(lock, fib)))
     {
@@ -703,6 +706,44 @@ static __attribute__((noinline)) BOOL cfg_stamp(LONG *stamp,
     if (lock)
         UnLock(lock);
     return ok;
+}
+
+/* The theme the settings in ds name (MUICFG_Theme; "" is none, the
+ * stock look): ENV:OpenMUI/Themes/<name>.prefs, an ordinary settings
+ * file. With apply its records go under ds's, where ds has none of that
+ * id, so the user's own settings win over the theme's. TRUE if stamp
+ * (zeros: no theme file; NULL: not kept) is still the theme file's;
+ * with apply it is made so. Only an application's settings get a theme: the
+ * preferences program's own Configdata (no application) never does, so
+ * it never saves a theme's values as the user's. cl: the Dataspace
+ * class. Out of line: OM_NEW's frame. */
+static __attribute__((noinline)) BOOL cfg_theme(struct IClass *cl,
+    Object *ds, LONG *stamp, BOOL apply)
+{
+    char filename[224];
+    LONG now[5] = {0};
+    CONST_STRPTR name = zune_dataspace_get(cl, ds, MUICFG_Theme);
+    Object *theme;
+    BOOL same;
+
+    if (name && *name)
+    {
+        snprintf(filename, sizeof(filename),
+            "ENV:OpenMUI/Themes/%s.prefs", name);
+        cfg_stamp(now, NULL, filename);
+        if (apply && (theme = MUI_NewObject(MUIC_Dataspace, TAG_DONE)))
+        {
+            if (prefs_read(theme, filename, FALSE))
+                zune_dataspace_underlay(cl, ds, theme);
+            MUI_DisposeObject(theme);
+        }
+    }
+    if (!stamp)
+        return TRUE;
+    same = !memcmp(now, stamp, sizeof(now));
+    if (apply)
+        memcpy(stamp, now, sizeof(now));
+    return same;
 }
 
 /* The shared global settings for this application (data->glob, and
@@ -719,7 +760,7 @@ static __attribute__((noinline)) BOOL cfg_attach(struct IClass *cl,
 
     if (cfg_glob)
     {
-        have = cfg_stamp(stamp, NULL);
+        have = cfg_stamp(stamp, NULL, CFG_GLOBAL);
         Forbid();
         if ((g = cfg_glob) && have
             && !memcmp(g->stamp, stamp, sizeof(stamp)))
@@ -733,6 +774,19 @@ static __attribute__((noinline)) BOOL cfg_attach(struct IClass *cl,
         cfg_release(old);
         if (!have)
             return FALSE;
+        /* its theme file rewritten (or another one there): read anew.
+         * (outside Forbid: a file system call; g is held) */
+        if (g && !cfg_theme(cl->cl_Super, g->ds, g->theme, FALSE))
+        {
+            Forbid();
+            if ((old = cfg_glob) == g)
+                cfg_glob = NULL;
+            Permit();
+            if (old == g)
+                cfg_release(g);     /* as the current one */
+            cfg_release(g);         /* ours */
+            g = NULL;
+        }
     }
     if (!g)
     {
@@ -752,6 +806,7 @@ static __attribute__((noinline)) BOOL cfg_attach(struct IClass *cl,
             cfg_release(g);
             return FALSE;
         }
+        cfg_theme(cl->cl_Super, g->ds, g->theme, TRUE);
         data->glob = g;
         data->prefs = &g->prefs;
         data->loaded = TRUE;
@@ -844,6 +899,8 @@ static __attribute__((noinline)) BOOL cfg_load(struct IClass *cl,
         && (cfg_read(obj, res, data->appbase)
             || cfg_read(obj, res | CFG_ARC, data->appbase)))
         loaded = TRUE;
+    if (loaded && data->app)
+        cfg_theme(cl->cl_Super, obj, NULL, TRUE);
     return data->loaded = loaded;
 }
 
@@ -1390,7 +1447,7 @@ static __attribute__((noinline)) IPTR cfg_records(struct IClass *cl,
         if (data->unshared == CFG_LOADING)
         {
             cfg_stamp(data->glob->stamp,
-                ((struct MUIP_Dataspace_ReadIFF *)msg)->handle);
+                ((struct MUIP_Dataspace_ReadIFF *)msg)->handle, NULL);
             return DoMethodA(data->glob->ds, msg);
         }
         if (!data->unshared)
