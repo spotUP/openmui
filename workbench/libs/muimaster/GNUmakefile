@@ -245,6 +245,7 @@ check-core:
 else
 check-core: $(BUILD)/list-repaint-probe $(BUILD)/config-init-probe $(MUI5_PROBE_BINS) $(BUILD)/mui5-version_gate-probe core $(BUILD)/compatcheck $(BUILD)/mui5-layout-probe $(BUILD)/mui5-pointer-probe
 	$(PYTHON) ../../../tests/check_native_init.py $(BUILD)/muimaster.library
+	$(PYTHON) ../../../tests/check_png_remap.py
 	$(PYTHON) ../../../tests/check_gcc_library.py \
 	  $(BUILD)/muimaster.library
 	$(PYTHON) ../../../tests/check_class_lifetime.py \

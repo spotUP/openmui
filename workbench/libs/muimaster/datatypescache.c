@@ -199,12 +199,13 @@ VOID MyBltMaskBitMapRastPort(struct BitMap *srcBitMap, LONG xSrc, LONG ySrc,
 #include <string.h>
 #include <cybergraphx/cybergraphics.h>
 #include "classes/zinflate.c"
+#include "pngremap.c"
 
 struct png_pic
 {
     ULONG *argb;            /* width * height pixels, 0xAARRGGBB */
     struct BitMap *bm;      /* a copy for the screen: blits and tiling */
-    PLANEPTR mask;          /* alpha >= 128, the masked blit's plane */
+    PLANEPTR mask;          /* alpha >= PNG_ALPHA_MIN, the masked blit's plane */
     struct ColorMap *cm;    /* pens obtained on a planar screen */
     UWORD npens;
     UBYTE pens[256];
@@ -411,6 +412,62 @@ static LONG png_pen_except(struct ColorMap *cm, ULONG ncol, LONG skip, ULONG r, 
     return pen;
 }
 
+struct png_pens
+{
+    struct png_pic *pic;
+    UWORD *map;             /* 4 bit a gun colour -> pen + 1, PNG_PEN_FORCED kept */
+    ULONG ncol, bg;
+    UBYTE used[256];
+};
+
+/* png_remap's pen for 0xRRGGBB: ObtainBestPen as the picture datatype does,
+ * each pen obtained once per picture */
+static long png_pen_get(void *ctx, unsigned long c, int opaque)
+{
+    struct png_pens *pp = ctx;
+    struct png_pic *pic = pp->pic;
+    UWORD k = ((c >> 12) & 0xf00) | ((c >> 8) & 0xf0) | ((c >> 4) & 0xf);
+    UWORD bgk = ((pp->bg >> 12) & 0xf00) | ((pp->bg >> 8) & 0xf0) | ((pp->bg >> 4) & 0xf);
+    ULONG r = ((c >> 16) & 255) * 0x01010101, g = ((c >> 8) & 255) * 0x01010101,
+        b = (c & 255) * 0x01010101;
+    LONG pen;
+    /* frames draw on pen 0: an opaque colour other than pen 0's must not
+     * vanish on it; blended edge pixels may */
+    BOOL lift = opaque && k != bgk;
+
+    if (pp->map[k])
+        return pp->map[k] - 1;
+    pen = ObtainBestPen(pic->cm, r, g, b, OBP_Precision, PRECISION_IMAGE, TAG_DONE);
+    if (pen == 0 && lift)
+    {
+        ReleasePen(pic->cm, pen);
+        pen = -1;
+    }
+    if (pen < 0)
+    {
+        pen = FindColor(pic->cm, r, g, b, -1);
+        if (pen == 0 && lift)
+            pen = png_pen_except(pic->cm, pp->ncol, 0, r, g, b) | PNG_PEN_FORCED;
+    }
+    else if (pp->used[pen])
+        ReleasePen(pic->cm, pen);
+    else
+        pp->used[pen] = 1, pic->pens[pic->npens++] = pen;
+    /* shortcut: a forced pen is cached for its 4 bit colour, also when a
+     * blended pixel asks for it later; fine for frame art, revisit if it shows */
+    pp->map[k] = pen + 1;
+    return pen;
+}
+
+static unsigned long png_pen_rgb(void *ctx, long pen)
+{
+    struct png_pens *pp = ctx;
+    ULONG rgb[3];
+
+    GetRGB32(pp->pic->cm, pen & 0xff, 1, rgb);
+    return ((rgb[0] >> 8) & 0xff0000) | ((rgb[1] >> 16) & 0xff00) | (rgb[2] >> 24);
+}
+
 /* the mask plane and, with a screen, the bitmap of pic->argb (w x h) */
 static void png_screen_copy(struct png_pic *pic, ULONG w, ULONG h, struct Screen *scr)
 {
@@ -425,7 +482,7 @@ static void png_screen_copy(struct png_pic *pic, ULONG w, ULONG h, struct Screen
             {
                 UBYTE a = argb[y * w + x] >> 24;
                 if (a != 255) pic->translucent = 1;
-                if (a >= 128) pic->mask[y * mbpr + (x >> 3)] |= 0x80 >> (x & 7);
+                if (a >= PNG_ALPHA_MIN) pic->mask[y * mbpr + (x >> 3)] |= 0x80 >> (x & 7);
             }
     if (!pic->translucent)
     {
@@ -446,53 +503,31 @@ static void png_screen_copy(struct png_pic *pic, ULONG w, ULONG h, struct Screen
     }
     else
     {
-        /* pens per colour at 4 bits a gun: one ObtainBestPen per such colour */
-        UWORD *map = AllocVec(4096 * sizeof(UWORD), MEMF_CLEAR);
-        UBYTE *chunky = AllocVec(n, MEMF_ANY), used[256];
-        if (map && chunky && (pic->bm = AllocBitMap(w, h, depth, BMF_CLEAR, scr->RastPort.BitMap)))
+        /* pens per colour at 4 bits a gun: one ObtainBestPen per such colour,
+         * alpha blended onto pen 0 (the background frames draw on) and
+         * Floyd-Steinberg dithered over the pens the screen can give */
+        struct png_pens pp;
+        UBYTE *chunky = AllocVec(n, MEMF_ANY);
+        WORD *err = AllocVec(6 * (w + 2) * sizeof(WORD), MEMF_ANY);
+        pp.map = AllocVec(4096 * sizeof(UWORD), MEMF_CLEAR);
+        if (pp.map && chunky && err && (pic->bm = AllocBitMap(w, h, depth, BMF_CLEAR, scr->RastPort.BitMap)))
         {
             ULONG bg[3];
-            UWORD bgk;
 
+            pp.pic = pic;
+            pp.ncol = 1UL << depth;
             pic->cm = scr->ViewPort.ColorMap;
-            memset(used, 0, sizeof(used));
-            /* frames draw on pen 0: a visible colour other than pen 0's must not land on it */
+            memset(pp.used, 0, sizeof(pp.used));
             GetRGB32(pic->cm, 0, 1, bg);
-            bgk = ((bg[0] >> 20) & 0xf00) | ((bg[1] >> 24) & 0xf0) | (bg[2] >> 28);
-            for (x = 0; x < n; x++)
-            {
-                ULONG c = argb[x];
-                UWORD k = ((c >> 12) & 0xf00) | ((c >> 8) & 0xf0) | ((c >> 4) & 0xf);
-                if (!map[k])
-                {
-                    ULONG r = ((c >> 16) & 255) * 0x01010101, g = ((c >> 8) & 255) * 0x01010101,
-                        b = (c & 255) * 0x01010101;
-                    LONG pen = ObtainBestPen(pic->cm, r, g, b, OBP_Precision, PRECISION_IMAGE, TAG_DONE);
-                    BOOL lift = k != bgk; /* masked pixels share the cache, lifting them is harmless */
-                    if (pen == 0 && lift)
-                    {
-                        ReleasePen(pic->cm, pen);
-                        pen = -1;
-                    }
-                    if (pen < 0)
-                    {
-                        pen = FindColor(pic->cm, r, g, b, -1);
-                        if (pen == 0 && lift)
-                            pen = png_pen_except(pic->cm, 1UL << depth, 0, r, g, b);
-                    }
-                    else if (used[pen])
-                        ReleasePen(pic->cm, pen);
-                    else
-                        used[pen] = 1, pic->pens[pic->npens++] = pen;
-                    map[k] = pen + 1;
-                }
-                chunky[x] = map[k] - 1;
-            }
+            pp.bg = ((bg[0] >> 8) & 0xff0000) | ((bg[1] >> 16) & 0xff00) | (bg[2] >> 24);
+            png_remap((const unsigned long *)argb, w, h, pp.bg, chunky, (short *)err,
+                png_pen_get, png_pen_rgb, &pp);
             trp.BitMap = pic->bm;
             WriteChunkyPixels(&trp, 0, 0, w - 1, h - 1, chunky, w);
         }
+        FreeVec(err);
         FreeVec(chunky);
-        FreeVec(map);
+        FreeVec(pp.map);
     }
 }
 
