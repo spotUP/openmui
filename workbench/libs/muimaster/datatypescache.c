@@ -221,6 +221,11 @@ struct png_pic
     UWORD w, h, depth;
     UBYTE cell, nvar, nextvar;
     LONG bgx, bgy;          /* bgx < 0: nothing to blend, pen 0 */
+    /* soft pixels inside a ring of opaque ones (cls set) blend onto the
+     * pen at (inx, iny) instead: a frame's inside, not its parent */
+    UBYTE *cls;
+    LONG inx, iny;          /* inx < 0: no such pixels */
+    /* key: outer pen | inner pen << 8 */
     struct { LONG pen; struct BitMap *bm; } var[PNG_VARIANTS];
 };
 
@@ -383,6 +388,7 @@ static void png_free(struct png_pic *pic)
     if (!pic->nvar && pic->bm) FreeBitMap(pic->bm);
     for (i = 0; i < pic->nvar; i++) FreeBitMap(pic->var[i].bm);
     FreeVec(pic->mask);
+    FreeVec(pic->cls);
     FreeVec(pic->argb);
     FreeVec(pic);
 }
@@ -485,7 +491,7 @@ static unsigned long png_pen_rgb(void *ctx, long pen)
 /* pic->src remapped to the screen's pens, soft pixels blended onto bgpen's
  * colour: one ObtainBestPen per colour at 4 bits a gun, Floyd-Steinberg
  * dithered over the pens the screen can give (a frame cell seam free) */
-static struct BitMap *png_planar_copy(struct png_pic *pic, LONG bgpen)
+static struct BitMap *png_planar_copy(struct png_pic *pic, LONG bgpen, LONG inpen)
 {
     struct png_pens pp;
     struct RastPort trp;
@@ -503,10 +509,12 @@ static struct BitMap *png_planar_copy(struct png_pic *pic, LONG bgpen)
         pp.bgpen = bgpen;
         pp.bg = png_pen_rgb(&pp, bgpen);
         if (pic->cell)
-            png_remap_cell((const unsigned long *)pic->src, w, pp.bg, chunky,
+            png_remap_cell((const unsigned long *)pic->src, w, pp.bg,
+                png_pen_rgb(&pp, inpen), pic->cls, chunky,
                 (short *)err, png_pen_get, png_pen_rgb, &pp);
         else
-            png_remap((const unsigned long *)pic->src, w, w, h, pp.bg, chunky,
+            png_remap((const unsigned long *)pic->src, w, w, h, pp.bg,
+                png_pen_rgb(&pp, inpen), pic->cls, chunky,
                 (short *)err, png_pen_get, png_pen_rgb, &pp);
         InitRastPort(&trp);
         trp.BitMap = bm;
@@ -558,13 +566,25 @@ static void png_screen_copy(struct png_pic *pic, ULONG w, ULONG h, struct Screen
         pic->src = argb;
         pic->friend = scr->RastPort.BitMap;
         pic->w = w, pic->h = h, pic->depth = depth, pic->cell = cell;
-        pic->bgx = -1;
+        pic->bgx = pic->inx = -1;
         /* a frame cell's top left corner, or the left half (the first
          * state of a two state image) */
         if (pic->translucent)
-            png_bg_sample((const unsigned long *)argb, w, h, cell ? w / 3 : (w + 1) / 2, cell ? h / 3 : h,
+        {
+            ULONG sw = cell ? w / 3 : (w + 1) / 2, sh = cell ? h / 3 : h;
+            if ((pic->cls = AllocVec(w * h, MEMF_ANY))
+                && !(png_bg_classes((const unsigned long *)argb, w, h, pic->cls)
+                    && png_bg_sample((const unsigned long *)argb, w, h, sw, sh,
+                        pic->cls, 1, &pic->inx, &pic->iny)))
+            {
+                FreeVec(pic->cls);
+                pic->cls = NULL;
+                pic->inx = -1;
+            }
+            png_bg_sample((const unsigned long *)argb, w, h, sw, sh, pic->cls, 0,
                 &pic->bgx, &pic->bgy);
-        pic->bm = png_planar_copy(pic, 0);
+        }
+        pic->bm = png_planar_copy(pic, 0, 0);
         if (pic->bm)
         {
             pic->var[0].pen = 0, pic->var[0].bm = pic->bm;
@@ -574,24 +594,34 @@ static void png_screen_copy(struct png_pic *pic, ULONG w, ULONG h, struct Screen
 }
 
 /* the copy of a planar picture for drawing at x, y of rp: soft pixels
- * blended onto the pen under it. One ReadPixel a draw; a pen not seen
- * before remaps once (PNG_VARIANTS kept, oldest dropped). */
+ * blended onto the pen under them, outside and inside a frame ring. Up to
+ * two ReadPixel a draw; pens not seen before remap once (PNG_VARIANTS
+ * kept, oldest dropped). Only the top left lw x lh of the picture lands at
+ * x, y (a cut frame): a sample beyond it reads the picture's own other
+ * parts, so the copy last used stays. */
 static struct BitMap *png_bitmap_for(struct png_pic *pic, struct RastPort *rp,
-    LONG x, LONG y)
+    LONG x, LONG y, LONG lw, LONG lh)
 {
-    LONG pen;
+    LONG pen, inpen = 0;
     UWORD i;
     struct BitMap *bm;
 
     if (!pic->cm || pic->bgx < 0 || !pic->nvar)
         return pic->bm;
-    pen = ReadPixel(rp, x + pic->bgx, y + pic->bgy);
-    if (pen < 0)
+    if (pic->bgx >= lw || pic->bgy >= lh
+        || (pic->inx >= 0 && (pic->inx >= lw || pic->iny >= lh)))
         return pic->bm;
+    pen = ReadPixel(rp, x + pic->bgx, y + pic->bgy);
+    if (pic->inx >= 0)
+        inpen = ReadPixel(rp, x + pic->inx, y + pic->iny);
+    if (pen < 0 || inpen < 0)
+        return pic->bm;
+    if (pic->inx < 0)
+        inpen = pen;
     for (i = 0; i < pic->nvar; i++)
-        if (pic->var[i].pen == pen)
+        if (pic->var[i].pen == (pen | inpen << 8))
             return pic->bm = pic->var[i].bm;
-    if (!(bm = png_planar_copy(pic, pen)))
+    if (!(bm = png_planar_copy(pic, pen, inpen)))
         return pic->bm;
     if (pic->nvar < PNG_VARIANTS)
         i = pic->nvar++;
@@ -602,7 +632,7 @@ static struct BitMap *png_bitmap_for(struct png_pic *pic, struct RastPort *rp,
         WaitBlit();
         FreeBitMap(pic->var[i].bm);
     }
-    pic->var[i].pen = pen, pic->var[i].bm = bm;
+    pic->var[i].pen = pen | inpen << 8, pic->var[i].bm = bm;
     return pic->bm = bm;
 }
 
@@ -617,7 +647,7 @@ static struct BitMap *dt_node_bitmap(struct dt_node *node, APTR *mask,
     if (node->png)
     {
         *mask = node->png->mask;
-        return rp ? png_bitmap_for(node->png, rp, x, y) : node->png->bm;
+        return rp ? png_bitmap_for(node->png, rp, x, y, 0x7fff, 0x7fff) : node->png->bm;
     }
     GetDTAttrs(node->o, PDTA_DestBitMap, (IPTR) & bitmap, TAG_DONE);
     if (NULL == bitmap)
@@ -1274,12 +1304,13 @@ static struct dt_frame_image *load_picture_frame(CONST_STRPTR spec,
 }
 
 void dt_custom_frame_blend(struct dt_custom_frame *cf, int state,
-    struct RastPort *rp, LONG left, LONG top)
+    struct RastPort *rp, LONG left, LONG top, LONG cut_left, LONG cut_top)
 {
     struct NewImage *ni = state ? cf->fi.img_down : cf->fi.img_up;
 
     if (ni && cf->png[state & 1])
-        ni->bitmap = png_bitmap_for(cf->png[state & 1], rp, left, top);
+        ni->bitmap = png_bitmap_for(cf->png[state & 1], rp, left, top,
+            cut_left, cut_top);
 }
 
 struct dt_frame_image *load_custom_frame(CONST_STRPTR filename,

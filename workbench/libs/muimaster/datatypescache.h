@@ -57,10 +57,11 @@ struct dt_custom_frame
     APTR png[2];    /* a MUI 4 picture frame's screen copies, up and down */
 };
 void dt_custom_frame_init(struct dt_custom_frame *cf);
-/* a picture frame's image for state, blended onto the pen under its top
- * left corner at left, top of rp (planar screens; a no-op otherwise) */
+/* a picture frame's image for state, blended onto the pens under it at
+ * left, top of rp (planar screens; a no-op otherwise); cut_left x cut_top
+ * of its top left corner is drawn there */
 void dt_custom_frame_blend(struct dt_custom_frame *cf, int state,
-    struct RastPort *rp, LONG left, LONG top);
+    struct RastPort *rp, LONG left, LONG top, LONG cut_left, LONG cut_top);
 
 /* Bevel corner pixels the caller has just painted with MPEN_BACKGROUND
  * (classes/area.c); the frame then need not paint them itself */

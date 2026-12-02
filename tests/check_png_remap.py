@@ -48,14 +48,15 @@ def rgb(ctx, p):
     return PAL[p & 0xff]
 
 
-def remap(so, pixels, w, h, cell=False):
+def remap(so, pixels, w, h, cell=False, bg_in=None, cls=None):
     argb = (ctypes.c_ulong * (w * h))(*pixels)
     out = (ctypes.c_ubyte * (w * h))()
     err = (ctypes.c_short * (6 * (w + 2)))()
+    bg_in = BG if bg_in is None else bg_in
     if cell:
-        so.png_remap_cell(argb, w, BG, out, err, pen, rgb, None)
+        so.png_remap_cell(argb, w, BG, bg_in, cls, out, err, pen, rgb, None)
     else:
-        so.png_remap(argb, w, w, h, BG, out, err, pen, rgb, None)
+        so.png_remap(argb, w, w, h, BG, bg_in, cls, out, err, pen, rgb, None)
     return list(out)
 
 
@@ -70,12 +71,15 @@ def main():
         so.png_blend.restype = ctypes.c_ulong
         so.png_blend.argtypes = [ctypes.c_ulong, ctypes.c_ulong]
         so.png_remap.argtypes = [ctypes.c_void_p, ctypes.c_ulong, ctypes.c_ulong, ctypes.c_ulong,
-                                 ctypes.c_ulong, ctypes.c_void_p, ctypes.c_void_p, PEN, RGB,
-                                 ctypes.c_void_p]
+                                 ctypes.c_ulong, ctypes.c_ulong, ctypes.c_void_p,
+                                 ctypes.c_void_p, ctypes.c_void_p, PEN, RGB, ctypes.c_void_p]
         so.png_remap_cell.argtypes = [ctypes.c_void_p, ctypes.c_ulong, ctypes.c_ulong,
+                                      ctypes.c_ulong, ctypes.c_void_p,
                                       ctypes.c_void_p, ctypes.c_void_p, PEN, RGB, ctypes.c_void_p]
+        so.png_bg_classes.argtypes = [ctypes.c_void_p, ctypes.c_ulong, ctypes.c_ulong,
+                                      ctypes.c_void_p]
         so.png_bg_sample.argtypes = [ctypes.c_void_p, ctypes.c_ulong, ctypes.c_ulong,
-                                     ctypes.c_ulong, ctypes.c_ulong,
+                                     ctypes.c_ulong, ctypes.c_ulong, ctypes.c_void_p, ctypes.c_int,
                                      ctypes.POINTER(ctypes.c_long), ctypes.POINTER(ctypes.c_long)]
 
         def check(ok, what):
@@ -123,13 +127,13 @@ def main():
         pic = [0x00000000, 0x00000000, 0x80000000, 0xff000000,
                0x00000000, 0x80000000, 0xff000000, 0xff000000]
         sx, sy = ctypes.c_long(), ctypes.c_long()
-        found = so.png_bg_sample((ctypes.c_ulong * 8)(*pic), 4, 2, 2, 2,
+        found = so.png_bg_sample((ctypes.c_ulong * 8)(*pic), 4, 2, 2, 2, None, 0,
                                  ctypes.byref(sx), ctypes.byref(sy))
         check(found and (sx.value, sy.value) == (1, 0),
               "background sample at the transparent pixel beside a soft one (got %d %d,%d)"
               % (found, sx.value, sy.value))
         check(not so.png_bg_sample((ctypes.c_ulong * 2)(0xff000000, 0x00000000), 2, 1, 2, 1,
-                                   ctypes.byref(sx), ctypes.byref(sy)),
+                                   None, 0, ctypes.byref(sx), ctypes.byref(sy)),
               "no background sample when nothing is blended")
         on_light = remap(so, [0x80000000] * 4, 4, 1)
         BG = PAL[5]
@@ -138,6 +142,36 @@ def main():
         check(set(on_dark) <= {1, 5} and set(on_light) != set(on_dark),
               "half black on a 424242 background draws 000000/424242, not the e8e8e8 blend "
               "(dark %s, light %s)" % (on_dark, on_light))
+
+        # a frame ring: soft pixels outside the opaque ring blend onto the parent
+        # (sampled outside), those inside onto the frame's inside (sampled in the
+        # hole), so the inner antialiasing of a frame round a dark list is not lit
+        # by the light window behind it. 9x9: soft outer ring, opaque ring, soft
+        # inner ring, transparent hole.
+        n = 9
+        def ring(x, y):
+            d = min(x, y, n - 1 - x, n - 1 - y)
+            return {0: 0x00000000, 1: 0x80000000, 2: 0xff000000, 3: 0x80000000}.get(d, 0x00000000)
+        rp = [ring(x, y) for y in range(n) for x in range(n)]
+        argb = (ctypes.c_ulong * (n * n))(*rp)
+        cls = (ctypes.c_ubyte * (n * n))()
+        soft_in = so.png_bg_classes(argb, n, n, cls)
+        check(soft_in and cls[1 * n + 4] == 0 and cls[3 * n + 4] == 1 and cls[4 * n + 4] == 1
+              and cls[0] == 0,
+              "ring: soft pixels inside the opaque ring are inner, outside ones outer")
+        inner = so.png_bg_sample(argb, n, n, n, n, cls, 1, ctypes.byref(sx), ctypes.byref(sy))
+        check(inner and cls[sy.value * n + sx.value] == 1 and rp[sy.value * n + sx.value] == 0,
+              "ring: inner sample is a hole pixel (got %d,%d)" % (sx.value, sy.value))
+        outer = so.png_bg_sample(argb, n, n, n, n, cls, 0, ctypes.byref(sx), ctypes.byref(sy))
+        check(outer and cls[sy.value * n + sx.value] == 0 and rp[sy.value * n + sx.value] == 0,
+              "ring: outer sample stays outside the ring (got %d,%d)" % (sx.value, sy.value))
+        out = remap(so, rp, n, n, bg_in=PAL[1], cls=cls)
+        check(out[3 * n + 4] == 1 and out[1 * n + 4] != 1,
+              "ring: inner soft pixel blends onto the inside 000000, outer onto e8e8e8 (%d %d)"
+              % (out[3 * n + 4], out[1 * n + 4]))
+        check(not so.png_bg_classes((ctypes.c_ulong * 4)(0x80000000, 0xff000000, 0, 0), 2, 2,
+                                    (ctypes.c_ubyte * 4)()),
+              "no inner pixels without an enclosing opaque ring")
 
         # frame cells: sides and centre repeat (frame_tile.c); dither carried along
         # them breaks at each repeat. A 0x606060 cell (between pens 424242 and
