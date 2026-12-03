@@ -3557,23 +3557,58 @@ static struct List *Application__CloseWindows(struct IClass *cl, Object *obj)
     if (windows)
         NewList(windows);
 
-    cstate = (Object *) children->mlh_Head;
-    while ((child = NextObject(&cstate)))
+    /* Closing a window can take other windows out of the application and
+     * dispose them (a Popobject removes its popup window when the window
+     * holding it closes), among them the node NextObject() already stepped
+     * to. So each close ends the walk and the next one starts at the head
+     * again; closed windows are skipped, so this ends. */
+    for (;;)
     {
-        if (XGET(child, MUIA_Window_Open))
+        children = app_windows(data);
+        if (!children)
+            break;
+        cstate = (Object *) children->mlh_Head;
+        while ((child = NextObject(&cstate)))
         {
-            if (windows)
-            {
-                struct Node *n = AllocVec(sizeof(struct Node), MEMF_CLEAR);
+            if (XGET(child, MUIA_Window_Open))
+                break;
+        }
+        if (!child)
+            break;
 
-                if (n)
+        if (windows)
+        {
+            struct Node *n = AllocVec(sizeof(struct Node), MEMF_CLEAR);
+
+            if (n)
+            {
+                n->ln_Name = (STRPTR)child;
+                AddTail(windows, n);
+            }
+        }
+        D(bug("[MUI:App] %s: closing window %p\n", __func__, child));
+        set(child, MUIA_Window_Open, FALSE);
+
+        /* a window that refuses to close would be found again forever;
+         * it is still a member if it is still the one found */
+        children = app_windows(data);
+        if (!children)
+            break;
+        cstate = (Object *) children->mlh_Head;
+        {
+            Object *again;
+            BOOL stuck = FALSE;
+
+            while ((again = NextObject(&cstate)))
+            {
+                if (again == child)
                 {
-                    n->ln_Name = (STRPTR)child;
-                    AddTail(windows, n);
+                    stuck = XGET(child, MUIA_Window_Open) ? TRUE : FALSE;
+                    break;
                 }
             }
-            D(bug("[MUI:App] %s: closing window %p\n", __func__, child));
-            set(child, MUIA_Window_Open, FALSE);
+            if (stuck)
+                break;
         }
     }
     return windows;
