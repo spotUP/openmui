@@ -48,6 +48,9 @@ VOID ZuneRemoveClipRegion(struct MUI_RenderInfo *mri, APTR handle)
      * project's Mushin made the same fix) */
     InstallClipRegion(l, mri->mri_rCount
         ? mri->mri_Tail->rArray[mri->mri_rCount - 1] : NULL);
+    if (w != NULL && mri->mri_BufferBM && mri->mri_Tail->BufferRP.Layer)
+        InstallClipRegion(mri->mri_Tail->BufferRP.Layer, mri->mri_rCount
+            ? mri->mri_Tail->rArray[mri->mri_rCount - 1] : NULL);
 
     if (refreshmode)
         BeginRefresh(w);

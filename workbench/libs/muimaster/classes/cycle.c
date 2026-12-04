@@ -157,6 +157,7 @@ struct MUI_CycleData
     struct MUI_EventHandlerNode ehn;
     struct Hook pressedhook;
     struct MUI_ImageSpec_intern *popbg;
+    struct MUI_ImageSpec_intern *popactbg; /* active entry (MUI 4 0xca) */
     struct Window *popwin;
     WORD popitemwidth;
     WORD popitemheight;
@@ -183,6 +184,17 @@ CONST_STRPTR default_entries[] =
  * ignore member-add results. UWORD counter must not wrap; no result or
  * rollback.
  */
+/* The popup's frame: the MUI 4 menu picture frame (0xcb) when the skin
+ * sets one, else the popup frame */
+static const struct MUI_FrameSpec_intern *cycle_menu_frame(Object *obj)
+{
+    const struct MUI_FrameSpec_intern *menu =
+        &muiGlobalInfo(obj)->mgi_Prefs->frames[MUIV_Frame_Menu];
+
+    return menu->type >= FST_CUSTOM1
+        ? menu : &muiGlobalInfo(obj)->mgi_Prefs->frames[MUIV_Frame_PopUp];
+}
+
 static void UpdateEntries(Object *obj, struct MUI_CycleData *data);
 /*
  * Forward declaration. Close existing popup, hide/clean background, and
@@ -530,6 +542,12 @@ static void KillPopupWin(Object *obj, struct MUI_CycleData *data)
         zune_imspec_cleanup(data->popbg);
         data->popbg = NULL;
     }
+    if (data->popactbg)
+    {
+        zune_imspec_hide(data->popactbg);
+        zune_imspec_cleanup(data->popactbg);
+        data->popactbg = NULL;
+    }
 
     get(data->pageobj, MUIA_Group_ChildList, &childlist);
 
@@ -612,9 +630,16 @@ static void RenderPopupItem(Object *obj, struct MUI_CycleData *data,
             off = 1;
         }
 
-        SetAPen(data->popwin->RPort, _pens(obj)[MPEN_FILL]);
-        RectFill(data->popwin->RPort, x1 + off, y1 + off, x2 - off,
-            y2 - off);
+        if (data->popactbg)
+            zune_imspec_draw(data->popactbg, muiRenderInfo(obj),
+                x1 + off, y1 + off, x2 - x1 + 1 - 2 * off,
+                y2 - y1 + 1 - 2 * off, x1 + off, y1 + off, 0);
+        else
+        {
+            SetAPen(data->popwin->RPort, _pens(obj)[MPEN_FILL]);
+            RectFill(data->popwin->RPort, x1 + off, y1 + off, x2 - off,
+                y2 - off);
+        }
     }
     else
     {
@@ -651,7 +676,7 @@ static void RenderPopupItem(Object *obj, struct MUI_CycleData *data,
 static void DrawPopup(Object *obj, struct MUI_CycleData *data)
 {
     const struct ZuneFrameGfx *zframe = zune_zframe_get(obj,
-        &muiGlobalInfo(obj)->mgi_Prefs->frames[MUIV_Frame_PopUp]);
+        cycle_menu_frame(obj));
     struct MinList *childlist = NULL;
     struct RastPort *rp, *saverp;
     Object *child, *cstate;
@@ -745,7 +770,7 @@ static BOOL MakePopupWin(Object *obj, struct MUI_CycleData *data)
 
     zframe =
         zune_zframe_get(obj,
-        &muiGlobalInfo(obj)->mgi_Prefs->frames[MUIV_Frame_PopUp]);
+        cycle_menu_frame(obj));
 
     data->popitemoffx =
         muiGlobalInfo(obj)->mgi_Prefs->frames[MUIV_Frame_PopUp].innerLeft +
@@ -788,9 +813,12 @@ static BOOL MakePopupWin(Object *obj, struct MUI_CycleData *data)
         return FALSE;
     }
 
-    data->popbg = zune_imspec_setup(MUII_PopupBack, muiRenderInfo(obj));
+    data->popbg = zune_imspec_setup(MUII_MenuBack, muiRenderInfo(obj));
+    data->popactbg = zune_imspec_setup(MUII_MenuActiveBack, muiRenderInfo(obj));
     if (data->popbg)
         zune_imspec_show(data->popbg, obj);
+    if (data->popactbg)
+        zune_imspec_show(data->popactbg, obj);
 
     winx = _window(obj)->LeftEdge + _mleft(data->pageobj) -
         data->popitemoffx - POPITEM_EXTRAWIDTH / 2;

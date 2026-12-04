@@ -54,8 +54,14 @@ struct dt_custom_frame
 {
     struct dt_frame_image fi;
     struct ZuneFrameGfx gfx[2];
+    APTR png[2];    /* a MUI 4 picture frame's screen copies, up and down */
 };
 void dt_custom_frame_init(struct dt_custom_frame *cf);
+/* a picture frame's image for state, blended onto the pens under it at
+ * left, top of rp (planar screens; a no-op otherwise); cut_left x cut_top
+ * of its top left corner is drawn there */
+void dt_custom_frame_blend(struct dt_custom_frame *cf, int state,
+    struct RastPort *rp, LONG left, LONG top, LONG cut_left, LONG cut_top);
 
 /* Bevel corner pixels the caller has just painted with MPEN_BACKGROUND
  * (classes/area.c); the frame then need not paint them itself */
@@ -73,6 +79,7 @@ struct dt_node
     struct BackFillInfo *bfi;
     UBYTE mask;
     UWORD mode;
+    struct png_pic *png;  /* set when OpenMUI decoded a PNG itself (o is NULL) */
     struct NewImage *img_verticalcontainer;
     struct NewImage *img_verticalknob;
     struct NewImage *img_horizontalcontainer;

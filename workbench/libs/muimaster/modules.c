@@ -322,7 +322,7 @@ ZMC_CHECK(ZunePrefsModule, configdata_set, 0);
 
 /* Zune-drawn menus: context menus and MUIM_Menustrip_Popup (menu.c); the
  * others are only called with a menu the module made */
-ZMC(zune_open_menu_at, ZMOD_MENU, ZuneMenuModule, open_menu_at, 4, 0);
+ZMC(zune_open_menu_at, ZMOD_MENU, ZuneMenuModule, open_menu_at, 5, 0);
 ZMC(zune_mouse_update, ZMOD_MENU, ZuneMenuModule, mouse_update,
     ZMC_GUARD + 2, 0);
 ZMC(zune_poll_menu, ZMOD_MENU, ZuneMenuModule, poll_menu, 2, -1);
@@ -336,9 +336,10 @@ ZMC(zune_menustrip_popup, ZMOD_MENU, ZuneMenuModule, menustrip_popup, 2, 0);
 ZMC(zune_popup_rollout, ZMOD_MENU, ZuneMenuModule, popup_rollout, 5, 0);
 ZMC(zune_area_menu, ZMOD_MENU, ZuneMenuModule, area_menu, 2, 0);
 
-struct ZMenu *zune_open_menu(struct Window *wnd, struct NewMenu *newmenu)
+struct ZMenu *zune_open_menu(struct Window *wnd, struct NewMenu *newmenu,
+    Object *obj)
 {
-    return zune_open_menu_at(wnd, newmenu, -1, -1);
+    return zune_open_menu_at(wnd, newmenu, -1, -1, obj);
 }
 
 /* Datatype pictures (brush and bitmap image specs, menu images) and

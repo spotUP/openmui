@@ -27,6 +27,7 @@
 extern struct Library *MUIMasterBase;
 
 #define NBIMAGES 14
+#define NBPENS 8
 
 struct MUI_SpecialPData
 {
@@ -35,6 +36,7 @@ struct MUI_SpecialPData
     Object *gauge_popframe;
     Object *gauge;
     Object *popimage[NBIMAGES];
+    Object *poppen[NBPENS];
 };
 
 ULONG Imagecfg[NBIMAGES] =
@@ -53,6 +55,19 @@ ULONG Imagecfg[NBIMAGES] =
     MUICFG_Image_TapeRecord,
     MUICFG_Image_TapeUp,
     MUICFG_Image_TapeDown,
+};
+
+/* the MUI pens, in MPEN_* order; "" = the screen's pen */
+static const ULONG Pencfg[NBPENS] =
+{
+    MUICFG_Pen_Shine,
+    MUICFG_Pen_Halfshine,
+    MUICFG_Pen_Background,
+    MUICFG_Pen_Halfshadow,
+    MUICFG_Pen_Shadow,
+    MUICFG_Pen_Text,
+    MUICFG_Pen_Fill,
+    MUICFG_Pen_Mark,
 };
 
 static Object *MakeSpecialPopimage(CONST_STRPTR title)
@@ -139,6 +154,27 @@ static IPTR SpecialP_New(struct IClass *cl, Object *obj, struct opSet *msg)
         Child, d.popimage[13] = MakeSpecialPopimage(_(MSG_TAPE_DOWN)),
         Child, (IPTR) HSpace(0),
         End, // Tape Images
+        /* two rows of four, labels beside: the page fits 640x256 in topaz 8
+         * (440 x 195, docs/lean/README.md); one row was 502 wide */
+        Child, (IPTR) ColGroup(8),
+        GroupFrameT(_(MSG_MUI_PENS)),
+        Child, (IPTR) Label(_(MSG_SHINE)),
+        Child, (IPTR) (d.poppen[0] = MakePoppen()),
+        Child, (IPTR) Label(_(MSG_HALF_SHINE)),
+        Child, (IPTR) (d.poppen[1] = MakePoppen()),
+        Child, (IPTR) Label(_(MSG_BACKGROUND)),
+        Child, (IPTR) (d.poppen[2] = MakePoppen()),
+        Child, (IPTR) Label(_(MSG_HALF_SHADOW)),
+        Child, (IPTR) (d.poppen[3] = MakePoppen()),
+        Child, (IPTR) Label(_(MSG_SHADOW)),
+        Child, (IPTR) (d.poppen[4] = MakePoppen()),
+        Child, (IPTR) Label(_(MSG_TEXT)),
+        Child, (IPTR) (d.poppen[5] = MakePoppen()),
+        Child, (IPTR) Label(_(MSG_FILL)),
+        Child, (IPTR) (d.poppen[6] = MakePoppen()),
+        Child, (IPTR) Label(_(MSG_MARK)),
+        Child, (IPTR) (d.poppen[7] = MakePoppen()),
+        End, // MUI Pens
         
         TAG_MORE, (IPTR) msg->ops_AttrList);
         
@@ -181,6 +217,9 @@ static IPTR SpecialP_ConfigToGadgets(struct IClass *cl, Object *obj,
         set(data->popimage[i], MUIA_Imagedisplay_Spec, (IPTR)spec);
     }
 
+    for (i = 0; i < NBPENS; i++)
+        ConfigToPen(msg->configdata, Pencfg[i], data->poppen[i]);
+
     return 1;
 }
 
@@ -214,6 +253,10 @@ static IPTR SpecialP_GadgetsToConfig(struct IClass *cl, Object *obj,
         DoMethod(msg->configdata, MUIM_Configdata_SetImspec, Imagecfg[i],
                  (IPTR)str);
     }
+
+    for (i = 0; i < NBPENS; i++)
+        PenToConfig(data->poppen[i], msg->configdata, Pencfg[i]);
+
     return TRUE;
 }
 

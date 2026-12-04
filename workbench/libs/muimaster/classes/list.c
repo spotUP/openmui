@@ -972,6 +972,41 @@ static __attribute__((noinline)) void List_SyncVertFirst(Object *obj,
  * list's data from the object (set at OM_NEW) */
 static struct IClass *List_Class;
 
+/* Hover: the window calls this on pointer moves over a list with
+ * MADF2_HOVERROWS. Only the row that loses the hover and the row that
+ * gets it are redrawn. */
+void List_Hover(Object *obj, LONG x, LONG y, BOOL draw)
+{
+    struct MUI_ListData *data = INST_DATA(List_Class, obj);
+    LONG old = data->hover_pos, pos = -1;
+
+    if (x >= _mleft(obj) && x <= _mright(obj) && y >= data->entries_top_pixel
+        && y <= _mbottom(obj) && !data->read_only && data->entry_maxheight > 0)
+    {
+        pos = data->entries_first
+            + (y - data->entries_top_pixel) / data->entry_maxheight;
+        if (pos >= data->entries_num)
+            pos = -1;
+    }
+    if (pos == old)
+        return;
+    data->hover_pos = pos;
+    if (!draw)
+        return;
+    if (old >= 0 && old < data->entries_num)
+    {
+        data->update = UPDATEMODE_ENTRY;
+        data->update_pos = old;
+        MUI_Redraw(obj, MADF_DRAWUPDATE);
+    }
+    if (pos >= 0)
+    {
+        data->update = UPDATEMODE_ENTRY;
+        data->update_pos = pos;
+        MUI_Redraw(obj, MADF_DRAWUPDATE);
+    }
+}
+
 /* The scrollbars' notifications (MUIM_CallHook on the list) */
 static IPTR List_Function(register struct Hook *hook __asm("a0"),
     register Object *obj __asm("a2"), register SIPTR *msg __asm("a1"))
@@ -1905,15 +1940,15 @@ IPTR List__OM_GET(struct IClass *cl, Object *obj, struct opGet *msg)
 #undef STORE
 }
 
-/* The three highlight images, list_cursor, list_select and list_selcur,
- * as an array (they are next to each other in MUI_ListData) */
+/* The four highlight images, list_cursor, list_select, list_selcur and
+ * list_hover, as an array (they are next to each other in MUI_ListData) */
 static inline struct MUI_ImageSpec_intern **List_Highlights(
     struct MUI_ListData *data)
 {
     return &data->list_cursor;
 }
-_Static_assert(offsetof(struct MUI_ListData, list_selcur)
-    == offsetof(struct MUI_ListData, list_cursor) + 2 * sizeof(APTR),
+_Static_assert(offsetof(struct MUI_ListData, list_hover)
+    == offsetof(struct MUI_ListData, list_cursor) + 3 * sizeof(APTR),
     "the highlight images are an array");
 
 /**************************************************************************
@@ -1975,6 +2010,14 @@ IPTR List__MUIM_Setup(struct IClass *cl, Object *obj,
         zune_imspec_setup(MUII_ListSelect, muiRenderInfo(obj));
     data->list_selcur =
         zune_imspec_setup(MUII_ListSelCur, muiRenderInfo(obj));
+    /* Row hover only when a hover background is set: with none, the
+     * window does not look for the row under the pointer */
+    data->hover_pos = -1;
+    if (*muiGlobalInfo(obj)->mgi_Prefs->hover_background
+        && (data->list_hover = zune_imspec_setup(
+            (IPTR)muiGlobalInfo(obj)->mgi_Prefs->hover_background,
+            muiRenderInfo(obj))))
+        muiAreaData(obj)->mad_Flags2 |= MADF2_HOVERROWS;
 
     data->prefs_multi = muiGlobalInfo(obj)->mgi_Prefs->list_multi;
     if (data->multiselect == MUIV_Listview_MultiSelect_Default)
@@ -2010,6 +2053,9 @@ IPTR List__MUIM_Cleanup(struct IClass *cl, Object *obj,
     zune_imspec_cleanup(data->list_cursor);
     zune_imspec_cleanup(data->list_select);
     zune_imspec_cleanup(data->list_selcur);
+    zune_imspec_cleanup(data->list_hover);
+    data->list_hover = NULL;
+    muiAreaData(obj)->mad_Flags2 &= ~MADF2_HOVERROWS;
 
     /* Undo Setup's image setup: images still listed at every window
      * close were set up again at the next open and leaked each time. */
@@ -2283,7 +2329,7 @@ IPTR List__MUIM_Show(struct IClass *cl, Object *obj,
     struct MUI_ListData *data = INST_DATA(cl, obj);
     ULONG rc = DoSuperMethodA(cl, obj, (Msg) msg);
 
-    for (LONG i = 0; i < 3; i++)
+    for (LONG i = 0; i < 4; i++)
         zune_imspec_show(List_Highlights(data)[i], obj);
     if (data->edit_object) DoShowMethod(data->edit_object);
     return rc;
@@ -2299,7 +2345,7 @@ IPTR List__MUIM_Hide(struct IClass *cl, Object *obj,
     struct MUI_ListData *data = INST_DATA(cl, obj);
     if (data->edit_object) DoHideMethod(data->edit_object);
 
-    for (LONG i = 0; i < 3; i++)
+    for (LONG i = 0; i < 4; i++)
         zune_imspec_hide(List_Highlights(data)[i]);
 
     return DoSuperMethodA(cl, obj, (Msg) msg);
@@ -2509,7 +2555,8 @@ IPTR List__MUIM_Draw(struct IClass *cl, Object *obj, struct MUIP_Draw *msg)
     BOOL scroll_caused_damage = FALSE;
     struct MUI_ImageSpec_intern *highlight;
     IPTR ret = (IPTR)0;
-    LONG entries_height, entries_bottom;
+    LONG entries_bottom;
+    LONG fill_bottom = -1;  /* last pixel row the background below the rows reaches */
 
     D(bug("[Zune:List] %s()\n", __func__);)
 
@@ -2559,11 +2606,19 @@ IPTR List__MUIM_Draw(struct IClass *cl, Object *obj, struct MUIP_Draw *msg)
     /* Calc the numbers of entries visible */
     CalcVertVisible(cl, obj);
 
-    entries_height = _mheight(area);
     entries_bottom = _mbottom(area);
 
+    /* A full draw fills only the strip above the rows (title, centring
+     * gap) here; each row gets its background just before it is drawn and
+     * the area below the last row after them, so the list never shows
+     * empty as a whole between the fill and the rows (the flicker) */
     if ((msg->flags & MADF_DRAWUPDATE) == 0 || data->update == UPDATEMODE_ALL)
-        List_Backfill(obj, data, _mtop(area), entries_height);
+    {
+        if (data->entries_top_pixel > _mtop(area))
+            List_Backfill(obj, data, _mtop(area),
+                MIN(data->entries_top_pixel, entries_bottom + 1) - _mtop(area));
+        fill_bottom = entries_bottom;
+    }
 
     /* A full repaint or a scroll clips at once, as it nearly always
      * draws a cut-off last row: a clip installed later would wait for
@@ -2658,7 +2713,8 @@ IPTR List__MUIM_Draw(struct IClass *cl, Object *obj, struct MUIP_Draw *msg)
         if (bottom > entries_bottom)
             List_NeedClip(obj, data, &clip);
 
-        List_Backfill(obj, data, top, bottom - top + 1);
+        /* the uncovered rows get their background one by one below */
+        fill_bottom = MIN(bottom, entries_bottom);
         exposed_start = start;
         exposed_end = end;
         scrolling = TRUE;
@@ -2681,13 +2737,13 @@ IPTR List__MUIM_Draw(struct IClass *cl, Object *obj, struct MUIP_Draw *msg)
         BOOL back;
 
         if (full)
-            back = FALSE;
+            back = TRUE;
         else if (scrolling)
         {
-            back = (entry->flags & ENTRY_RENDER) != 0;
+            back = (entry->flags & ENTRY_RENDER) != 0
+                || (entry_pos >= exposed_start && entry_pos < exposed_end);
             if (!back && !(entry->flags & ENTRY_SELECTED)
-                && entry_pos != data->entries_active
-                && (entry_pos < exposed_start || entry_pos >= exposed_end))
+                && entry_pos != data->entries_active)
                 continue;
         }
         else if (data->update == UPDATEMODE_ENTRY)
@@ -2713,6 +2769,8 @@ IPTR List__MUIM_Draw(struct IClass *cl, Object *obj, struct MUIP_Draw *msg)
                 ? data->list_selcur : data->list_cursor;
         else if (entry->flags & ENTRY_SELECTED)
             highlight = data->list_select;
+        else if (entry_pos == data->hover_pos)
+            highlight = data->list_hover;
         else
             highlight = NULL;
 
@@ -2721,12 +2779,17 @@ IPTR List__MUIM_Draw(struct IClass *cl, Object *obj, struct MUIP_Draw *msg)
         {
             /* A masked highlight must not blend with pixels copied
              * from a different phase of the previous highlight. */
-            if (scrolling && !zune_imspec_is_solid(highlight))
+            if ((scrolling || full) && !zune_imspec_is_solid(highlight))
                 List_Backfill(obj, data, y, data->entry_maxheight);
             zune_imspec_draw(highlight, muiRenderInfo(obj),
                 _mleft(area), y, _mwidth(area),
                 data->entry_maxheight,
                 0, y - data->entries_top_pixel, 0);
+            /* MUI 4 cursor picture frame (0xf3) round the active row */
+            if (highlight != data->list_select)
+                zune_draw_picture_frame(obj,
+                    &muiGlobalInfo(obj)->mgi_Prefs->frames[MUIV_Frame_ListCursor],
+                    0, _mleft(area), y, _mwidth(area), data->entry_maxheight);
         }
         else
         {
@@ -2741,6 +2804,14 @@ IPTR List__MUIM_Draw(struct IClass *cl, Object *obj, struct MUIP_Draw *msg)
         }
         List_DrawEntry(cl, obj, entry_pos, y, &clip);
         data->entries[entry_pos].flags &= ~ENTRY_RENDER;
+    }
+
+    /* the area below the last row (an empty list: all of it) */
+    if (fill_bottom >= y)
+    {
+        LONG top = MAX(y, _mtop(area));
+        if (fill_bottom >= top)
+            List_Backfill(obj, data, top, fill_bottom - top + 1);
     }
 
     data->update = 0;

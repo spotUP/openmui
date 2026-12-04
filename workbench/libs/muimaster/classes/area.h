@@ -565,13 +565,14 @@ struct MUI_AreaLiveX
 };
 
 /* Per-object state of an object that reacts to input, made at its first
- * setup (72 bytes with AllocVec's) */
+ * setup (76 bytes with AllocVec's) */
 struct MUI_AreaLive
 {
     struct MUI_EventHandlerNode ehn;
     struct MUI_EventHandlerNode ccn;    /* gross hack for control char */
     struct MUI_AreaLiveX *x;            /* NULL until needed */
     struct MUI_ImageSpec_intern *SelBack;   /* selected state background */
+    struct MUI_ImageSpec_intern *HoverBack; /* under the pointer, or NULL */
     ULONG Timeval;              /* MUIA_Timer, just to trigger notifications */
     WORD ClickX;                /* x position of the initial SELECTDOWN click */
     WORD ClickY;                /* y position of the initial SELECTDOWN click */
@@ -591,6 +592,15 @@ struct MUI_AreaRare
     WORD MaxWidth;              /* MUIA_MaxWidth, with MADF_MAXWIDTH */
 };
 #define AREA_SELBACK(d) ((d)->mad_Live ? (d)->mad_Live->SelBack : NULL)
+#define AREA_HOVERBACK(d) ((d)->mad_Live ? (d)->mad_Live->HoverBack : NULL)
+/* PRIV: the background for an unselected object: the hover background while
+ * PRIV: the pointer is over it, else bg. A list with row hover keeps its own
+ * PRIV: background (only its row changes). Every background path (area.c,
+ * PRIV: arearound.c) uses this, so none skips the hover state. */
+#define AREA_HOVER(d, bg) /* PRIV */ \
+    (((d)->mad_Flags2 & (MADF2_HOVERED | MADF2_HOVER | MADF2_HOVERROWS)) \
+        == (MADF2_HOVERED | MADF2_HOVER) && (bg) == (d)->mad_Background \
+        ? AREA_HOVERBACK(d) : (bg))
 #define AREA_CONTEXTMENU(d) ((d)->mad_Rare ? (d)->mad_Rare->ContextMenu : NULL)
 #define AREA_POINTERTYPE(d) \
     ((d)->mad_Rare ? (d)->mad_Rare->PointerType : MUIV_PointerType_Parent)
@@ -689,6 +699,9 @@ _Static_assert(sizeof(struct MUI_AreaData) == 108, "Area data size");
 #define MADF2_FRAMEHIDDEN      (1UL << 7) /* MUIA_FrameVisible FALSE (MUI 4/5) */
 #define MADF2_FRAMEDYNAMIC     (1UL << 8) /* MUIA_FrameDynamic (MUI 4/5): kept only */
 #define MADF2_PLAINGROUP       (1UL << 9) /* PRIV: of the Group class itself, not virtual */
+#define MADF2_HOVER            (1UL << 10) /* PRIV: has a hover background */
+#define MADF2_HOVERROWS        (1UL << 11) /* PRIV: a List with row hover */
+#define MADF2_HOVERED          (1UL << 12) /* PRIV: the window's mouse object */
 /* mad_DisableCount's MUIA_Disabled bit (the field is a UWORD: (1 << 31)
  * fell off it, so no object was ever disabled by MUIA_Disabled) */
 #define AREA_DISABLED_SELF     0x8000
@@ -755,7 +768,10 @@ _Static_assert(sizeof(struct MUI_AreaData) == 108, "Area data size");
 #define MUIV_Frame_Knob        13UL
 #define MUIV_Frame_Drag        14UL
 /* Values reserved for existing MUI4/MUI5 types*/
+#define MUIV_Frame_Menu        20UL /* private: MUI 4 menu picture frame */
 #define MUIV_Frame_Register    21UL
+#define MUIV_Frame_RegisterTab 22UL /* private: MUI 4 register tab */
+#define MUIV_Frame_ListCursor  23UL /* private: MUI 4 list cursor */
 /* Values reserved for existing MUI4/MUI5 types*/
 #define MUIV_Frame_Count       24UL
 

@@ -22,6 +22,8 @@
 #include "textengine.h"
 #include "support.h"
 #include "support_classes.h"
+#include "imspec.h"
+#include "imspec_intern.h"
 #include "gauge_private.h"
 
 /*  #define MYDEBUG 1 */
@@ -266,6 +268,7 @@ IPTR Gauge__OM_NEW(struct IClass *cl, Object *obj, struct opSet *msg)
         return FALSE;
 
     data = INST_DATA(cl, obj);
+    data->drawn = -1;
 
     data->divide = 1;
     data->max = 100;
@@ -339,6 +342,7 @@ IPTR Gauge__OM_SET(struct IClass *cl, Object *obj, struct opSet *msg)
     struct TagItem *tags;
     int info_changed = 0;
     int need_redraw = 0;
+    int full_redraw = 0;  /* a change other than the fill length */
 
     data = INST_DATA(cl, obj);
 
@@ -386,7 +390,7 @@ IPTR Gauge__OM_SET(struct IClass *cl, Object *obj, struct opSet *msg)
                 {
                     data->info = (STRPTR) tag->ti_Data;
                 }
-                need_redraw = info_changed = 1;
+                full_redraw = need_redraw = info_changed = 1;
             }
             else
             {
@@ -418,9 +422,13 @@ IPTR Gauge__OM_SET(struct IClass *cl, Object *obj, struct opSet *msg)
         Gauge_Format(data);
     }
 
+    /* Only the fill length changed and no info text is drawn over it:
+     * paint just the span between the old and the new length, not the
+     * background and the whole bar (the flicker of a running gauge) */
     if (need_redraw)
     {
-        MUI_Redraw(obj, MADF_DRAWOBJECT);
+        MUI_Redraw(obj, !full_redraw && !data->info && data->drawn >= 0
+            ? MADF_DRAWUPDATE : MADF_DRAWOBJECT);
     }
     return DoSuperMethodA(cl, obj, (Msg) msg);
 }
@@ -514,7 +522,45 @@ IPTR Gauge__MUIM_Setup(struct IClass *cl, Object *obj,
         }
     }
 
+    data->full = zune_imspec_setup(MUII_GaugeFull, muiRenderInfo(obj));
+    data->empty = zune_imspec_setup(MUII_GaugeEmpty, muiRenderInfo(obj));
+    /* the default empty part is the background Area already drew */
+    if (zune_imspec_is_mui_pen(data->empty, MPEN_BACKGROUND))
+    {
+        zune_imspec_cleanup(data->empty);
+        data->empty = NULL;
+    }
+
     return 1;
+}
+
+static IPTR Gauge__MUIM_Cleanup(struct IClass *cl, Object *obj, Msg msg)
+{
+    struct Gauge_DATA *data = INST_DATA(cl, obj);
+
+    zune_imspec_cleanup(data->full);
+    zune_imspec_cleanup(data->empty);
+    data->full = data->empty = NULL;
+    return DoSuperMethodA(cl, obj, msg);
+}
+
+static IPTR Gauge__MUIM_Show(struct IClass *cl, Object *obj, Msg msg)
+{
+    struct Gauge_DATA *data = INST_DATA(cl, obj);
+    IPTR rc = DoSuperMethodA(cl, obj, msg);
+
+    zune_imspec_show(data->full, obj);
+    zune_imspec_show(data->empty, obj);
+    return rc;
+}
+
+static IPTR Gauge__MUIM_Hide(struct IClass *cl, Object *obj, Msg msg)
+{
+    struct Gauge_DATA *data = INST_DATA(cl, obj);
+
+    zune_imspec_hide(data->full);
+    zune_imspec_hide(data->empty);
+    return DoSuperMethodA(cl, obj, msg);
 }
 
 /*
@@ -600,6 +646,23 @@ static void Gauge_DrawInfo(Object *obj, struct Gauge_DATA *data)
 }
 
 /*
+ * The tile row a horizontal gauge picture starts with: its bottom row sits
+ * on the gauge's bottom edge. MUI 4 skins draw the bar in a picture's
+ * bottom rows (FlatPapillon: 3x33, bar in rows 30-32); tiled from the top,
+ * a 12-16 pixel gauge showed only the plain rows above it. Other specs: 0.
+ */
+static LONG Gauge_TileRow(struct MUI_ImageSpec_intern *spec, LONG height)
+{
+    struct MUI_MinMax mm;
+    LONG h;
+
+    if (!spec || spec->type != IST_BITMAP || !zune_imspec_askminmax(spec, &mm)
+        || (h = mm.DefHeight) <= 0)
+        return 0;
+    return ((h - height) % h + h) % h;
+}
+
+/*
  * Call Area and paint oriented fill plus the info text; Max zero paints no
  * fill. Return zero without checking draw flags locally. Requires valid
  * render context; multiplication may overflow. Does not reformat cached
@@ -609,9 +672,60 @@ IPTR Gauge__MUIM_Draw(struct IClass *cl, Object *obj,
     struct MUIP_Draw *msg)
 {
     struct Gauge_DATA *data = INST_DATA(cl, obj);
-    //ULONG val;
+    LONG len, old;
 
     DoSuperMethodA(cl, obj, (Msg) msg);
+
+    /* NOTE: should be 64 bit */
+    len = data->max ? (data->horiz ? _mwidth(obj) : _mheight(obj))
+        * data->current / data->max : 0;
+    old = data->drawn;
+    data->drawn = len;
+
+    if ((msg->flags & MADF_DRAWUPDATE) && !(msg->flags & MADF_DRAWOBJECT)
+        && !data->info && old >= 0)
+    {
+        /* The span between old and len, drawn as the full draw below
+         * draws it (same imagespecs and tile offsets) */
+        struct MUI_RenderInfo *mri = muiRenderInfo(obj);
+
+        if (data->horiz)
+        {
+            if (len > old)
+                zune_imspec_draw(data->full, mri, _mleft(obj) + old,
+                    _mtop(obj), len - old, _mheight(obj), old,
+                    Gauge_TileRow(data->full, _mheight(obj)), 0);
+            else if (len < old && data->empty)
+                zune_imspec_draw(data->empty, mri, _mleft(obj) + len,
+                    _mtop(obj), old - len, _mheight(obj), len,
+                    Gauge_TileRow(data->empty, _mheight(obj)), 0);
+            else if (len < old)
+                DoMethod(obj, MUIM_DrawBackground, _mleft(obj) + len,
+                    _mtop(obj), old - len, _mheight(obj),
+                    _mleft(obj) + len, _mtop(obj), 0);
+        }
+        else
+        {
+            if (len > old)
+                zune_imspec_draw(data->full, mri, _mleft(obj),
+                    _mbottom(obj) - len + 1, _mwidth(obj), len - old, 0,
+                    _mheight(obj) - len, 0);
+            else if (len < old && data->empty)
+                zune_imspec_draw(data->empty, mri, _mleft(obj),
+                    _mbottom(obj) - old + 1, _mwidth(obj), old - len, 0,
+                    _mheight(obj) - old, 0);
+            else if (len < old)
+                DoMethod(obj, MUIM_DrawBackground, _mleft(obj),
+                    _mbottom(obj) - old + 1, _mwidth(obj), old - len,
+                    _mleft(obj), _mbottom(obj) - old + 1, 0);
+        }
+        return 0;
+    }
+    if (!(msg->flags & MADF_DRAWOBJECT))
+    {
+        data->drawn = old;
+        return 0;
+    }
 
 /*      D(bug("Gauge_Draw(0x%p) %ldx%ldx%ldx%ld :: %ldx%ldx%ldx%ld\n",obj,_left(obj),_top(obj),_right(obj),_bottom(obj), _mleft(obj),_mtop(obj), _mright(obj), _mbottom(obj))); */
 
@@ -627,9 +741,16 @@ IPTR Gauge__MUIM_Draw(struct IClass *cl, Object *obj,
         {
             w = 0;
         }
-        SetABPenDrMd(_rp(obj), _pens(obj)[MPEN_FILL], 0, JAM1);
-        RectFill(_rp(obj), _mleft(obj), _mtop(obj), _mleft(obj) + w - 1,
-            _mbottom(obj));
+        /* MUI 4 gauge images (MUII_GaugeFull/Empty); MUI 3.9 defaults */
+        if (w > 0)
+            zune_imspec_draw(data->full, muiRenderInfo(obj), _mleft(obj),
+                _mtop(obj), w, _mheight(obj), 0,
+                Gauge_TileRow(data->full, _mheight(obj)), 0);
+        if (data->empty && w < _mwidth(obj))
+            zune_imspec_draw(data->empty, muiRenderInfo(obj),
+                _mleft(obj) + w, _mtop(obj), _mwidth(obj) - w,
+                _mheight(obj), w, Gauge_TileRow(data->empty, _mheight(obj)),
+                0);
 
         if (data->info)
             Gauge_DrawInfo(obj, data);
@@ -641,9 +762,13 @@ IPTR Gauge__MUIM_Draw(struct IClass *cl, Object *obj,
         /* NOTE: should be 64 bit */
         h = data->max ? _mheight(obj) * data->current / data->max : 0;
 
-        SetABPenDrMd(_rp(obj), _pens(obj)[MPEN_FILL], 0, JAM1);
-        RectFill(_rp(obj), _mleft(obj), _mbottom(obj) - h + 1, _mright(obj),
-            _mbottom(obj));
+        if (h > 0)
+            zune_imspec_draw(data->full, muiRenderInfo(obj), _mleft(obj),
+                _mbottom(obj) - h + 1, _mwidth(obj), h, 0,
+                _mheight(obj) - h, 0);
+        if (data->empty && h < _mheight(obj))
+            zune_imspec_draw(data->empty, muiRenderInfo(obj), _mleft(obj),
+                _mtop(obj), _mwidth(obj), _mheight(obj) - h, 0, 0, 0);
 
         if (data->info)
             Gauge_DrawInfo(obj, data);
@@ -676,6 +801,12 @@ BOOPSI_DISPATCHER(IPTR, Gauge_Dispatcher, cl, obj, msg)
         return Gauge__MUIM_AskMinMax(cl, obj, (struct MUIP_AskMinMax *)msg);
     case MUIM_Draw:
         return Gauge__MUIM_Draw(cl, obj, (struct MUIP_Draw *)msg);
+    case MUIM_Cleanup:
+        return Gauge__MUIM_Cleanup(cl, obj, msg);
+    case MUIM_Show:
+        return Gauge__MUIM_Show(cl, obj, msg);
+    case MUIM_Hide:
+        return Gauge__MUIM_Hide(cl, obj, msg);
     default:
         return DoSuperMethodA(cl, obj, msg);
     }

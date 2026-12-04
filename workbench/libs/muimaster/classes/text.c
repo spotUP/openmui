@@ -936,6 +936,46 @@ IPTR Text__MUIM_Draw(struct IClass *cl, Object *obj,
      * no class of the object could intercept it (zune_draw_background) */
     if (msg->flags & MADF_DRAWUPDATE && data->update == 1)
     {
+        LONG pen;
+        ZText *zt = data->ztext;
+
+        /* A plain one-line update over a one-pen background: draw the
+         * text in JAM2 and fill only the strips around it, so the old
+         * contents are never wiped to the background first (flicker) */
+        if (zt->plain && !(zt->styles & (FSF_BOLD | FSF_ITALIC))
+            && !(_font(obj)->tf_Style & (FSF_ITALIC | FSF_COLORFONT))
+            && data->shorten < MUIV_Text_Shorten_Hide
+            && !(data->mark && data->mark->anchor != data->mark->end)
+            && zt->width <= _mwidth(obj) && zt->height <= _mheight(obj)
+            && zune_background_fill_pen(obj, &pen) && pen >= 0)
+        {
+            struct RastPort *rp = _rp(obj);
+            ZTextChunk *chunk = (APTR)((ZTextLine *)zt->lines.mlh_Head)
+                ->chunklist.mlh_Head;
+            WORD top = _mtop(obj) + (_mheight(obj) - zt->height) / 2;
+            WORD bottom = top + zt->height - 1;
+            WORD right = _mleft(obj) + zt->width;
+
+            if (rp->Font != _font(obj))
+                SetFont(rp, _font(obj));
+            if (rp->AlgoStyle != FS_NORMAL)
+                SetSoftStyle(rp, FS_NORMAL, AskSoftStyle(rp));
+            SetABPenDrMd(rp, _pens(obj)[MPEN_TEXT], pen, JAM2);
+            Move(rp, _mleft(obj), _font(obj)->tf_Baseline + top);
+            Text(rp, chunk->str, chunk->clen);
+            SetDrMd(rp, JAM1);
+            SetAPen(rp, pen);
+            if (right <= _mright(obj))
+                RectFill(rp, right, top, _mright(obj), bottom);
+            if (top > _mtop(obj))
+                RectFill(rp, _mleft(obj), _mtop(obj), _mright(obj), top - 1);
+            if (bottom < _mbottom(obj))
+                RectFill(rp, _mleft(obj), bottom + 1, _mright(obj),
+                    _mbottom(obj));
+            SetAPen(rp, _pens(obj)[MPEN_TEXT]);
+            data->update = 0;
+            return TRUE;
+        }
         zune_draw_background(obj, _mleft(obj), _mtop(obj),
             _mwidth(obj), _mheight(obj), _mleft(obj), _mtop(obj),
             _flags(obj));

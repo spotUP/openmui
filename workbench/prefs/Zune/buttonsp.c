@@ -28,6 +28,8 @@ struct MUI_ButtonsPData
     Object *text_font_string;
     Object *text_background_popimage;
     Object *text_selbackground_popimage;
+    Object *text_hover_checkmark;
+    Object *text_hover_popimage;
     Object *spacing_vert_slider;
     Object *spacing_horiz_slider;
     Object *radio_look_popimage;
@@ -61,6 +63,11 @@ static IPTR ButtonsP_New(struct IClass *cl, Object *obj, struct opSet *msg)
         End,
                     Child, (IPTR) FreeLabel(_(MSG_BACKGROUND_PRESSED)),
                     Child, (IPTR) (d.text_selbackground_popimage = MakeBackgroundPopimage()),
+                    Child, (IPTR) FreeLabel(_(MSG_BACKGROUND_HOVER)),
+                    Child, (IPTR) HGroup,
+                        Child, (IPTR) (d.text_hover_checkmark = MakeCheck(NULL)),
+                        Child, (IPTR) (d.text_hover_popimage = MakeBackgroundPopimage()),
+                    End,
                     End,
                 Child, (IPTR) ColGroup(2),
                     GroupFrameT(_(MSG_TEXT_BUTTONS)),
@@ -150,6 +157,11 @@ static IPTR ButtonsP_New(struct IClass *cl, Object *obj, struct opSet *msg)
     data = INST_DATA(cl, obj);
     *data = d;
 
+    /* The hover background is off ("") unless checked */
+    DoMethod(d.text_hover_checkmark, MUIM_Notify, MUIA_Selected, MUIV_EveryTime,
+             (IPTR) d.text_hover_popimage, 3, MUIM_Set, MUIA_Disabled,
+             MUIV_NotTriggerValue);
+
     return (IPTR)obj;
 }
 
@@ -171,6 +183,13 @@ static IPTR ButtonsP_ConfigToGadgets(struct IClass *cl, Object *obj,
     spec = (STRPTR)DoMethod(msg->configdata, MUIM_Configdata_GetString,
                             MUICFG_Background_Selected);
     set(data->text_selbackground_popimage, MUIA_Imagedisplay_Spec, (IPTR)spec);
+
+    spec = (STRPTR)DoMethod(msg->configdata, MUIM_Configdata_GetString,
+                            MUICFG_Background_Hover);
+    if (spec && *spec)
+        set(data->text_hover_popimage, MUIA_Imagedisplay_Spec, (IPTR)spec);
+    set(data->text_hover_checkmark, MUIA_Selected, spec && *spec);
+    set(data->text_hover_popimage, MUIA_Disabled, !(spec && *spec));
 
 /* Frames */
     spec = (STRPTR)DoMethod(msg->configdata, MUIM_Configdata_GetString,
@@ -217,6 +236,12 @@ static IPTR ButtonsP_GadgetsToConfig(struct IClass *cl, Object *obj,
 
     str = (STRPTR)XGET(data->text_selbackground_popimage, MUIA_Imagedisplay_Spec);
     DoMethod(msg->configdata, MUIM_Configdata_SetImspec, MUICFG_Background_Selected,
+             (IPTR)str);
+
+    str = XGET(data->text_hover_checkmark, MUIA_Selected)
+        ? (STRPTR)XGET(data->text_hover_popimage, MUIA_Imagedisplay_Spec)
+        : (STRPTR)"";
+    DoMethod(msg->configdata, MUIM_Configdata_SetImspec, MUICFG_Background_Hover,
              (IPTR)str);
 
 /* Frames */

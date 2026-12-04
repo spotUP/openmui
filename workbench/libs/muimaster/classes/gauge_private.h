@@ -18,6 +18,10 @@ struct Gauge_DATA
    LONG info_height;
    char *buf;     /* the info text formatted, GAUGE_BUFSIZE bytes: made
                    * when there is an info text (Gauge_Format) */
+   struct MUI_ImageSpec_intern *full;  /* MUII_GaugeFull, Setup to Cleanup */
+   struct MUI_ImageSpec_intern *empty; /* MUII_GaugeEmpty, NULL when it is
+                                        * the plain background pen */
+   LONG drawn;    /* fill length in pixels on screen, -1: none drawn yet */
 };
 
 

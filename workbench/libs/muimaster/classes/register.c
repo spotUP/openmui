@@ -192,7 +192,17 @@ struct Register_DATA
     WORD total_hspacing;
     WORD columns;               /* Number of register columns */
     WORD rows;                  /* Number of register rows */
+    BOOL picbackfill;           /* Setup set the custom backfill */
 };
+
+/* The MUI 4 register container picture (0xeb) when the skin sets one */
+static const struct MUI_FrameSpec_intern *register_container(Object *obj)
+{
+    const struct MUI_FrameSpec_intern *fs =
+        &muiGlobalInfo(obj)->mgi_Prefs->frames[MUIV_Frame_Register];
+
+    return fs->type >= FST_CUSTOM1 ? fs : NULL;
+}
 
 
 /**************************************************************************
@@ -392,6 +402,12 @@ static void RenderRegisterTabItem(struct IClass *cl, Object *obj,
     SetAPen(_rp(obj), _pens(obj)[MPEN_BACKGROUND]);
     WritePixel(_rp(obj), right_item_bar_x - 3, top_item_bar_y + 1);
 
+    /* MUI 4 tab picture (0xfc), down state for the active tab */
+    zune_draw_picture_frame(obj,
+        &muiGlobalInfo(obj)->mgi_Prefs->frames[MUIV_Frame_RegisterTab],
+        data->active == item, left_item_bar_x, top_item_bar_y,
+        item_bar_width, bottom_item_bar_y - top_item_bar_y + 1);
+
     /* text */
     fitwidth = item_bar_width - TEXTSPACING;
     x = left_item_bar_x + TEXTSPACING / 2;
@@ -455,8 +471,13 @@ static void RenderRegisterTab(struct IClass *cl, Object *obj, ULONG flags)
          * more painted the frame's shadow corner when the last tab of a
          * row had been the active one (pagepix: MUI 3.8 gives the
          * opening's pixels back) */
-        RectFill(_rp(obj), old_left, old_top + old_height,
-            old_left + old_width - 1, old_top + old_height);
+        if (register_container(obj))
+            DoMethod(obj, MUIM_DrawBackground, old_left,
+                old_top + old_height, old_width, 1, old_left,
+                old_top + old_height, 0);
+        else
+            RectFill(_rp(obj), old_left, old_top + old_height,
+                old_left + old_width - 1, old_top + old_height);
     }
 
     SetDrMd(_rp(obj), JAM1);
@@ -479,6 +500,10 @@ static void RenderRegisterTab(struct IClass *cl, Object *obj, ULONG flags)
          * a group frame's (demopix: the Pages demo) */
         WORD side = !(muiRenderInfo(obj)->mri_Flags & MUIMRI_THINFRAMES)
             && ZUNE_APP_MUI38(obj) ? 1 : 0;
+
+        /* the MUI 4 container picture is the page's backfill instead */
+        if (register_container(obj))
+            goto tabs;
 
         SetAPen(_rp(obj), _pens(obj)[MPEN_SHINE]);
 
@@ -523,6 +548,7 @@ static void RenderRegisterTab(struct IClass *cl, Object *obj, ULONG flags)
             data->top + data->tab_height + data->frameheight - 1,
             data->left + data->framewidth - 2,
             data->top + data->tab_height + data->frameheight - 1);
+    tabs:
         for (i = 0; i < data->numitems; i++)
         {
             RenderRegisterTabItem(cl, obj, i);
@@ -774,6 +800,13 @@ IPTR Register__MUIM_Setup(struct IClass *cl, Object *obj,
 
     DoMethod(_win(obj), MUIM_Window_AddEventHandler, (IPTR) & data->ehn);
 
+    /* MUI 4 container picture (0xeb): drawn as the page background, under
+     * the children, with the tab row on top of it */
+    data->picbackfill = register_container(obj)
+        && !(muiAreaData(obj)->mad_Flags2 & MADF2_CUSTOMBACKFILL);
+    if (data->picbackfill)
+        muiAreaData(obj)->mad_Flags2 |= MADF2_CUSTOMBACKFILL;
+
     return TRUE;
 }
 
@@ -796,6 +829,10 @@ IPTR Register__MUIM_Cleanup(struct IClass *cl, Object *obj,
     }
 
     DoMethod(_win(obj), MUIM_Window_RemEventHandler, (IPTR) & data->ehn);
+
+    if (data->picbackfill)
+        muiAreaData(obj)->mad_Flags2 &= ~MADF2_CUSTOMBACKFILL;
+    data->picbackfill = FALSE;
 
     return DoSuperMethodA(cl, obj, (Msg) msg);
 }
@@ -970,6 +1007,31 @@ IPTR Register__MUIM_Draw(struct IClass *cl, Object *obj,
 }
 
 /*
+ * Backfill (set by Setup only with a MUI 4 container picture): the ordinary
+ * background, then the container picture clipped to the request. The
+ * container spans the page from the tab row's bottom line down, as the
+ * stock page frame does.
+ */
+static IPTR Register__MUIM_CustomBackfill(struct IClass *cl, Object *obj,
+    struct MUIP_CustomBackfill *msg)
+{
+    struct Register_DATA *data = INST_DATA(cl, obj);
+    const struct MUI_FrameSpec_intern *fs = register_container(obj);
+    WORD t = _top(obj) + data->tab_height - 1;
+    APTR clip;
+
+    DoSuperMethodA(cl, obj, (Msg) msg);
+    if (!fs || msg->bottom < t)
+        return TRUE;
+    clip = MUI_AddClipping(muiRenderInfo(obj), msg->left, msg->top,
+        msg->right - msg->left + 1, msg->bottom - msg->top + 1);
+    zune_draw_picture_frame(obj, fs, 0, _left(obj), t, _width(obj),
+        _bottom(obj) - t + 1);
+    MUI_RemoveClipping(muiRenderInfo(obj), clip);
+    return TRUE;
+}
+
+/*
  * Translate supported MUI keys and clicks on a different tab into
  * Group_ActivePage setters with child forwarding disabled. Notifications
  * remain enabled. Return Eat for those selections, zero otherwise; do not
@@ -1075,6 +1137,9 @@ BOOPSI_DISPATCHER(IPTR, Register_Dispatcher, cl, obj, msg)
     case MUIM_HandleEvent:
         return Register__MUIM_HandleEvent(cl, obj,
             (struct MUIP_HandleEvent *)msg);
+    case MUIM_CustomBackfill:
+        return Register__MUIM_CustomBackfill(cl, obj,
+            (struct MUIP_CustomBackfill *)msg);
     default:
         return DoSuperMethodA(cl, obj, msg);
     }

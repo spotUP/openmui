@@ -1132,6 +1132,22 @@ static void cleanup_control_char(struct MUI_AreaData *data, Object *obj);
  * pen and line pattern are kept: left in JAM2 with the shadow pen, text
  * drawn later by classes that do not set the mode (TheBar's buttons in
  * YAM) came out as black blocks. */
+/* A rounded (type B) frame's spec when the outline follows its corners:
+ * only while the frame itself is drawn rounded (frame_rounded_draw's size
+ * limit), else NULL and the outline stays square */
+static const struct MUI_FrameSpec_intern *area_active_round(Object *obj,
+    struct MUI_FrameSpec_intern *tempframe)
+{
+    const struct MUI_FrameSpec_intern *frame =
+        get_intframe(obj, muiAreaData(obj), tempframe);
+
+    if (frame->type != FST_ROUNDED || !frame->border_radius
+        || _width(obj) <= frame->border_radius * 2 + 4
+        || _height(obj) <= frame->border_radius * 2 + 4)
+        return NULL;
+    return frame;
+}
+
 static __attribute__((noinline)) void area_active_outline(Object *obj)
 {
     struct RastPort *rp;
@@ -1140,6 +1156,8 @@ static __attribute__((noinline)) void area_active_outline(Object *obj)
     UBYTE oldDrMd, oldBPen;
     LONG pen;
     int x1, y1, x2, y2;
+    struct MUI_FrameSpec_intern tempframe;
+    const struct MUI_FrameSpec_intern *frame;
 
     if (!(_flags(obj) & MADF_CANDRAW) || !(parent = _parent(obj))
         || parent == _win(obj))
@@ -1157,22 +1175,45 @@ static __attribute__((noinline)) void area_active_outline(Object *obj)
     if (pen != -1)
         SetAPen(rp, MUIPEN(pen));
     SetDrPt(rp, 0xFFFF);
-    Move(rp, x1, y1);
-    Draw(rp, x2, y1);
-    Draw(rp, x2, y2);
-    Draw(rp, x1, y2);
-    Draw(rp, x1, y1);
+    if ((frame = area_active_round(obj, &tempframe))) {
+        /* Around a rounded frame: the round frame module's own drawing,
+         * one pixel wide with the frame's radius + 1 (the same corner
+         * centres), in the outline's pen lent to the half shadow pen it
+         * draws with */
+        const struct ZuneFrameGfx *zframe = zune_zframe_get(obj, frame);
+        struct dt_frame_image fi;
+        UWORD *pens = _pens(obj), halfshadow = pens[MPEN_HALFSHADOW];
+
+        zune_frame_prepare_for_drawing(zframe, frame, &fi);
+        fi.border_radius++;
+        fi.frame_width = 1;
+        pens[MPEN_HALFSHADOW] = rp->FgPen;
+        ZFRAME_DRAW(zframe, &fi, muiRenderInfo(obj), x1, y1, x2 - x1 + 1,
+            y2 - y1 + 1);
+        pens[MPEN_HALFSHADOW] = halfshadow;
+    } else {
+        Move(rp, x1, y1);
+        Draw(rp, x2, y1);
+        Draw(rp, x2, y2);
+        Draw(rp, x1, y2);
+        Draw(rp, x1, y1);
+    }
     SetDrPt(rp, oldDrPt);
     SetBPen(rp, oldBPen);
     SetDrMd(rp, oldDrMd);
+    ZuneBufferSync(muiRenderInfo(obj), x1, y1, x2 - x1 + 1, y2 - y1 + 1,
+        TRUE);
 }
 
 /* The outline erased: four one-pixel strips of the parent's background
- * (top, right, bottom, left) */
+ * (top, right, bottom, left). A rounded outline's corners lie inside the
+ * box, outside the frame's: the object redrawn, which paints the parent's
+ * background there (arearound.c), and the frame and inside over it. */
 static void area_active_erase(Object *obj)
 {
     Object *parent;
     int x1, y1, x2, y2, width, height, i;
+    struct MUI_FrameSpec_intern tempframe;
 
     if (!(_flags(obj) & MADF_CANDRAW) || !(parent = _parent(obj))
         || parent == _win(obj))
@@ -1189,6 +1230,9 @@ static void area_active_erase(Object *obj)
         zune_draw_background(parent, x, y, i & 1 ? 1 : width,
             i & 1 ? height : 1, x, y, 0);
     }
+    if (area_active_round(obj, &tempframe))
+        MUI_Redraw(obj, MADF_DRAWOBJECT);
+    ZuneBufferSync(muiRenderInfo(obj), x1, y1, width, height, TRUE);
 }
 
 /* Construct Notify, establish visual/input defaults and parse
@@ -2294,7 +2338,7 @@ static __attribute__((noinline, optimize("no-function-cse"))) UBYTE Area_Draw_ha
      * selected background; others keep their parent's. */
     if (!(data->mad_Flags & MADF_SELECTED) ||
             !(data->mad_Flags & MADF_SHOWSELSTATE) || !data->mad_Background)
-        background = data->mad_Background;
+        background = AREA_HOVER(data, data->mad_Background);
     else
         background = AREA_SELBACK(data);
 
@@ -2481,6 +2525,48 @@ static __attribute__((noinline)) void area_draw_title(Object *obj,
     }
 }
 
+/* Draw a frame with its MUI 4 tint and opacity: VIS=0 draws nothing, a
+ * tint draws the shine and shadow lines in the pen window setup obtained.
+ * shortcut: frames given as a string spec (MUIA_Frame > 100) draw
+ * untinted, they have no pen; upgrade if an application sets one. */
+_Static_assert(sizeof(((struct MUI_RenderInfoTail *)0)->FramePen)
+    == MUIV_Frame_Count * sizeof(LONG), "FramePen size");
+
+static void area_frame_draw(Object *obj, const struct ZuneFrameGfx *zframe,
+    struct dt_frame_image *frame_img,
+    const struct MUI_FrameSpec_intern *framespec,
+    WORD l, WORD t, WORD w, WORD h)
+{
+    struct MUI_RenderInfo *mri = muiRenderInfo(obj);
+    const struct MUI_FrameSpec_intern *frames;
+    LONG pen = -1;
+
+    if (framespec->fade >= 100)
+        return;
+    /* no frame of the window's prefs is tinted: the plain MUI3 path */
+    if (!mri->mri_Tail->AnyFramePen)
+    {
+        ZFRAME_DRAW(zframe, frame_img, mri, l, t, w, h);
+        return;
+    }
+    frames = muiGlobalInfo(obj)->mgi_Prefs->frames;
+    if (framespec >= frames && framespec < frames + MUIV_Frame_Count)
+        pen = mri->mri_Tail->FramePen[framespec - frames];
+    if (pen != -1)
+    {
+        UWORD pens[MPEN_COUNT], *save = mri->mri_Pens;
+
+        CopyMem(save, pens, sizeof(pens));
+        pens[MPEN_SHINE] = pens[MPEN_HALFSHINE] = pens[MPEN_HALFSHADOW]
+            = pens[MPEN_SHADOW] = MUIPEN(pen);
+        mri->mri_Pens = pens;
+        ZFRAME_DRAW(zframe, frame_img, mri, l, t, w, h);
+        mri->mri_Pens = save;
+        return;
+    }
+    ZFRAME_DRAW(zframe, frame_img, mri, l, t, w, h);
+}
+
 static __attribute__((noinline)) void Area_Draw_handle_frame(Object *obj, struct MUI_AreaData *data,
                                    const struct ZuneFrameGfx *zframe,
                                    UBYTE corners)
@@ -2505,7 +2591,7 @@ static __attribute__((noinline)) void Area_Draw_handle_frame(Object *obj, struct
         if (frame_img == &temp_frame)
             temp_frame.corners_bg = corners
                 & (FRAME_CORNER_TR | FRAME_CORNER_BL);
-        ZFRAME_DRAW(zframe, frame_img, muiRenderInfo(obj), _left(obj),
+        area_frame_draw(obj, zframe, frame_img, framespec, _left(obj),
             _top(obj), _width(obj), _height(obj));
         return;
     }
@@ -2569,7 +2655,7 @@ static __attribute__((noinline)) void Area_Draw_handle_frame(Object *obj, struct
         get_intframe(obj, data, &tempframe);
     struct dt_frame_image *frame_img =
         zune_frame_prepare_for_drawing(zframe, framespec, &temp_frame);
-    ZFRAME_DRAW(zframe, frame_img, muiRenderInfo(obj), _left(obj),
+    area_frame_draw(obj, zframe, frame_img, framespec, _left(obj),
         frame_top, _width(obj), frame_height);
 
     if (region && textdrawclip != (APTR)-1) {
@@ -2685,6 +2771,8 @@ static __attribute__((noinline)) void area_draw_plain(Object *obj,
     if (bg && (f & (MADF_SELECTED | MADF_SHOWSELSTATE))
         == (MADF_SELECTED | MADF_SHOWSELSTATE))
         bg = AREA_SELBACK(data);
+    else
+        bg = AREA_HOVER(data, bg);
     pen = -1;
     if (bg) {
         if (bg->type == IST_COLOR)
@@ -3086,7 +3174,7 @@ static IPTR area_draw_background(Object *obj, struct MUI_AreaData *data,
         state = IDS_SELECTED;
     } else {
         /*      D(bug("Area_DrawBackground(%p): normal bg\n", obj)); */
-        bg = data->mad_Background;
+        bg = AREA_HOVER(data, data->mad_Background);
         state = IDS_NORMAL;
     }
 
@@ -3122,9 +3210,22 @@ static IPTR area_draw_background(Object *obj, struct MUI_AreaData *data,
     }
     /* No built-in frame paints a picture over the background (lean
      * looked the frame up for a custom frame image no table holds) */
-    zune_imspec_draw_at(bg, data->mad_RenderInfo, msg->left, msg->top,
-        msg->width, msg->height, msg->xoffset, msg->yoffset, state,
-        PATTERN_ORIGIN_X(obj), PATTERN_ORIGIN_Y(obj));
+    {
+        LONG xo = msg->xoffset, yo = msg->yoffset, w, h;
+
+        /* MUI 4 "C=1": the picture sits mid-object (FlatPapillon's slider
+         * track is rows 15-17 of a 32 row image), the offset is the
+         * picture column/row at msg->left/top */
+        if (bg->type == IST_BITMAP && bg->u.bitmap.centre
+            && zune_imspec_centred_size(bg, &w, &h))
+        {
+            xo = msg->left - (_mleft(obj) + (_mwidth(obj) - w) / 2);
+            yo = msg->top - (_mtop(obj) + (_mheight(obj) - h) / 2);
+        }
+        zune_imspec_draw_at(bg, data->mad_RenderInfo, msg->left, msg->top,
+            msg->width, msg->height, xo, yo, state,
+            PATTERN_ORIGIN_X(obj), PATTERN_ORIGIN_Y(obj));
+    }
     return TRUE;
 }
 
@@ -3349,6 +3450,18 @@ static IPTR Area__MUIM_Setup(struct IClass *cl, Object *obj,
             (data->mad_InputMode != MUIV_InputMode_None)) {
         data->mad_Live->SelBack =
             zune_imspec_setup(MUII_SelectedBack, muiRenderInfo(obj));
+
+        /* The hover background (MUICFG_Background_Hover), only for a
+         * button with its own background, like the selected one. "" (the
+         * default) sets up nothing, so the window never tracks it. */
+        if ((data->mad_InputMode == MUIV_InputMode_RelVerify
+                || data->mad_InputMode == MUIV_InputMode_Toggle)
+            && data->mad_Background
+            && *muiGlobalInfo(obj)->mgi_Prefs->hover_background
+            && (data->mad_Live->HoverBack = zune_imspec_setup(
+                (IPTR)muiGlobalInfo(obj)->mgi_Prefs->hover_background,
+                muiRenderInfo(obj))))
+            data->mad_Flags2 |= MADF2_HOVER;
     }
 
     if (data->mad_InputMode != MUIV_InputMode_None || AREA_CONTEXTMENU(data)) {
@@ -3468,6 +3581,9 @@ static IPTR Area__MUIM_Cleanup(struct IClass *cl, Object *obj,
             (data->mad_InputMode != MUIV_InputMode_None)) {
         zune_imspec_cleanup(data->mad_Live->SelBack);
         data->mad_Live->SelBack = NULL;
+        zune_imspec_cleanup(data->mad_Live->HoverBack);
+        data->mad_Live->HoverBack = NULL;
+        data->mad_Flags2 &= ~MADF2_HOVER;
     }
     if (data->mad_Flags & MADF_OWNBG) {
         zune_imspec_cleanup(data->mad_Background);
@@ -3514,6 +3630,7 @@ static IPTR Area__MUIM_Show(struct IClass *cl, Object *obj,
     if (data->mad_Flags & MADF_SHOWSELSTATE &&
             data->mad_InputMode != MUIV_InputMode_None) {
         zune_imspec_show(AREA_SELBACK(data), obj);
+        zune_imspec_show(AREA_HOVERBACK(data), obj);
     }
 
     return TRUE;
@@ -3556,7 +3673,11 @@ static IPTR Area__MUIM_Hide(struct IClass *cl, Object *obj,
     if (data->mad_Flags & MADF_SHOWSELSTATE &&
             data->mad_InputMode != MUIV_InputMode_None) {
         zune_imspec_hide(AREA_SELBACK(data));
+        zune_imspec_hide(AREA_HOVERBACK(data));
     }
+    /* A hidden object can not stay the window's mouse object */
+    if (data->mad_Flags2 & MADF2_HOVERED)
+        ZuneWindowMouseObjectGone(_win(obj), obj);
 
     if (data->mad_Live && AREA_CONTEXTZMENU(data->mad_Live)) {
         zune_close_menu(data->mad_Live->x->ContextZMenu);

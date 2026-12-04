@@ -20,6 +20,9 @@
 #include "support.h"
 #include "menu.h"
 #include "datatypescache.h"
+#include "imspec.h"
+#include "frame.h"
+#include "prefs.h"
 #include <proto/muimaster.h>
 
 extern struct Library *MUIMasterBase;
@@ -32,7 +35,8 @@ extern struct Library *MUIMasterBase;
 #define min(a,b) (((a) < (b)) ? (a) : (b))
 #define max(a,b) (((a) > (b)) ? (a) : (b))
 
-void GetMenuBox(struct Window *win, struct MenuItem *item,
+/* hb, vb: the menu window's borders (MenuHandlerData hborder, vborder) */
+void GetMenuBox(WORD hb, WORD vb, struct MenuItem *item,
     WORD *xmin, WORD *ymin, WORD *xmax, WORD *ymax)
 {
 
@@ -52,17 +56,17 @@ void GetMenuBox(struct Window *win, struct MenuItem *item,
     }
 
     if (xmin)
-        *xmin = left - win->WScreen->MenuHBorder;
+        *xmin = left - hb;
     if (ymin)
-        *ymin = top - win->WScreen->MenuVBorder;
+        *ymin = top - vb;
     if (xmax)
-        *xmax = right + win->WScreen->MenuHBorder;
+        *xmax = right + hb;
     if (ymax)
-        *ymax = bottom + win->WScreen->MenuVBorder;
+        *ymax = bottom + vb;
 
 }
 
-void CalculateDims(struct Window *win, struct Menu *menu)
+void CalculateDims(WORD hb, WORD vb, struct Menu *menu)
 {
     struct MenuItem *item;
 
@@ -70,7 +74,7 @@ void CalculateDims(struct Window *win, struct Menu *menu)
     {
         item = menu->FirstItem;
 
-        GetMenuBox(win, item, &menu->JazzX, &menu->JazzY, &menu->BeatX,
+        GetMenuBox(hb, vb, item, &menu->JazzX, &menu->JazzY, &menu->BeatX,
             &menu->BeatY);
 
         menu = menu->NextMenu;
@@ -153,6 +157,15 @@ struct MenuHandlerData
     UWORD firstmenupick;
     UWORD lastmenupick;
     BOOL active;
+    /* The skin's MUI 4 menu art, drawn with obj's render info: back
+     * (0xd3, MUII_MenuBack) is NULL for the stock look */
+    Object *obj;
+    struct MUI_ImageSpec_intern *back;
+    struct MUI_ImageSpec_intern *actback; /* 0xca, MUII_MenuActiveBack */
+    /* Room between a menu window's edge and its rows: the screen's
+     * MenuHBorder/MenuVBorder, widened to the skin's Menu frame borders */
+    WORD hborder;
+    WORD vborder;
 };
 
 /* this #defines are taken from workbench/libs/gadtools/menus.c!! */
@@ -197,6 +210,8 @@ static void RenderItem(struct MenuItem *item, WORD itemtype,
     struct Rectangle *box, struct MenuHandlerData *mhd);
 
 static void RenderMenuBG(struct Window *win, struct MenuHandlerData *mhd);
+static void MenuArtEntry(struct MenuHandlerData *mhd, struct Window *win,
+    BOOL active, WORD x1, WORD y1, WORD x2, WORD y2);
 static void RenderCheckMark(struct MenuItem *item, WORD itemtype,
     struct MenuHandlerData *mhd);
 static void RenderAmigaKey(struct MenuItem *item, WORD itemtype,
@@ -465,24 +480,32 @@ static void HighlightMenuTitle(struct Menu *menu,
 
 #if MENUS_UNDERMOUSE
         struct Menu *m = mhd->menu;
-        WORD x1 = mhd->scr->MenuHBorder;
+        WORD x1 = mhd->hborder;
         WORD x2 = x1 + mhd->menubaritemwidth - 1;
         WORD y1, y2, i;
 
         for (i = 0; m != menu; m = m->NextMenu)
             i++;
 
-        y1 = mhd->scr->MenuVBorder + i * mhd->menubaritemheight;
+        y1 = mhd->vborder + i * mhd->menubaritemheight;
         y2 = y1 + mhd->menubaritemheight - 1;
 
 #else
         WORD x1 =
-            menu->LeftEdge + mhd->scr->BarHBorder - mhd->scr->MenuHBorder;
+            menu->LeftEdge + mhd->scr->BarHBorder - mhd->hborder;
         WORD y1 = 0;
         WORD x2 = x1 + menu->Width - 1;
         WORD y2 = mhd->scr->BarHeight - 1;
 #endif
 
+        if (mhd->back)
+        {
+            menu->Flags ^= HIGHITEM;
+            MenuArtEntry(mhd, mhd->menubarwin, menu->Flags & HIGHITEM,
+                x1, y1, x2, y2);
+            RenderMenuTitle(menu, mhd);
+            return;
+        }
 #if MENUS_AMIGALOOK
         SetDrMd(rp, COMPLEMENT);
         RectFill(rp, x1, y1, x2, y2);
@@ -530,8 +553,8 @@ static struct Menu *FindMenu(WORD *var, struct MenuHandlerData *mhd)
 #if MENUS_UNDERMOUSE
     menu = NULL;
 
-    mouse_x -= mhd->scr->MenuHBorder;
-    mouse_y -= mhd->scr->MenuVBorder;
+    mouse_x -= mhd->hborder;
+    mouse_y -= mhd->vborder;
 
     if ((mouse_x >= 0) && (mouse_x < mhd->menubaritemwidth)
         && (mouse_y >= 0))
@@ -687,10 +710,10 @@ static void MakeMenuBarWin(struct MenuHandlerData *mhd)
     mhd->menubaritemheight =
         mhd->scr->RastPort.TxHeight + ITEXT_EXTRA_TOP + ITEXT_EXTRA_BOTTOM;
 
-    win_tags[2].ti_Data = mhd->menubaritemwidth + mhd->scr->MenuHBorder * 2;
+    win_tags[2].ti_Data = mhd->menubaritemwidth + mhd->hborder * 2;
     win_tags[3].ti_Data =
         mhd->menubaritemheight * mhd->nummenubaritems +
-        mhd->scr->MenuVBorder * 2;
+        mhd->vborder * 2;
     win_tags[0].ti_Data = mhd->popupx < 0 ?
         mhd->scr->MouseX - win_tags[2].ti_Data / 2 : mhd->popupx;
     win_tags[1].ti_Data = mhd->popupy < 0 ? mhd->scr->MouseY : mhd->popupy;
@@ -781,14 +804,16 @@ static void RenderMenuTitle(struct Menu *menu, struct MenuHandlerData *mhd)
     struct Menu *m;
     WORD x, y, yoff;
 
+    /* Skin art leaves the rp in JAM2, which boxes the title in pen 0 */
+    SetDrMd(rp, JAM1);
     yoff = 0;
     for (m = mhd->menu; m && (m != menu); m = m->NextMenu)
     {
         yoff++;
     }
 
-    x = mhd->scr->MenuHBorder + ITEXT_EXTRA_LEFT;
-    y = mhd->scr->MenuVBorder + ITEXT_EXTRA_TOP +
+    x = mhd->hborder + ITEXT_EXTRA_LEFT;
+    y = mhd->vborder + ITEXT_EXTRA_TOP +
         yoff * mhd->menubaritemheight;
 #else
     WORD x = mhd->scr->BarHBorder + menu->LeftEdge;
@@ -811,7 +836,7 @@ static void RenderMenuTitle(struct Menu *menu, struct MenuHandlerData *mhd)
     {
         WORD silen = TextLength(rp, subitemindicator, 1);
         WORD x2 =
-            mhd->scr->MenuHBorder + mhd->menubaritemwidth -
+            mhd->hborder + mhd->menubaritemwidth -
             ITEXT_EXTRA_RIGHT - silen;
 
         Move(rp, x2, y + rp->TxBaseline);
@@ -822,7 +847,7 @@ static void RenderMenuTitle(struct Menu *menu, struct MenuHandlerData *mhd)
     if (!(menu->Flags & MENUENABLED))
     {
 #if MENUS_UNDERMOUSE
-        WORD x2 = mhd->scr->MenuHBorder + mhd->menubaritemwidth - 1;
+        WORD x2 = mhd->hborder + mhd->menubaritemwidth - 1;
 #else
         WORD x2 = x + TextLength(rp, menu->MenuName, len) - 1;
 #endif
@@ -879,7 +904,7 @@ static void MakeMenuWin(struct MenuHandlerData *mhd)
 #if MENUS_UNDERMOUSE
     win_tags[1].ti_Data +=
         (mhd->menubaritemheight * mhd->activemenunum +
-        mhd->scr->MenuVBorder) - height / 2;
+        mhd->vborder) - height / 2;
     if (xpos + width > mhd->scr->Width)
     {
         win_tags[0].ti_Data = mhd->menubarwin->LeftEdge - width + 16;
@@ -978,7 +1003,7 @@ static void MakeSubMenuWin(struct MenuHandlerData *mhd)
     win_tags[7].ti_Data = (IPTR) LAYERS_NOBACKFILL;
     win_tags[8].ti_Tag = TAG_DONE;
 
-    GetMenuBox(mhd->menubarwin, item, &mhd->submenubox.MinX,
+    GetMenuBox(mhd->hborder, mhd->vborder, item, &mhd->submenubox.MinX,
         &mhd->submenubox.MinY,
         &mhd->submenubox.MaxX, &mhd->submenubox.MaxY);
 
@@ -1137,13 +1162,52 @@ static void RenderItem(struct MenuItem *item, WORD itemtype,
 }
 
 
+/* Draw spec, or the MUI 4 menu picture frame (0xcb) when spec is NULL,
+ * into the menu window win; patterns start at the window's corner.
+ * FALSE when there is no picture frame to draw. */
+static BOOL MenuArt(struct MenuHandlerData *mhd, struct Window *win,
+    struct MUI_ImageSpec_intern *spec, WORD x1, WORD y1, WORD x2, WORD y2)
+{
+    struct MUI_RenderInfo *mri = muiRenderInfo(mhd->obj);
+    struct RastPort *saverp = mri->mri_RastPort;
+    BOOL drawn = TRUE;
+
+    mri->mri_RastPort = win->RPort;
+    if (spec)
+        zune_imspec_draw_at(spec, mri, x1, y1, x2 - x1 + 1, y2 - y1 + 1,
+            x1, y1, 0, 0, 0);
+    else
+        drawn = zune_draw_picture_frame(mhd->obj,
+            &muiGlobalInfo(mhd->obj)->mgi_Prefs->frames[MUIV_Frame_Menu], 0,
+            x1, y1, x2 - x1 + 1, y2 - y1 + 1);
+    mri->mri_RastPort = saverp;
+    return drawn;
+}
+
+/* An entry or title (un)highlighted on the menu art: its background, then
+ * the caller draws its contents again */
+static void MenuArtEntry(struct MenuHandlerData *mhd, struct Window *win,
+    BOOL active, WORD x1, WORD y1, WORD x2, WORD y2)
+{
+    MenuArt(mhd, win, (active && mhd->actback) ? mhd->actback : mhd->back,
+        x1, y1, x2, y2);
+}
+
 static void RenderMenuBG(struct Window *win, struct MenuHandlerData *mhd)
 {
     struct RastPort *rp = win->RPort;
 
+    if (mhd->back)
+    {
+        MenuArt(mhd, win, mhd->back, 0, 0, win->Width - 1, win->Height - 1);
+        /* No picture frame: the stock border below */
+        if (MenuArt(mhd, win, NULL, 0, 0, win->Width - 1, win->Height - 1))
+            return;
+    }
+
 #if MENUS_AMIGALOOK
-    WORD borderx = mhd->scr->MenuHBorder / 2;
-    WORD bordery = mhd->scr->MenuVBorder / 2;
+    WORD borderx = mhd->hborder / 2;
+    WORD bordery = mhd->vborder / 2;
 #else
     WORD borderx = 1;
     WORD bordery = 1;
@@ -1156,8 +1220,9 @@ static void RenderMenuBG(struct Window *win, struct MenuHandlerData *mhd)
 #else
     SetABPenDrMd(rp, mhd->dri->dri_Pens[BACKGROUNDPEN], 0, JAM1);
 #endif
-    RectFill(rp, borderx,
-        bordery, win->Width - 1 - borderx, win->Height - 1 - bordery);
+    if (!mhd->back)
+        RectFill(rp, borderx,
+            bordery, win->Width - 1 - borderx, win->Height - 1 - bordery);
 
     /* Black border frame */
 
@@ -1396,6 +1461,13 @@ static void HighlightItem(struct MenuItem *item, WORD itemtype,
             break;
 
         case HIGHCOMP:
+            if (mhd->back)
+            {
+                MenuArtEntry(mhd, win, item->Flags & HIGHITEM, x1, y1, x2,
+                    y2);
+                RenderItem(item, itemtype, box, mhd);
+                break;
+            }
 #if MENUS_AMIGALOOK
             SetDrMd(rp, COMPLEMENT);
             RectFill(rp, x1, y1, x2, y2);
@@ -1593,7 +1665,7 @@ static void PopupCascade(struct ZMenu *menu)
     if (menu->child) zune_close_menu(menu->child);
     menu->child = zune_open_menu_at(mhd->win, items,
         mhd->submenuwin->LeftEdge + mhd->submenuwin->Width - 4,
-        mhd->submenuwin->TopEdge + mhd->activesubitem->TopEdge);
+        mhd->submenuwin->TopEdge + mhd->activesubitem->TopEdge, mhd->obj);
     menu->child_owner = menu->child ? owner : NULL;
     FreeVec(items);
 }
@@ -1665,13 +1737,37 @@ static void MenuImages(struct MenuHandlerData *mhd, struct MenuItem *items)
     }
 }
 
-struct ZMenu *zune_open_menu(struct Window *wnd, struct NewMenu *newmenu)
+struct ZMenu *zune_open_menu(struct Window *wnd, struct NewMenu *newmenu,
+    Object *obj)
 {
-    return zune_open_menu_at(wnd, newmenu, -1, -1);
+    return zune_open_menu_at(wnd, newmenu, -1, -1, obj);
+}
+
+/* Widen the menu windows' borders to the skin's Menu picture frame, so rows
+ * and their active backgrounds sit inside the frame art */
+static void MenuArtBorders(struct MenuHandlerData *mhd)
+{
+    const struct MUI_FrameSpec_intern *fs =
+        &muiGlobalInfo(mhd->obj)->mgi_Prefs->frames[MUIV_Frame_Menu];
+    const struct ZuneFrameGfx *zf;
+
+    if (fs->type < FST_CUSTOM1
+        || !(zf = zune_zframe_get_with_state(mhd->obj, fs, 0)))
+        return;
+    mhd->hborder = max(mhd->hborder,
+        max(zf->ileft + fs->innerLeft, zf->iright + fs->innerRight));
+    mhd->vborder = max(mhd->vborder,
+        max(zf->itop + fs->innerTop, zf->ibottom + fs->innerBottom));
+}
+
+/* The skin sets menu art (prefs.h) */
+static BOOL MenuArtSet(Object *obj)
+{
+    return zune_menu_art_set(muiGlobalInfo(obj)->mgi_Prefs);
 }
 
 struct ZMenu *zune_open_menu_at(struct Window *wnd, struct NewMenu *newmenu,
-    LONG x, LONG y)
+    LONG x, LONG y, Object *obj)
 
 {
     struct TagItem tags[] = {
@@ -1728,7 +1824,6 @@ struct ZMenu *zune_open_menu_at(struct Window *wnd, struct NewMenu *newmenu,
             MenuImages(&zmenu->mhd, entry->FirstItem);
     }
     Characterize(menu);
-    CalculateDims(wnd, menu);
     zmenu->mhd.activemenunum = -1;
     zmenu->mhd.activeitemnum = -1;
     zmenu->mhd.activesubitemnum = -1;
@@ -1737,6 +1832,24 @@ struct ZMenu *zune_open_menu_at(struct Window *wnd, struct NewMenu *newmenu,
     zmenu->mhd.scrmousex = zmenu->mhd.scr->MouseX;
     zmenu->mhd.scrmousey = zmenu->mhd.scr->MouseY;
     zmenu->mhd.firstmenupick = MENUNULL;
+    if (obj && muiRenderInfo(obj) && MenuArtSet(obj))
+    {
+        zmenu->mhd.obj = obj;
+        zmenu->mhd.back = zune_imspec_setup(MUII_MenuBack, muiRenderInfo(obj));
+        if (zmenu->mhd.back)
+        {
+            zune_imspec_show(zmenu->mhd.back, obj);
+            zmenu->mhd.actback =
+                zune_imspec_setup(MUII_MenuActiveBack, muiRenderInfo(obj));
+            if (zmenu->mhd.actback)
+                zune_imspec_show(zmenu->mhd.actback, obj);
+        }
+    }
+    zmenu->mhd.hborder = zmenu->mhd.scr->MenuHBorder;
+    zmenu->mhd.vborder = zmenu->mhd.scr->MenuVBorder;
+    if (zmenu->mhd.back)
+        MenuArtBorders(&zmenu->mhd);
+    CalculateDims(zmenu->mhd.hborder, zmenu->mhd.vborder, menu);
 
     MakeMenuBarWin(&zmenu->mhd);
     if (!zmenu->mhd.menubarwin)
@@ -1835,6 +1948,16 @@ void zune_close_menu(struct ZMenu *zmenu)
     KillMenuBarWin(&zmenu->mhd);
     KillMenuWin(&zmenu->mhd);
     KillSubMenuWin(&zmenu->mhd);
+    if (zmenu->mhd.actback)
+    {
+        zune_imspec_hide(zmenu->mhd.actback);
+        zune_imspec_cleanup(zmenu->mhd.actback);
+    }
+    if (zmenu->mhd.back)
+    {
+        zune_imspec_hide(zmenu->mhd.back);
+        zune_imspec_cleanup(zmenu->mhd.back);
+    }
 
     while (zmenu->mhd.images)
     {

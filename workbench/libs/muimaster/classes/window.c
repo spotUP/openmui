@@ -36,6 +36,7 @@
 #endif //            /* for the obsolete menu stuff */
 
 #include "mui.h"
+#include "mui4spec.h"
 #include "support.h"
 #include "pointer.h"
 #include "classes/window.h"
@@ -51,6 +52,7 @@
 #define wd_dnd wd_Drag.dnd
 #define wd_DragImage wd_Drag.image
 #include "modules.h"
+#include "menu.h"
 #ifdef ZUNE68_GCC_NATIVE
 #define TITLEGLYPHS_NAMES_ONLY
 #include "titleglyphs.h"   /* TG_*: the title gadgets */
@@ -1010,15 +1012,18 @@ extern struct Library *MUIMasterBase;
 *       MUIA_Window_MouseObject
 *
 *   FUNCTION
-*       Declared in window.h, but not implemented by Window.
+*       The object under the pointer that shows a hover background, or
+*       NULL. Window tracks it from the pointer moves only while a hover
+*       background (MUICFG_Background_Hover) is set in the prefs, and only
+*       for objects that show it: RelVerify and Toggle buttons with their
+*       own background, and lists (row hover).
 *
 *   INPUTS
-*       Object pointer; declared get only.
+*       Object pointer; get only.
 *
 *   NOTES
-*       There is no matching constructor, setter or getter behavior. Setter tags
-*       can still reach Notify. The declaration alone does not provide the named
-*       capability.
+*       MUIA_Window_NeedsMouseObject is not implemented, so with no hover
+*       background set this stays NULL.
 *
 */
 /****** Window.mui/MUIA_Window_NeedsMouseObject ************
@@ -1154,6 +1159,8 @@ struct MUI_WindowData
                                  * used (either app's or window's or NULL) */
     Object *wd_ChildMenustrip;  /* If window has its own Menustrip */
     struct Menu *wd_Menu;       /* the intuition menustrip */
+    BOOL wd_ZuneMenus;          /* wd_Menu pops as a Zune menu (Zmenu.mui) */
+    struct ZMenu *wd_ZMenu;     /* the open Zune window menu */
 
     Object *wd_VertProp;        /* these six in this order (UndisplayWindow) */
     Object *wd_UpButton;
@@ -1166,6 +1173,7 @@ struct MUI_WindowData
     Object *wd_MUIGadget;
 
     Object *wd_HelpObject;
+    Object *wd_MouseObject;     /* the hovered object (MADF2_HOVERED) */
     APTR wd_HelpBubble;
     WORD wd_HelpTicker;
 
@@ -1395,7 +1403,9 @@ static __attribute__((noinline)) void InitRenderInfoPens(Object *obj, struct MUI
     for (i = 0; i < MPEN_COUNT; i++)
     {
         struct MUI_PenSpec derived;
-        struct MUI_PenSpec *spec = &MUIMB(MUIMasterBase)->defaultPens[i];
+        CONST_STRPTR pref = muiGlobalInfo(obj)->mgi_Prefs->mui_pens[i];
+        struct MUI_PenSpec *spec = pref[0] ? (struct MUI_PenSpec *)pref
+            : &MUIMB(MUIMasterBase)->defaultPens[i];
         LONG pen;
 
         if (!spec->buf[0] &&
@@ -1423,6 +1433,20 @@ static __attribute__((noinline)) void InitRenderInfoPens(Object *obj, struct MUI
      * shine, by default: no pen of its own then) */
     mri->mri_Tail->ActivePen = MUI_ObtainPen(mri, (struct MUI_PenSpec *)
         muiGlobalInfo(obj)->mgi_Prefs->active_object_color, 0);
+    /* MUI 4 frame tints: TI= over the window background at VIS= percent */
+    for (i = 0; i < MUIV_Frame_Count; i++)
+    {
+        const struct MUI_FrameSpec_intern *fs =
+            &muiGlobalInfo(obj)->mgi_Prefs->frames[i];
+
+        mri->mri_Tail->FramePen[i] = fs->tint && fs->fade < 100
+            ? zune_obtain_rgb_pen(mri, mui4_blend(fs->tint & 0xffffff,
+                zune_pen_rgb(mri, mri->mri_PensStorage[MPEN_BACKGROUND]),
+                100 - fs->fade))
+            : -1;
+        if (mri->mri_Tail->FramePen[i] != -1)
+            mri->mri_Tail->AnyFramePen = 1;
+    }
 }
 
 /* Unlock the render info's public screen if it was locked, forget the
@@ -1581,6 +1605,19 @@ static void CleanupRenderInfoPens(struct MUI_RenderInfo *mri,
     if (mri->mri_Tail->ActivePen != -1)
         MUI_ReleasePen(mri, mri->mri_Tail->ActivePen);
     mri->mri_Tail->ActivePen = -1;
+    for (i = 0; i < MUIV_Frame_Count; i++)
+    {
+        if (mri->mri_Tail->FramePen[i] != -1)
+            MUI_ReleasePen(mri, mri->mri_Tail->FramePen[i]);
+        mri->mri_Tail->FramePen[i] = -1;
+    }
+    mri->mri_Tail->AnyFramePen = 0;
+    for (i = 0; i < -MUIV_Font_NegCount; i++)
+        if ((mri->mri_Tail->FontPenDone & (1UL << i))
+            && mri->mri_Tail->FontPen[i] != -1)
+            MUI_ReleasePen(mri, mri->mri_Tail->FontPen[i]);
+    mri->mri_Tail->FontPenDone = 0;
+    mri->mri_Tail->AnyFontPen = 0;
 }
 
 static void CloseRenderInfoFonts(struct MUI_RenderInfo *mri)
@@ -1741,6 +1778,8 @@ static void ChangeEvents(struct MUI_WindowData *data, ULONG new_events)
     }
 }
 
+static BOOL WindowZuneMenus(Object *oWin, struct MUI_WindowData *data,
+    struct Menu *menu);
 static __attribute__((noinline)) void CalcWindowPosition(Object *obj, struct MUI_WindowData *data,
     ULONG flags);
 static void CreateWindowScrollbars(Object *obj,
@@ -1814,6 +1853,8 @@ static void WindowArrowStop(Object *oWin, struct MUI_WindowData *data);
  * registration is not removed and Sleep count is not reset.
  */
 static void UndisplayWindow(Object *obj, struct MUI_WindowData *data);
+static void WindowZMenuClose(struct MUI_WindowData *data);
+static void FreeBackbuffer(struct MUI_WindowData *data);
 /* The index of obj in the cycle chain, -1 if it is not there (NULL never
  * is) */
 static LONG ChainIndex(struct MUI_WindowData *data, Object *obj);
@@ -2018,6 +2059,7 @@ static __attribute__((noinline)) BOOL DisplayWindow(Object *obj, struct MUI_Wind
             menu = MakeMenus(visinfo, data->wd_Menustrip);
         FreeVisualInfo(visinfo);
     }
+    data->wd_ZuneMenus = WindowZuneMenus(obj, data, menu);
 
     CreateWindowScrollbars(obj, data);
     altdims = data->wd_AltDim;
@@ -2109,7 +2151,7 @@ static __attribute__((noinline)) BOOL DisplayWindow(Object *obj, struct MUI_Wind
         (IPTR) ((buttons & MUIV_Window_Button_Iconify) != 0) ? TRUE : FALSE,
 #endif
         /* MUI 3.9 also traps the right button without a menu strip */
-        data->wd_NoMenus || !menu ?
+        data->wd_NoMenus || !menu || data->wd_ZuneMenus ?
         WA_RMBTrap :
         TAG_IGNORE, (IPTR) TRUE,
         WA_Gadgets, (IPTR) gadgets,
@@ -2191,6 +2233,7 @@ static void UndisplayWindow(Object *obj, struct MUI_WindowData *data)
         || (muiGlobalInfo(obj)->mgi_Prefs->window_position ==
             WINDOW_POSITION_SAVE_ON_EXIT));
 
+    WindowZMenuClose(data);
     if (prefssnap)
     {
         ZuneRememberWindowPosition(obj);
@@ -2206,6 +2249,7 @@ static void UndisplayWindow(Object *obj, struct MUI_WindowData *data)
         RemoveAppWindow(data->wd_AppWindow);
         data->wd_AppWindow = NULL;
     }
+    FreeBackbuffer(data);
     data->wd_RenderInfo.mri_Window = NULL;
     data->wd_RenderInfo.mri_VertProp = NULL;
     data->wd_RenderInfo.mri_HorizProp = NULL;
@@ -2780,6 +2824,85 @@ static __attribute__((noinline)) BOOL UpdatePointer(Object *oWin,
     return TRUE;
 }
 
+/* Hover (MUICFG_Background_Hover): an object that shows a hover
+ * background, a button (MADF2_HOVER) or a list (MADF2_HOVERROWS) */
+static BOOL HoverUnderCheck(Object *obj)
+{
+    struct MUI_AreaData *ad = muiAreaData(obj);
+
+    return (ad->mad_Flags2 & (MADF2_HOVER | MADF2_HOVERROWS))
+        && !(ad->mad_Flags & MADF_DISABLED);
+}
+
+/* Redraw obj for its hover state: a list redraws only its hovered row
+ * (x,y -1,-1 when it loses the hover) */
+static void RedrawHover(Object *obj, LONG x, LONG y)
+{
+    if (muiAreaData(obj)->mad_Flags2 & MADF2_HOVERROWS)
+        List_Hover(obj, x, y, TRUE);
+    else
+        MUI_Redraw(obj, MADF_DRAWOBJECT);
+}
+
+/* Make obj (or NULL) the window's mouse object. Only the old and the new
+ * object are redrawn, and only when the object changes; on the same list
+ * only the row may change. */
+static void SetMouseObject(struct MUI_WindowData *data, Object *obj,
+    LONG x, LONG y)
+{
+    Object *old = data->wd_MouseObject;
+
+    if (obj == old)
+    {
+        if (obj && (muiAreaData(obj)->mad_Flags2 & MADF2_HOVERROWS))
+            List_Hover(obj, x, y, TRUE);
+        return;
+    }
+    data->wd_MouseObject = obj;
+    if (old)
+    {
+        muiAreaData(old)->mad_Flags2 &= ~MADF2_HOVERED;
+        RedrawHover(old, -1, -1);
+    }
+    if (obj)
+    {
+        muiAreaData(obj)->mad_Flags2 |= MADF2_HOVERED;
+        RedrawHover(obj, x, y);
+    }
+}
+
+void ZuneWindowMouseObjectGone(Object *window, Object *obj)
+{
+    struct MUI_WindowData *data = muiWindowData(window);
+
+    muiAreaData(obj)->mad_Flags2 &= ~MADF2_HOVERED;
+    if (data->wd_MouseObject == obj)
+        data->wd_MouseObject = NULL;
+    if (muiAreaData(obj)->mad_Flags2 & MADF2_HOVERROWS)
+        List_Hover(obj, -1, -1, FALSE);
+}
+
+/* The mouse object from a pointer move, called only while a hover
+ * background is set. Not inlined: HandleInputEvent's frame is under
+ * every event's handlers. */
+static __attribute__((noinline)) void UpdateMouseObject(
+    struct MUI_WindowData *data, LONG x, LONG y)
+{
+    Object *cur = data->wd_MouseObject;
+
+    /* shortcut: while the pointer stays in the hovered object's box the
+     * tree is not walked, so a hover object nested in it is missed; walk
+     * every move if such nesting shows up */
+    if (cur && x >= _left(cur) && x <= _right(cur)
+        && y >= _top(cur) && y <= _bottom(cur))
+    {
+        SetMouseObject(data, cur, x, y);
+        return;
+    }
+    SetMouseObject(data, ObjectUnderPointer(data, data->wd_RootObject, x, y,
+        HoverUnderCheck), x, y);
+}
+
 /* The test for a context menu under the pointer (ObjectUnderPointer
  * has checked that the object is drawn): the same walk as for the help
  * bubble and the pointer shape, which before had a copy of its own */
@@ -2836,16 +2959,14 @@ static BOOL HandleDragging(Object *oWin, struct MUI_WindowData *data,
  * notifications may rebuild the menus), then the application and the
  * window MUIA_..._MenuAction and the application the item's ID. Not
  * inlined: the copy stays off HandleWindowEvent's frame. */
-static __attribute__((noinline)) void MenuPick(Object *oWin,
-    struct MUI_WindowData *data, UWORD code)
+static __attribute__((noinline)) void MenuItemPick(Object *oWin,
+    struct MenuItem *item)
 {
-    struct MenuItem *item, selected;
+    struct MenuItem selected;
     Object *item_obj, *app = NULL;
     IPTR udata = 0;
 
-    if (!data->wd_Menu || MENUNUM(code) == NOMENU || ITEMNUM(code) == NOITEM
-        || !(item = ItemAddress(data->wd_Menu, code))
-        || !(item_obj = (Object *) GTMENUITEM_USERDATA(item)))
+    if (!item || !(item_obj = (Object *) GTMENUITEM_USERDATA(item)))
         return;
     selected = *item;
     if (selected.Flags & CHECKIT)
@@ -2858,6 +2979,85 @@ static __attribute__((noinline)) void MenuPick(Object *oWin,
         set(oWin, MUIA_Window_MenuAction, udata);
         DoMethod(app, MUIM_Application_ReturnID, udata);
     }
+}
+
+static void MenuPick(Object *oWin, struct MUI_WindowData *data, UWORD code)
+{
+    if (data->wd_Menu && MENUNUM(code) != NOMENU && ITEMNUM(code) != NOITEM)
+        MenuItemPick(oWin, ItemAddress(data->wd_Menu, code));
+}
+
+/* MUI 4 and 5 pop a window's menu strip as their own menu when the skin
+ * sets menu art (zune_menu_art_set). Zune does the same through the
+ * Zmenu.mui module; without the module the strip stays an Intuition menu.
+ * menu: the strip the window has (or gets) */
+static BOOL WindowZuneMenus(Object *oWin, struct MUI_WindowData *data,
+    struct Menu *menu)
+{
+    Class *cl = NULL;
+
+    if (data->wd_NoMenus || !menu || !data->wd_Menustrip
+        || !zune_menu_art_set(muiGlobalInfo(oWin)->mgi_Prefs)
+        || !zune_module_get(ZMOD_MENU, &cl))
+        return FALSE;
+    zune_module_put(cl);
+    return TRUE;
+}
+
+/* The open Zune window menu, closed without a choice (window closing,
+ * hiding or going inactive) */
+static void WindowZMenuClose(struct MUI_WindowData *data)
+{
+    if (data->wd_ZMenu)
+    {
+        zune_close_menu(data->wd_ZMenu);
+        data->wd_ZMenu = NULL;
+    }
+}
+
+/* imsg: MOUSEBUTTONS or MOUSEMOVE. MENUDOWN outside any context-menu
+ * object opens the strip as a Zune menu bar; moves track it while open
+ * (MENUUP: WindowZMenuPick). Returns TRUE when it used the event. */
+static BOOL WindowZMenuEvent(Object *oWin, struct MUI_WindowData *data,
+    struct IntuiMessage *imsg)
+{
+    if (imsg->Class == IDCMP_MOUSEMOVE)
+    {
+        if (!data->wd_ZMenu)
+            return FALSE;
+        zune_mouse_update(data->wd_ZMenu, 0);
+        return TRUE;
+    }
+    if (imsg->Code == MENUDOWN)
+    {
+        struct NewMenu *newmenu = NULL;
+
+        if (!data->wd_ZuneMenus || data->wd_ZMenu || !data->wd_Menustrip
+            || ObjectUnderPointer(data, data->wd_RootObject, imsg->MouseX,
+                imsg->MouseY, ContextMenuUnderPointerCheck))
+            return FALSE;
+        get(data->wd_Menustrip, MUIA_Menuitem_NewMenu, &newmenu);
+        if (newmenu)
+            data->wd_ZMenu = zune_open_menu(data->wd_RenderInfo.mri_Window,
+                newmenu, data->wd_RootObject);
+        return data->wd_ZMenu != NULL;
+    }
+    return FALSE;
+}
+
+/* MENUUP while the Zune window menu is open, after the message was
+ * replied (a pick can close the window, as for IDCMP_MENUPICK). The
+ * item's object sits behind the item (GTMENUITEM_USERDATA): pick before
+ * the menu is freed, as zune_area_menu does; the field is cleared first
+ * for a pick that closes the window */
+static void WindowZMenuPick(Object *oWin, struct MUI_WindowData *data)
+{
+    struct ZMenu *zm = data->wd_ZMenu;
+    struct MenuItem *item = zune_leave_menu(zm);
+
+    data->wd_ZMenu = NULL;
+    MenuItemPick(oWin, item);
+    zune_close_menu(zm);
 }
 
 /* Reply to imsg if handled */
@@ -2960,6 +3160,8 @@ BOOL HandleWindowEvent(Object *oWin, struct MUI_WindowData *data,
 
     case IDCMP_INACTIVEWINDOW:
         KillHelpBubble(data, oWin, TRUE);
+        WindowZMenuClose(data);
+        SetMouseObject(data, NULL, 0, 0);
         if (data->wd_ActiveObject)
         {
             data->wd_OldActive = data->wd_ActiveObject;
@@ -3097,13 +3299,20 @@ BOOL HandleWindowEvent(Object *oWin, struct MUI_WindowData *data,
 
     case IDCMP_MOUSEBUTTONS:
         KillHelpBubble(data, oWin, TRUE);
-        is_handled = FALSE;
+        if (imsg->Code == MENUUP && data->wd_ZMenu)
+        {
+            ReplyMsg((struct Message *)imsg);
+            replied = TRUE;
+            WindowZMenuPick(oWin, data);
+        }
+        else
+            is_handled = WindowZMenuEvent(oWin, data, imsg);
         break;
 
 
     case IDCMP_MOUSEMOVE:
         KillHelpBubble(data, oWin, FALSE);
-        is_handled = FALSE;
+        is_handled = WindowZMenuEvent(oWin, data, imsg);
         break;
 
     default:
@@ -3658,13 +3867,16 @@ static void HandleInputEvent(Object *win, struct MUI_WindowData *data,
         iWin = event->IDCMPWindow;
         if (!UpdatePointer(win, data, event->MouseX, event->MouseY, &cursor))
             goto finished;
+        /* With no hover background (the default) this is the only cost */
+        if (*muiGlobalInfo(win)->mgi_Prefs->hover_background)
+            UpdateMouseObject(data, event->MouseX, event->MouseY);
 
         if (ObjectUnderPointer(data, data->wd_RootObject,
                 event->MouseX, event->MouseY, ContextMenuUnderPointerCheck))
         {
             AROS_ATOMIC_OR(iWin->Flags, WFLG_RMBTRAP);
         }
-        else if (!data->wd_NoMenus && data->wd_Menu)
+        else if (!data->wd_NoMenus && data->wd_Menu && !data->wd_ZuneMenus)
         {
             AROS_ATOMIC_AND(iWin->Flags, ~WFLG_RMBTRAP);
         }
@@ -4533,7 +4745,8 @@ IPTR Window__OM_SET(struct IClass *cl, Object *obj, struct opSet *msg)
             data->wd_NoMenus = (BOOL) tag->ti_Data;
             if (data->wd_RenderInfo.mri_Window)
             {
-                if (data->wd_NoMenus || !data->wd_Menu)
+                data->wd_ZuneMenus = WindowZuneMenus(obj, data, data->wd_Menu);
+                if (data->wd_NoMenus || !data->wd_Menu || data->wd_ZuneMenus)
                     AROS_ATOMIC_OR(data->wd_RenderInfo.mri_Window->Flags, WFLG_RMBTRAP);
                 else
                     AROS_ATOMIC_AND(data->wd_RenderInfo.mri_Window->Flags, ~WFLG_RMBTRAP);
@@ -4636,6 +4849,9 @@ IPTR Window__OM_GET(struct IClass *cl, Object *obj, struct opGet *msg)
     {
     case MUIA_WindowObject:
         v = (IPTR)obj;
+        break;
+    case MUIA_Window_MouseObject:
+        v = (IPTR)data->wd_MouseObject;
         break;
     case MUIA_Window_Menustrip:
         v = (IPTR)(data->wd_ChildMenustrip ? data->wd_ChildMenustrip
@@ -5047,35 +5263,78 @@ static void WindowMinMax(Object *obj, struct MUI_WindowData *data)
 }
 
 
-/* Initialize a buffer RastPort and assign its bitmap only if a buffer
- * bitmap already exists. Bitmap allocation code is disabled. Borrow
- * instance state and return no status; this helper does not currently
- * enable buffering by itself.
+/* Free the window's back buffer bitmap, if any. Drawing must have stopped
+ * (closing, or before a new buffer is installed). */
+static void FreeBackbuffer(struct MUI_WindowData *data)
+{
+    if (data->wd_RenderInfo.mri_BufferBM)
+    {
+        struct Layer *l = data->wd_RenderInfo.mri_Tail->BufferRP.Layer;
+
+        WaitBlit();
+        if (l)
+        {
+            struct Layer_Info *li = l->LayerInfo;
+
+            DeleteLayer(0, l);
+            DisposeLayerInfo(li);
+            data->wd_RenderInfo.mri_Tail->BufferRP.Layer = NULL;
+        }
+        FreeBitMap(data->wd_RenderInfo.mri_BufferBM);
+        data->wd_RenderInfo.mri_BufferBM = NULL;
+    }
+}
+
+/* With the Buffered window setting on, allocate an off-screen bitmap the
+ * objects draw into; MUI_Redraw blits each drawn object to the window, so
+ * a redraw never shows its intermediate background fill. The bitmap is
+ * the screen's size, so a window resize never outgrows it. Without the
+ * setting, or when the bitmap cannot be allocated, drawing goes straight
+ * to the window as before.
  */
 static void InstallBackbuffer(struct IClass *cl, Object *obj)
 {
     struct MUI_WindowData *data = INST_DATA(cl, obj);
-#if 0
     struct Window *win = data->wd_RenderInfo.mri_Window;
 
+    FreeBackbuffer(data);
+    if (!win || !data->wd_RenderInfo.mri_Tail
+        || !muiGlobalInfo(obj)->mgi_Prefs->window_buffered)
+        return;
+
     data->wd_RenderInfo.mri_BufferBM =
-        AllocBitMap(win->Width, win->Height, win->RPort->BitMap->Depth,
-        0, win->RPort->BitMap);
-#endif
+        AllocBitMap(MAX(win->Width, win->WScreen->Width),
+        MAX(win->Height, win->WScreen->Height),
+        GetBitMapAttr(win->RPort->BitMap, BMA_DEPTH), 0, win->RPort->BitMap);
     if (data->wd_RenderInfo.mri_BufferBM)
     {
-/*        D(bug("install_backbuffer : allocated bitmap %dx%dx%d " */
-/*            "with friend %p\n", */
-/*            win->Width, win->Height, win->RPort->BitMap->Depth, */
-/*            win->RPort->BitMap)); */
-        InitRastPort(&data->wd_RenderInfo.mri_Tail->BufferRP);
-        data->wd_RenderInfo.mri_Tail->BufferRP.BitMap =
-            data->wd_RenderInfo.mri_BufferBM;
+        struct RastPort *rp = &data->wd_RenderInfo.mri_Tail->BufferRP;
+        struct Layer_Info *li = NewLayerInfo();
+        struct Layer *l = NULL;
+
+        InitRastPort(rp);
+        rp->BitMap = data->wd_RenderInfo.mri_BufferBM;
+        /* A layer over the whole bitmap clips buffer drawing to the bitmap
+         * and to the MUI clip stack (ZuneAddClipRegion installs each region
+         * here as well): a layerless RastPort clips nothing, so scrolled
+         * virtgroup children wrote past the bitmap (audit R1) */
+        if (li)
+            l = CreateUpfrontLayer(li, rp->BitMap, 0, 0,
+                GetBitMapAttr(rp->BitMap, BMA_WIDTH) - 1,
+                GetBitMapAttr(rp->BitMap, BMA_HEIGHT) - 1, LAYERSIMPLE, NULL);
+        if (!l)
+        {
+            /* Unclipped buffer is unsafe: draw to the window instead */
+            if (li)
+                DisposeLayerInfo(li);
+            FreeBitMap(data->wd_RenderInfo.mri_BufferBM);
+            data->wd_RenderInfo.mri_BufferBM = NULL;
+            return;
+        }
+        rp->Layer = l;
     }
 }
 
-/* (DeinstallBackbuffer is gone: no buffer bitmap is ever allocated, see
- * InstallBackbuffer above, so there was never one to free at closing) */
 /*
  * Called after window is opened or resized.
  * An expose event is already queued, it will trigger
@@ -6430,6 +6689,7 @@ IPTR Window__MUIM_UpdateMenu(struct IClass *cl, Object *obj, Msg msg)
                 GetVisualInfoA(data->wd_RenderInfo.mri_Screen, NULL)))
         {
             win = data->wd_RenderInfo.mri_Window;
+            WindowZMenuClose(data);     /* its items die with the strip */
             ClearMenuStrip(win);
             if (data->wd_Menu)
             {
@@ -6443,6 +6703,11 @@ IPTR Window__MUIM_UpdateMenu(struct IClass *cl, Object *obj, Msg msg)
                 SetMenuStrip(win, menu);
             }
             FreeVisualInfo(visinfo);
+            data->wd_ZuneMenus = WindowZuneMenus(obj, data, data->wd_Menu);
+            if (data->wd_NoMenus || !data->wd_Menu || data->wd_ZuneMenus)
+                AROS_ATOMIC_OR(win->Flags, WFLG_RMBTRAP);
+            else
+                AROS_ATOMIC_AND(win->Flags, ~WFLG_RMBTRAP);
         }
     }
 

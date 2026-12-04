@@ -642,7 +642,12 @@ struct MUI_AlphaData
 #define MUII_PageBack          40UL
 #define MUII_ReadListBack      41UL
 #define MUII_PopFont           42UL
-#define MUII_Count             43UL
+/* MUI 4 prefs items 0x99/0x9a; numbers are OpenMUI's own */
+#define MUII_GaugeFull         43UL
+#define MUII_GaugeEmpty        44UL
+#define MUII_MenuBack          45UL
+#define MUII_MenuActiveBack    46UL
+#define MUII_Count             47UL
 
 /* direct colors and combinations */
 #define MUII_BACKGROUND        128UL

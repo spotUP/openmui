@@ -136,6 +136,15 @@
 #define MUICFG_Dragndrop_Look           0x94    /* ULONG, solid, ghosted on obj (def), ... */
 #define MUICFG_Background_Page          0x95
 #define MUICFG_Background_ReadList      0x96
+#define MUICFG_Background_GaugeFull     0x99 /* MUI 4 */
+#define MUICFG_Background_GaugeEmpty    0x9a /* MUI 4 */
+#define MUICFG_Image_PopFont            0x9d /* MUI 4 */
+#define MUICFG_Background_MenuActive    0xca /* MUI 4 */
+#define MUICFG_Frame_Menu               0xcb /* MUI 4 */
+#define MUICFG_Background_Menu          0xd3 /* MUI 4 */
+#define MUICFG_Frame_Register           0xeb /* MUI 4 */
+#define MUICFG_Frame_ListCursor         0xf3 /* MUI 4 */
+#define MUICFG_Frame_RegisterTab        0xfc /* MUI 4 */
 #define MUICFG_String_Cursor            0x400
 #define MUICFG_String_MarkedBackground  0x401
 #define MUICFG_String_MarkedText        0x402
@@ -148,6 +157,22 @@
 #define MUICFG_WindowPos                0x509
 #define MUICFG_Window_Buttons           0x50a
 #define MUICFG_Frame_Thickness          0x50b   /* ULONG, auto = 0 (def), thick, thin; Zune's own id, MUI's is unknown */
+/* the MUI pens, in MPEN_* order: penspecs, "" (def) = the screen's; Zune's own ids */
+#define MUICFG_Pen_Shine                0x50c
+#define MUICFG_Pen_Halfshine            0x50d
+#define MUICFG_Pen_Background           0x50e
+#define MUICFG_Pen_Halfshadow           0x50f
+#define MUICFG_Pen_Shadow               0x510
+#define MUICFG_Pen_Text                 0x511
+#define MUICFG_Pen_Fill                 0x512
+#define MUICFG_Pen_Mark                 0x513
+/* OpenMUI: BOOL, draw windows into an off-screen buffer (default off) */
+#define MUICFG_Window_Buffered          0x515
+/* string: a theme, ENV:OpenMUI/Themes/<name>.prefs under the global
+ * settings; "" (def) = none, the stock look. 0x514 and 0x515 are taken
+ * by other changes in review. Zune's own id */
+#define MUICFG_Theme                    0x516
+#define MUICFG_Background_Hover         0x517   /* imspec, "" = no hover (def); Zune's own id */
 
 #define MUICFG_CustomFrame_1            0x600
 #define MUICFG_CustomFrame_2            0x601

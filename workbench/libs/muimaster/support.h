@@ -83,7 +83,19 @@ void zune_window_handler_events(Object *window,
 void ZuneUnwatchWindow(Object *window, struct ZuneWindowGuard *guard);
 
 void ZuneResetWindowPointer(Object *window);
+/* Hover (MUICFG_Background_Hover): obj stops being the window's mouse
+ * object (hidden); List_Hover moves a list's hovered row to the row at
+ * x,y (-1,-1 for none), redrawing the two rows when draw is set */
+void ZuneWindowMouseObjectGone(Object *window, Object *obj);
+void List_Hover(Object *obj, LONG x, LONG y, BOOL draw);
 IPTR DoLayoutMethod(Object *obj);
+/* Back buffer (MUICFG_Window_Buffered): copy a rectangle drawn outside
+ * MUI_Redraw from the buffer to the window, or (to_window FALSE) copy what
+ * Intuition drew straight into the window back into the buffer, so later
+ * blits of an enclosing object keep it. No-op without a buffer. */
+struct MUI_RenderInfo;
+void ZuneBufferSync(struct MUI_RenderInfo *mri, LONG left, LONG top,
+    LONG width, LONG height, BOOL to_window);
 /* Unsigned 64-by-32-bit division (d != 0), quotient returned, remainder
  * stored when rem is not NULL. Numeric, Prop and String need nothing
  * wider; libgcc's general 64-by-64 __udivdi3/__umoddi3 are 3 KB. */

@@ -69,6 +69,9 @@ APTR ZuneAddClipRegion(struct MUI_RenderInfo *mri, struct Region *r)
         LockLayerInfo(&w->WScreen->LayerInfo);
 
     result = InstallClipRegion(l, r);
+    /* The back buffer has its own layer: clip buffered drawing too (R1) */
+    if (w != NULL && mri->mri_BufferBM && mri->mri_Tail->BufferRP.Layer)
+        InstallClipRegion(mri->mri_Tail->BufferRP.Layer, r);
 
     if (refreshmode)
         BeginRefresh(w);

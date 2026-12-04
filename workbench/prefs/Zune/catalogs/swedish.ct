@@ -917,3 +917,50 @@ MSG_PROGRAM_REMOVE
 _Ta bort
 ; _Remove
 ;
+MSG_MUI_PENS
+MUI-pennor
+; MUI Pens
+;
+MSG_SHINE
+Ljus
+; Shine
+;
+MSG_HALF_SHINE
+Halvljus
+; Half Shine
+;
+MSG_HALF_SHADOW
+Halvskugga
+; Half Shadow
+;
+MSG_SHADOW
+Skugga
+; Shadow
+;
+MSG_FILL
+Fyllning
+; Fill
+;
+MSG_MARK
+Markering
+; Mark
+;
+MSG_THEME
+Tema
+; Theme
+;
+MSG_THEME_NAME
+_Tema
+; _Theme
+;
+MSG_THEME_STOCK
+OpenMUI som standard
+; Stock OpenMUI
+;
+MSG_THEME_HELP
+Ett tema från ENV:OpenMUI/Themes under dina egna inställningar.\nDet du själv ställer in vinner över temat.
+; A theme from ENV:OpenMUI/Themes under your own settings.\nWhat you set yourself wins over the theme.
+MSG_BACKGROUND_HOVER
+Bakgrund under\npekaren:
+; Background under\nthe pointer:
+;

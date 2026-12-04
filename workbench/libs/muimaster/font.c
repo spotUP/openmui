@@ -13,6 +13,7 @@
 #include "muimaster_intern.h"
 #include "font.h"
 #include "prefs.h"
+#include "mui4spec.h"
 
 /*  #define MYDEBUG 1 */
 #include "debug.h"
@@ -123,6 +124,17 @@ struct TextFont *zune_font_get(Object *obj, IPTR font)
         if (!name)
             name = mgi->mgi_Prefs->fonts[-preset];
         D(bug("zune_font_get : preset=%d, name=%s\n", preset, name));
+        /* the MUI 4 text colour, also for a colour-only spec "/c88b2d3" */
+        if (!(mri->mri_Tail->FontPenDone & (1UL << -preset)))
+        {
+            long rgb = name ? mui4_font_color(name) : -1;
+
+            mri->mri_Tail->FontPen[-preset] =
+                rgb < 0 ? -1 : zune_obtain_rgb_pen(mri, rgb);
+            mri->mri_Tail->FontPenDone |= 1UL << -preset;
+            if (mri->mri_Tail->FontPen[-preset] != -1)
+                mri->mri_Tail->AnyFontPen = 1;
+        }
         if (name != NULL && name[0] != 0)
         {
             struct TextAttr ta;
@@ -132,6 +144,7 @@ struct TextFont *zune_font_get(Object *obj, IPTR font)
                 LONG size = 8;
 
                 strcpy(ta.ta_Name, name);
+                mui4_font_cut(ta.ta_Name);
                 p = FilePart(ta.ta_Name);
                 if (StrToLong(p, &size) <= 0 || size < 1 || size > 65535)
                     size = 8;
@@ -142,7 +155,9 @@ struct TextFont *zune_font_get(Object *obj, IPTR font)
                 if ((p = PathPart(ta.ta_Name)))
                     strcpy(p, ".font");
                 D(bug("zune_font_get : OpenDiskFont(%s)\n", ta.ta_Name));
-                mri->mri_Fonts[-preset] = zune_open_font(&ta);
+                /* a MUI 4 spec with no font name left ".font": unset */
+                if (ta.ta_Name[0] != '.')
+                    mri->mri_Fonts[-preset] = zune_open_font(&ta);
 
                 FreeVec(ta.ta_Name);
             }
@@ -192,4 +207,26 @@ struct TextFont *zune_font_get(Object *obj, IPTR font)
         return mri->mri_Fonts[-preset];
     }
     return (struct TextFont *)font;
+}
+
+/* The pen of the MUI 4 text colour of the object's font preset, -1 when
+ * the font spec names none. Presets, not TextFonts: OpenFont shares one
+ * TextFont between presets of the same name and size. */
+LONG zune_font_pen(Object *obj)
+{
+    struct MUI_RenderInfo *mri = muiRenderInfo(obj);
+    SIPTR preset = MUIV_Font_Inherit;
+    Object *o;
+
+    /* no font of this window names a colour: skip the parent walk */
+    if (!mri || !mri->mri_Tail || !mri->mri_Tail->AnyFontPen)
+        return -1;
+    for (o = obj; o && preset == (SIPTR)MUIV_Font_Inherit; o = _parent(o))
+        preset = (SIPTR)muiAreaData(o)->mad_FontPreset;
+    if (preset == (SIPTR)MUIV_Font_Inherit)
+        preset = MUIV_Font_Normal;
+    if (preset > 0 || preset <= (SIPTR)MUIV_Font_NegCount
+        || !(mri->mri_Tail->FontPenDone & (1UL << -preset)))
+        return -1;
+    return mri->mri_Tail->FontPen[-preset];
 }

@@ -67,7 +67,7 @@ IPTR zune_area_menu(Object *obj, struct IntuiMessage *imsg)
             {
                 if (x->ContextZMenu)
                     zune_close_menu(x->ContextZMenu);
-                x->ContextZMenu = zune_open_menu(_window(obj), newmenu);
+                x->ContextZMenu = zune_open_menu(_window(obj), newmenu, obj);
             }
             areamenu_events(obj, live, live->ehn.ehn_Events
                 | IDCMP_MOUSEMOVE);

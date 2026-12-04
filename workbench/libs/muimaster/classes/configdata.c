@@ -26,6 +26,7 @@
 #include "support.h"
 #include "prefs.h"
 #include "imspec.h"
+#include "mui4spec.h"
 #include "modules.h"
 #include "classes/configdata_private.h"
 
@@ -46,6 +47,7 @@ struct cfg_global
     LONG users;                 /* its applications, and 1 while current */
     Object *ds;                 /* the file's records: a Dataspace */
     LONG stamp[5];              /* the file's date, size and key */
+    LONG theme[5];              /* the same of its theme file (cfg_theme) */
     struct ZunePrefsNew prefs;  /* built from the records alone */
 };
 static struct cfg_global *cfg_glob;     /* the current one, or NULL */
@@ -155,9 +157,16 @@ const static struct spec_cfg DefImspecValues[] =
     { MUII_TapeDown,      MUICFG_Image_TapeDown,        "1:23" },
     { MUII_PageBack,      MUICFG_Background_Page,       "0:128" },
     { MUII_ReadListBack,  MUICFG_Background_ReadList,   "0:128" },
-    /* MUI 3.9 draws the font popup like the popup arrow and has no
-     * setting of its own for it (tests/native/imgspec.c) */
-    { MUII_PopFont,       MUICFG_Image_PopUp,           "1:7" },
+    /* MUI 4 has a setting for the font popup; MUI 3.9 has none and draws
+     * it like the popup arrow (tests/native/imgspec.c), see init_imspecs */
+    { MUII_PopFont,       MUICFG_Image_PopFont,         "1:7" },
+    /* MUI 4 gauge images; the defaults draw the MUI 3.9 gauge */
+    { MUII_GaugeFull,     MUICFG_Background_GaugeFull,  "0:131" },
+    { MUII_GaugeEmpty,    MUICFG_Background_GaugeEmpty, "0:128" },
+    /* MUI 4 menu (cycle popup) backgrounds; the defaults are the stock
+     * look: popup background and fill pen */
+    { MUII_MenuBack,      MUICFG_Background_Menu,       "0:130" },
+    { MUII_MenuActiveBack, MUICFG_Background_MenuActive, "2:m6" },
     { 0,                  0,                            NULL },
 };
 
@@ -173,6 +182,8 @@ static void init_imspecs(struct IClass *cl, Object *obj,
         const struct spec_cfg *img = DefImspecValues + i;
 
         imspec = cfg_get(cl, obj, img->cfgid);
+        if (!imspec && img->cfgid == MUICFG_Image_PopFont)
+            imspec = cfg_get(cl, obj, MUICFG_Image_PopUp);
         if (!imspec)
             imspec = img->defspec;
 /*          D(bug("init_imspecs: %ld %lx %s ...\n", img->muiv, img->cfgid, imspec)); */
@@ -206,6 +217,11 @@ const static struct spec_cfg DefFramespecValues[] =
     { MUIV_Frame_Slider,      MUICFG_Frame_Slider,      "400000" }, /* slider container         */
     { MUIV_Frame_Knob,        MUICFG_Frame_Knob,        "202200" }, /* slider knob              */
     { MUIV_Frame_Drag,        MUICFG_Frame_Drag,        "300000" }, /* dnd frame                */
+    /* MUI 4 picture frames: drawn only when the skin sets a picture */
+    { MUIV_Frame_Menu,        MUICFG_Frame_Menu,        "000000" },
+    { MUIV_Frame_Register,    MUICFG_Frame_Register,    "000000" },
+    { MUIV_Frame_RegisterTab, MUICFG_Frame_RegisterTab, "000000" },
+    { MUIV_Frame_ListCursor,  MUICFG_Frame_ListCursor,  "000000" },
     { -1,                     -1,                       NULL     },
 };
 
@@ -221,10 +237,55 @@ static void init_framespecs(struct IClass *cl, Object *obj,
         const struct spec_cfg *fcfg = DefFramespecValues + i;
 
         framespec = cfg_get(cl, obj, fcfg->cfgid);
-        if (!framespec)
-            framespec = fcfg->defspec;
-        zune_frame_spec_to_intern(framespec,
-            &data->prefs->frames[fcfg->muiv]);
+        /* A spec this parser rejects (a MUI 4 picture frame
+         * ":02264:x/Button.png") would leave the cleared prefs at type 0,
+         * no frame at all: draw the default frame instead. */
+        if (!framespec || !zune_frame_spec_to_intern(framespec,
+            &data->prefs->frames[fcfg->muiv]))
+            zune_frame_spec_to_intern(fcfg->defspec,
+                &data->prefs->frames[fcfg->muiv]);
+    }
+}
+
+/* MUI 4 picture frames (":02264:FlatPapillon/Button.png") have no frame
+ * type of their own here: give each image a free custom frame slot, which
+ * load_custom_frame() turns into a 9-slice frame per window. Runs after
+ * the custom frame slots are read, so it only takes slots left empty. */
+static void init_picture_frames(struct IClass *cl, Object *obj,
+    struct MUI_ConfigdataData *data)
+{
+    CONST_STRPTR *slots = &data->prefs->customframe_config_1;
+    int i, n;
+
+    for (i = 0; DefFramespecValues[i].defspec; i++)
+    {
+        const struct spec_cfg *fcfg = DefFramespecValues + i;
+        CONST_STRPTR spec = cfg_get(cl, obj, fcfg->cfgid);
+        struct MUI_FrameSpec_intern *fs = &data->prefs->frames[fcfg->muiv];
+        unsigned char v[5];
+        int off, len;
+
+        if (!spec || !(off = mui4_picture_frame(spec, v)))
+            continue;
+        len = mui4_spec_len(spec);
+        /* same image as an earlier frame: share its slot */
+        for (n = 0; n < 16; n++)
+            if (slots[n] && slots[n][0] == ':'
+                && mui4_spec_len(slots[n]) == len
+                && !strncmp(slots[n] + off, spec + off, len - off))
+                break;
+        if (n == 16)
+            for (n = 0; n < 16 && slots[n]; n++)
+                ;
+        if (n == 16)
+            continue; /* all slots used: keep the default frame */
+        slots[n] = spec;
+        fs->type = FST_CUSTOM1 + n;
+        fs->state = v[0];
+        fs->innerLeft = v[1];
+        fs->innerRight = v[2];
+        fs->innerTop = v[3];
+        fs->innerBottom = v[4];
     }
 }
 
@@ -258,6 +319,7 @@ const static struct def_ulval DefULValues[] = {
      * covered contents of applications that draw outside MUIM_Draw
      * (AmiPG_MUI's keyboard) and repaints slower */
     PREF_DEFAULT(MUICFG_Window_Refresh, WINDOW_REFRESH_SMART, window_refresh),
+    PREF_DEFAULT(MUICFG_Window_Buffered, FALSE, window_buffered),
     PREF_DEFAULT(MUICFG_Radio_HSpacing, 4, radiobutton_hspacing),
     PREF_DEFAULT(MUICFG_Radio_VSpacing, 1, radiobutton_vspacing),
     PREF_DEFAULT(MUICFG_Group_HSpacing, 6, group_hspacing),
@@ -328,6 +390,16 @@ const static struct def_strval DefStrValues[] = {
     {MUICFG_String_MarkedBackground, FIELD(string_bg_marked), "m6"},
     {MUICFG_String_MarkedText, FIELD(string_text_marked), "m0"},
     {MUICFG_ActiveObject_Color, FIELD(active_object_color), "m0"},
+    {MUICFG_Pen_Shine, FIELD(mui_pens[MPEN_SHINE]), ""},
+    {MUICFG_Pen_Halfshine, FIELD(mui_pens[MPEN_HALFSHINE]), ""},
+    {MUICFG_Pen_Background, FIELD(mui_pens[MPEN_BACKGROUND]), ""},
+    {MUICFG_Pen_Halfshadow, FIELD(mui_pens[MPEN_HALFSHADOW]), ""},
+    {MUICFG_Pen_Shadow, FIELD(mui_pens[MPEN_SHADOW]), ""},
+    {MUICFG_Pen_Text, FIELD(mui_pens[MPEN_TEXT]), ""},
+    {MUICFG_Pen_Fill, FIELD(mui_pens[MPEN_FILL]), ""},
+    {MUICFG_Pen_Mark, FIELD(mui_pens[MPEN_MARK]), ""},
+    {MUICFG_Theme, NOFIELD, ""},
+    {MUICFG_Background_Hover, FIELD(hover_background), ""},
     {MUICFG_Keyboard_Press, FIELD(muikeys[MUIKEY_PRESS]) | KEYFIELD, "-upstroke return"},
     {MUICFG_Keyboard_Toggle, FIELD(muikeys[MUIKEY_TOGGLE]) | KEYFIELD, "-repeat space"},
     {MUICFG_Keyboard_Up, FIELD(muikeys[MUIKEY_UP]) | KEYFIELD, "-repeat up"},
@@ -610,10 +682,11 @@ static inline __attribute__((always_inline)) BOOL cfg_plain(
         && !strcmp(cl->cl_Super->cl_ID, MUIC_Dataspace);
 }
 
-/* The date, size and key of ENV:OpenMUI/global.prefs; FALSE without it */
+/* The date, size and key of a settings file (open, or by name); FALSE
+ * without it */
 #define CFG_GLOBAL "ENV:OpenMUI/global.prefs"
 static __attribute__((noinline)) BOOL cfg_stamp(LONG *stamp,
-    struct IFFHandle *iff)
+    struct IFFHandle *iff, CONST_STRPTR name)
 {
     BPTR fh = iff ? (BPTR)iff->iff_Stream : 0;  /* open, or by name */
     UBYTE room[sizeof(struct FileInfoBlock) + 2];
@@ -621,7 +694,7 @@ static __attribute__((noinline)) BOOL cfg_stamp(LONG *stamp,
     BPTR lock = 0;
     BOOL ok;
 
-    if (!fh && !(lock = Lock(CFG_GLOBAL, SHARED_LOCK)))
+    if (!fh && !(lock = Lock(name, SHARED_LOCK)))
         return FALSE;
     if ((ok = fh ? ExamineFH(fh, fib) : Examine(lock, fib)))
     {
@@ -634,6 +707,44 @@ static __attribute__((noinline)) BOOL cfg_stamp(LONG *stamp,
     if (lock)
         UnLock(lock);
     return ok;
+}
+
+/* The theme the settings in ds name (MUICFG_Theme; "" is none, the
+ * stock look): ENV:OpenMUI/Themes/<name>.prefs, an ordinary settings
+ * file. With apply its records go under ds's, where ds has none of that
+ * id, so the user's own settings win over the theme's. TRUE if stamp
+ * (zeros: no theme file; NULL: not kept) is still the theme file's;
+ * with apply it is made so. Only an application's settings get a theme: the
+ * preferences program's own Configdata (no application) never does, so
+ * it never saves a theme's values as the user's. cl: the Dataspace
+ * class. Out of line: OM_NEW's frame. */
+static __attribute__((noinline)) BOOL cfg_theme(struct IClass *cl,
+    Object *ds, LONG *stamp, BOOL apply)
+{
+    char filename[224];
+    LONG now[5] = {0};
+    CONST_STRPTR name = zune_dataspace_get(cl, ds, MUICFG_Theme);
+    Object *theme;
+    BOOL same;
+
+    if (name && *name)
+    {
+        snprintf(filename, sizeof(filename),
+            "ENV:OpenMUI/Themes/%s.prefs", name);
+        cfg_stamp(now, NULL, filename);
+        if (apply && (theme = MUI_NewObject(MUIC_Dataspace, TAG_DONE)))
+        {
+            if (prefs_read(theme, filename, FALSE))
+                zune_dataspace_underlay(cl, ds, theme);
+            MUI_DisposeObject(theme);
+        }
+    }
+    if (!stamp)
+        return TRUE;
+    same = !memcmp(now, stamp, sizeof(now));
+    if (apply)
+        memcpy(stamp, now, sizeof(now));
+    return same;
 }
 
 /* The shared global settings for this application (data->glob, and
@@ -650,7 +761,7 @@ static __attribute__((noinline)) BOOL cfg_attach(struct IClass *cl,
 
     if (cfg_glob)
     {
-        have = cfg_stamp(stamp, NULL);
+        have = cfg_stamp(stamp, NULL, CFG_GLOBAL);
         Forbid();
         if ((g = cfg_glob) && have
             && !memcmp(g->stamp, stamp, sizeof(stamp)))
@@ -664,6 +775,19 @@ static __attribute__((noinline)) BOOL cfg_attach(struct IClass *cl,
         cfg_release(old);
         if (!have)
             return FALSE;
+        /* its theme file rewritten (or another one there): read anew.
+         * (outside Forbid: a file system call; g is held) */
+        if (g && !cfg_theme(cl->cl_Super, g->ds, g->theme, FALSE))
+        {
+            Forbid();
+            if ((old = cfg_glob) == g)
+                cfg_glob = NULL;
+            Permit();
+            if (old == g)
+                cfg_release(g);     /* as the current one */
+            cfg_release(g);         /* ours */
+            g = NULL;
+        }
     }
     if (!g)
     {
@@ -683,6 +807,7 @@ static __attribute__((noinline)) BOOL cfg_attach(struct IClass *cl,
             cfg_release(g);
             return FALSE;
         }
+        cfg_theme(cl->cl_Super, g->ds, g->theme, TRUE);
         data->glob = g;
         data->prefs = &g->prefs;
         data->loaded = TRUE;
@@ -775,6 +900,8 @@ static __attribute__((noinline)) BOOL cfg_load(struct IClass *cl,
         && (cfg_read(obj, res, data->appbase)
             || cfg_read(obj, res | CFG_ARC, data->appbase)))
         loaded = TRUE;
+    if (loaded && data->app)
+        cfg_theme(cl->cl_Super, obj, NULL, TRUE);
     return data->loaded = loaded;
 }
 
@@ -828,6 +955,7 @@ static __attribute__((noinline)) void cfg_build(struct IClass *cl,
     for (i = 0; i < 16; i++)
         (&data->prefs->customframe_config_1)[i] =
             cfg_get(cl, obj, MUICFG_CustomFrame_1 + i);
+    init_picture_frames(cl, obj, data);
 
     /*---------- Special ----------*/
     /* all taken care of in frames and images */
@@ -1320,7 +1448,7 @@ static __attribute__((noinline)) IPTR cfg_records(struct IClass *cl,
         if (data->unshared == CFG_LOADING)
         {
             cfg_stamp(data->glob->stamp,
-                ((struct MUIP_Dataspace_ReadIFF *)msg)->handle);
+                ((struct MUIP_Dataspace_ReadIFF *)msg)->handle, NULL);
             return DoMethodA(data->glob->ds, msg);
         }
         if (!data->unshared)

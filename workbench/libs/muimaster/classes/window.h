@@ -372,6 +372,17 @@ struct MUI_RenderInfoTail
     struct Region *rArray[MRI_RARRAY_SIZE]; /* AddClipping/AddClipRegion */
     struct RastPort BufferRP;               /* with mri_BufferBM */
     struct dt_frame_image *FrameImage[16];
+    /* MUI 4 font text colours ("/cRRGGBB"), per font preset: looked up
+     * by zune_font_get when bit -preset of FontPenDone is clear, -1 when
+     * the font names none; released with the window's pens */
+    LONG FontPen[-MUIV_Font_NegCount];
+    ULONG FontPenDone;
+    /* MUI 4 frame tints (TI=, VIS=) per configured frame, -1 untinted */
+    LONG FramePen[24];  /* MUIV_Frame_Count, asserted in area.c */
+    /* set up once per window so programs without MUI 4 art skip the
+     * lookups: some FramePen is not -1; some FontPen is not -1 */
+    UBYTE AnyFramePen;
+    UBYTE AnyFontPen;
     LONG ActivePen;     /* the settings' colour of the active object
                          * (Navigation page), a MUI_ObtainPen token or -1 */
 };

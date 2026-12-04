@@ -8,6 +8,45 @@ OpenMUI is not MUI and is not affiliated with MUI's authors.
 
 ## Unreleased
 
+- MorphOS MUI 4 prefs files load (spotUP; values checked against Simply Black
+  by Jambalah). Gradients `7:1|rRRGGBB|rRRGGBB|H` draw with the first and
+  last stop; frame tint and opacity (`TI=`, `VIS=`), rounded backgrounds
+  (`BR=`) and font colour, shadow and style fields are read and ignored, so
+  the rest of each setting still applies. Picture frames and MorphOS-only
+  images keep the default frame or background. Setting 0x9d sets the font
+  popup image; without it the popup arrow is used as before. Self-check:
+  `tests/check_mui4_specs.py`.
+
+- Themes (spotUP). The System page of the settings has a Theme cycle: Stock
+  OpenMUI, or any settings file in ENV:OpenMUI/Themes by its name. A chosen
+  theme lies under the global settings, and each application's own settings
+  stay on top, so anything the user set still wins; the theme only fills
+  what nobody set. It is read again when the theme file changes. The
+  settings editor's Load and Save never mix the theme in. Unset (the
+  default), nothing changes. OpenMUI's own setting id 0x516.
+- The active object's outline follows a rounded frame (type B): drawn by the
+  round frame module one pixel outside the frame with its radius + 1, in the
+  colour of the active object (spotUP). Before, it was a square around the
+  rounded corners. Going inactive, such an object is redrawn once, so the
+  corners inside its box get the parent's background back. Every other
+  frame keeps the square outline and its erase.
+- Hover background: a button (RelVerify or Toggle, with its own
+  background) and a list row under the pointer can show a background of
+  their own, set in the settings, Buttons page (spotUP). Off by default:
+  unset, nothing is tracked and the look is as before. On, only the object
+  or row the pointer leaves and the one it enters are redrawn.
+  `MUIA_Window_MouseObject` now returns the hovered object. OpenMUI's own
+  setting id 0x517.
+- The MUI pens (shine, half shine, background, half shadow, shadow, text,
+  fill, mark) can be set in the settings, Special page (spotUP). Unset, each
+  is the screen's pen as before; set, a dark theme on a plain Workbench
+  screen no longer draws black text. OpenMUI's own setting ids 0x50c-0x513;
+  MUI 3.8 has none there.
+- Installer: a class of the same version left by an earlier OpenMUI or Zune68
+  is now updated (the old file goes to the backup). Before, it was kept as
+  the user's own, so older builds stayed. Same-version classes from anyone
+  else are still kept. OpenMUISwitch 1.4.
+
 ## 1.1b1 (2026-11-26)
 
 ### Added
