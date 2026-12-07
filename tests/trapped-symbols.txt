@@ -309,6 +309,7 @@ _zune_gradient_string_to_intern
 _zune_imspec_cleanup
 _zune_imspec_create_vector
 _zune_imspec_draw
+_zune_imspec_fill_pen
 _zune_imspec_hide
 _zune_imspec_setup
 _zune_imspec_show
@@ -318,6 +319,7 @@ _zune_mem_free
 _zune_module_get
 _zune_pen_spec_to_intern
 _zune_penspec_cleanup
+_zune_penspec_drawdirect
 _zune_penspec_setup
 _zune_text_compact
 _zune_text_destroy
