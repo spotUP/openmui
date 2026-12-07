@@ -163,6 +163,8 @@
 (P_MakeDir "ENVARC:OpenMUI/Themes")
 (P_Put (tackon #package "Themes/OpenMUI/Up Rough Dark.prefs") "ENVARC:OpenMUI/Themes" "Up Rough Dark.prefs")
 (P_Put (tackon #package "Themes/OpenMUI/Up Rough Light.prefs") "ENVARC:OpenMUI/Themes" "Up Rough Light.prefs")
+(P_Put (tackon #package "Themes/OpenMUI/Up Rough Dark Lowres.prefs") "ENVARC:OpenMUI/Themes" "Up Rough Dark Lowres.prefs")
+(P_Put (tackon #package "Themes/OpenMUI/Up Rough Light Lowres.prefs") "ENVARC:OpenMUI/Themes" "Up Rough Light Lowres.prefs")
 ; the themes as first released: how the preferences program knows their
 ; values in settings saved with that release (themes.h THEMES_OLD)
 (P_MakeDir "ENVARC:OpenMUI/Themes/Old")

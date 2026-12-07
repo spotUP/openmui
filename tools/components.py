@@ -43,7 +43,8 @@ CLASS_FILES = (*PLUGINS.values(), *IMAGE_CLASSES)
 #   Libs, the Inter font into Fonts, its themes into Themes/UP-MCC, its
 #   documents into Docs/UP-MCC and its headers into SDK/include.
 # - Themes for the preferences program's Theme cycle (workbench/prefs/Zune/
-#   themes.h; the cycle itself is OpenMUI's): Up Rough Dark and Light,
+#   themes.h; the cycle itself is OpenMUI's): Up Rough Dark and Light
+#   (and their Lowres variants),
 #   OpenMUI settings files made from UP-MCC's Dark.theme and Light.theme by
 #   Spot's theme2prefs.py (github.com/spotUP/makerelease), into
 #   Themes/OpenMUI; the installer puts them into ENVARC:OpenMUI/Themes.
@@ -58,6 +59,8 @@ UPMCC_FILES = (*(('Libs/MUI/' + n, 'Libs/mui/' + n) for n in UPMCC_CLASSES),
                ('Themes/UP-MCC/Dark.theme', 'Themes/Dark.theme'),
                ('Themes/UP-MCC/Light.theme', 'Themes/Light.theme'))
 THEME_FILES = ('Themes/OpenMUI/Up Rough Dark.prefs', 'Themes/OpenMUI/Up Rough Light.prefs',
+               # topaz 8 variants for native AGA/ECS screens
+               'Themes/OpenMUI/Up Rough Dark Lowres.prefs', 'Themes/OpenMUI/Up Rough Light Lowres.prefs',
                # as first released, for settings saved then (themes.h THEMES_OLD)
                'Themes/OpenMUI/Old/Up Rough Dark.prefs', 'Themes/OpenMUI/Old/Up Rough Light.prefs')
 EXTRAS_FILES = (*(n for n, _ in UPMCC_FILES), *THEME_FILES)

@@ -6,7 +6,7 @@ What OpenMUI itself does not need, with its own installer:
 - UP-MCC 1.0 by Spot: eleven flat-look MUI classes, UP-MCC.mcp,
   up-mcc.library, the Inter font and UP-MCC's Dark and Light themes.
   UP-MCC works with OpenMUI and with a real MUI.
-- Up Rough Dark and Up Rough Light: themes for OpenMUI's preferences
+- Up Rough Dark and Up Rough Light (plus Lowres variants for AGA/ECS screens): themes for OpenMUI's preferences
   program (Theme cycle on the System page). None is chosen for you.
 
 Where the files go
