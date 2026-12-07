@@ -22,8 +22,8 @@
 /* Take the theme's values out of cfg, so the pages show the user's own
  * settings and the next save can lay the theme (another, or a newer
  * version of it) under them: the ids MUICFG_ThemeIds lists, whatever
- * their values; in settings saved without the list, the values equal to
- * the theme file's (MUICFG_Theme) or its THEMES_OLD file's */
+ * their values; and the values equal to the theme file's (MUICFG_Theme)
+ * or its THEMES_OLD file's, with or without the list */
 void theme_strip(Object *cfg);
 
 /* Lay the values of the theme cfg names under cfg's: each record of the
