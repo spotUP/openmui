@@ -8,6 +8,7 @@
 #include <proto/intuition.h>
 #include <proto/utility.h>
 #include <proto/muimaster.h>
+#include <proto/graphics.h>
 #include <libraries/mui.h>
 #include <devices/rawkeycodes.h>
 
@@ -16,6 +17,7 @@
 #endif
 
 #include "zunestuff.h"
+#include "iconshade.h"
 
 struct MUI_CustomClass *ClassListview_CLASS;
 
@@ -55,6 +57,45 @@ void ts(const char *what);
 #define TS(x)
 #endif
 
+/* Whether the built-in icons' pixels are now in their dark form */
+static BOOL icons_dark;
+
+/* The built-in icons follow the theme: on a dark one (light text pen)
+   their art is inverted before the list makes its images of them. */
+static void shade_icons(Object *obj, Object *list)
+{
+    ULONG rgb[3];
+    BOOL dark;
+    LONG i;
+
+    GetRGB32(_screen(obj)->ViewPort.ColorMap, _pens(obj)[MPEN_TEXT], 1, rgb);
+    dark = icon_dark_text(rgb[0] >> 24, rgb[1] >> 24, rgb[2] >> 24);
+    if (dark == icons_dark)
+        return;
+    icons_dark = dark;
+
+    for (i = 0; ; i++)
+    {
+        struct page_entry *entry;
+        UBYTE *argb;
+
+        DoMethod(list, MUIM_List_GetEntry, i, &entry);
+        if (!entry)
+            break;
+        /* an external .mcp's icon is its own art */
+        if (entry->mcp_library || !entry->mcp_icon)
+            continue;
+        argb = (UBYTE *)XGET(entry->mcp_icon, MUIA_Pixmap_UncompressedData);
+        if (argb)
+        {
+            icon_shade(argb, XGET(entry->mcp_icon, MUIA_Pixmap_Width)
+                * XGET(entry->mcp_icon, MUIA_Pixmap_Height));
+            /* drop a dithered copy kept from the last palette screen */
+            set(entry->mcp_icon, MUIA_Pixmap_Alpha, 0xffffffffUL);
+        }
+    }
+}
+
 IPTR ClassListview__MUIM_Setup(struct IClass *CLASS, Object *obj, struct MUIP_Setup *message)
 {
     struct ClassListview_DATA        *data = INST_DATA(CLASS, obj);
@@ -64,6 +105,7 @@ IPTR ClassListview__MUIM_Setup(struct IClass *CLASS, Object *obj, struct MUIP_Se
 
     DoMethod(_win(obj), MUIM_Window_AddEventHandler, (IPTR)&data->ehn);
     TS("list setup");
+    shade_icons(obj, data->list);
 
     for(i = 0; ; i++)
     {
