@@ -187,7 +187,7 @@ def check_popup_dimensions(path):
     # the symbol itself has a 10x10 minimum on the reference library.
     spec = h.call('zune_imspec_create_vector', 7)
     assert spec
-    assert h.call('zune_imspec_vector_get_minmax', spec, STORE)
+    assert h.call('zune_imspec_vector_get_minmax', spec, STORE) & 0xffff  # BOOL: d0's low word
     assert struct.unpack('>6h', bytes(h.mem.r_block(STORE, 12))) == (
         10, 10, 10000, 10000, 10, 10)
     h.call('zune_imspec_cleanup', spec)

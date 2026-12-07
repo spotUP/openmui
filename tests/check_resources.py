@@ -203,7 +203,7 @@ def check(path):
     h.mem.w32(MRI + 64, 123)  # mri_Colormap, after mri_Fonts (9 pointers at 28)
     pen = h.blob(bytes(32))
     h.call('zune_penspec_fill_rgb', pen, 0, 0, 0)
-    assert h.call('zune_penspec_setup', pen, MRI)
+    assert h.call('zune_penspec_setup', pen, MRI) & 0xffff  # BOOL: d0's low word
     h.call('zune_penspec_cleanup', pen)
     h.call('zune_penspec_cleanup', pen)
     assert h.released == [0]

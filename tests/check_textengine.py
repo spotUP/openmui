@@ -131,8 +131,10 @@ def check(path):
         owned_line = next(h.nodes(owned + 4))
         owned_chunk = next(h.nodes(owned_line + 10))
         allocations = dict(h.allocations)
+        # BOOL is a 16-bit short: only d0's low word is the result (GCC
+        # 16.2-rc27 leaves the high word as it was)
         assert h.call('zune_text_init_plain', borrowed, line, chunk,
-                      PREPARSE, CONTENT) == 1
+                      PREPARSE, CONTENT) & 0xffff == 1
         assert h.allocations == allocations
         assert h.chunks(borrowed) == h.chunks(owned)
         assert h.mem.r_block(chunk + 12, 32) == h.mem.r_block(owned_chunk + 12, 32)
@@ -144,7 +146,7 @@ def check(path):
         h.mem.w_block(CONTENT, content.encode() + b'\0')
         h.mem.w_block(PREPARSE, preparse.encode() + b'\0')
         assert not h.call('zune_text_init_plain', borrowed, line, chunk,
-                          PREPARSE, CONTENT)
+                          PREPARSE, CONTENT) & 0xffff
     assert not h.allocations
 
     h.fail_alloc = True
