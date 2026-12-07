@@ -119,7 +119,7 @@ What OpenMUI itself does not need comes in an archive of its own,
   classes and their preference page (`LIBS:MUI`), `up-mcc.library` (`LIBS:`),
   the Inter font (`FONTS:`) and UP-MCC's Dark and Light themes
   (`ENVARC:UP-MCC`). UP-MCC also works with a real MUI.
-- The themes *Up Rough Dark* and *Up Rough Light* for the Theme cycle on the
+- The themes *Up Rough Dark* and *Up Rough Light* (and *Lowres* variants of both for AGA/ECS screens) for the Theme cycle on the
   System page (`ENVARC:OpenMUI/Themes`). No theme is chosen for you.
 
 Classes are installed with the same care as OpenMUI's bundled ones; the font
