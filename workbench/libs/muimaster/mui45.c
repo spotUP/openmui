@@ -30,15 +30,17 @@ extern struct Library *MUIMasterBase;
 
 /* Area's MUIA_FrameVisible and MUIA_FrameDynamic (ISG BOOL, TRUE and
  * FALSE by default, as MUI 5 answers them; MUI 3.8 does not know them).
- * FrameVisible FALSE draws the frame as a phantom: its room is kept and
- * its background painted where the frame would be (Area's MUIM_Draw
- * tests MADF2_FRAMEHIDDEN). FrameDynamic (show the frame while the pointer
- * is over the object) is kept and answered, not acted on. */
+ * FrameVisible FALSE (kept as MADF2_FRAMEOFF) draws the frame as a
+ * phantom: its room is kept and its background painted where the frame
+ * would be (Area's MUIM_Draw tests MADF2_FRAMEHIDDEN). FrameDynamic shows
+ * the frame only while the pointer is over the object: hidden here, shown
+ * by the window title module's hover (zwintitle.c), whose window is told
+ * (zune_window_framedyn; Area tells it at Setup too). */
 IPTR zune_area_mui45(Object *obj, ULONG attr, IPTR value, IPTR *store)
 {
     struct MUI_AreaData *data = muiAreaData(obj);
     BOOL visible = attr == MUIA_FrameVisible;
-    ULONG bit = visible ? MADF2_FRAMEHIDDEN : MADF2_FRAMEDYNAMIC;
+    ULONG bit = visible ? MADF2_FRAMEOFF : MADF2_FRAMEDYNAMIC;
 
     if (store)
     {
@@ -52,8 +54,20 @@ IPTR zune_area_mui45(Object *obj, ULONG attr, IPTR value, IPTR *store)
         data->mad_Flags2 |= bit;
     else
         data->mad_Flags2 &= ~bit;
-    if (visible && (_flags(obj) & MADF_CANDRAW))
-        MUI_Redraw(obj, MADF_DRAWOBJECT | MADF_DRAWFRAME);
+    /* what is drawn: hidden when asked, or dynamic and not hovered */
+    if ((data->mad_Flags2 & MADF2_FRAMEOFF)
+        || (data->mad_Flags2 & (MADF2_FRAMEDYNAMIC | MADF2_HOVERED))
+            == MADF2_FRAMEDYNAMIC)
+        data->mad_Flags2 |= MADF2_FRAMEHIDDEN;
+    else
+        data->mad_Flags2 &= ~MADF2_FRAMEHIDDEN;
+    if (_flags(obj) & MADF_SETUP)
+    {
+        if (data->mad_Flags2 & MADF2_FRAMEDYNAMIC)
+            zune_window_framedyn(_win(obj));
+        if (_flags(obj) & MADF_CANDRAW)
+            MUI_Redraw(obj, MADF_DRAWOBJECT | MADF_DRAWFRAME);
+    }
     return TRUE;
 }
 

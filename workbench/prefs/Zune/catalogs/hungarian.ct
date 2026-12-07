@@ -882,3 +882,87 @@ MSG_NEXT_BUBBLE
 Következõ buborék:
 ; Next Bubble:
 ;
+MSG_MUI_VERSION
+MUI verzió
+; MUI version
+;
+MSG_BEHAVE_AS
+Viselkedés mint:
+; Behave as:
+;
+MSG_BEHAVE_AUTOMATIC
+Automatikus
+; Automatic
+;
+MSG_BEHAVE_HELP
+Melyik MUI-t látják a programok, és hogyan viselkedik az OpenMUI.\nAutomatikus: amit az egyes programok kérnek\n(a MUI 3 programok MUI 3.8-at, a MUI 4 és\nMUI 5 programok MUI 4-et és 5-öt kapnak).\nVagy egyet minden programnak. Az alábbi lista\nprogramja az ott megadottat kapja.\nA mentés után indított programokra.
+; The MUI programs see and OpenMUI behaves as.\nAutomatic: the one each program asks for\n(MUI 3 programs get MUI 3.8, MUI 4 and 5\nprograms MUI 4 and 5).\nOr one for all programs. A program in the\nlist below gets the one given there.\nFor programs started after saving.
+;
+MSG_PROGRAM_LIST_HELP
+Saját MUI-t kapó programok,\na programfájl neve szerint.
+; Programs that get a MUI of their own,\nby the name of the program's file.
+;
+MSG_PROGRAM
+Program:
+; Program:
+;
+MSG_PROGRAM_ADD
+_Hozzáadás
+; _Add
+;
+MSG_PROGRAM_REMOVE
+_Eltávolítás
+; _Remove
+;
+MSG_MUI_PENS
+MUI tollak
+; MUI Pens
+;
+MSG_SHINE
+Fény
+; Shine
+;
+MSG_HALF_SHINE
+Félfény
+; Half Shine
+;
+MSG_HALF_SHADOW
+Félárnyék
+; Half Shadow
+;
+MSG_SHADOW
+Árnyék
+; Shadow
+;
+MSG_FILL
+Kitöltés
+; Fill
+;
+MSG_MARK
+Jelölés
+; Mark
+;
+MSG_SCREEN_PEN
+A képernyõ tolla
+; The screen's pen
+;
+MSG_THEME
+Téma
+; Theme
+;
+MSG_THEME_NAME
+_Téma
+; _Theme
+;
+MSG_THEME_STOCK
+Alap OpenMUI
+; Stock OpenMUI
+;
+MSG_THEME_HELP
+Téma az ENVARC:OpenMUI/Themes fiókból (az OpenMUI saját beállításfájlja\nvagy egy MorphOS MUI 4 fájl) a saját beállításai alatt:\namit maga állít be, az felülírja a témát.
+; A theme from ENVARC:OpenMUI/Themes (OpenMUI's own settings\nfile or a MorphOS MUI 4 one) under your own settings:\nwhat you set yourself wins over the theme.
+;
+MSG_BACKGROUND_HOVER
+Háttér a mutató\nalatt:
+; Background under\nthe pointer:
+;

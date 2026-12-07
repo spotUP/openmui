@@ -45,7 +45,6 @@ typedef struct ZBubble
     ZText *ztext;
     STRPTR text;
     UBYTE flags;
-    struct Region *shape;
 } ZBubble;
 
 #define WINLEFT (_window(obj)->LeftEdge + x)
@@ -97,42 +96,6 @@ static WORD roundtab[ROUNDEDGE_SIZE] =
     0,
     0
 };
-
-static struct Region *zune_bubble_shape_create(Object *obj,
-    ZBubble *bubble, WORD w, WORD h)
-{
-    struct Region *shape = NewRegion();
-    struct Rectangle r;
-    WORD y;
-
-    if (!shape)
-        return NULL;
-
-    for (y = 0; y < ROUNDEDGE_SIZE; y++)
-    {
-        r.MinX = roundtab[y];
-        r.MinY = y;
-        r.MaxX = w - 1 - r.MinX;
-        r.MaxY = y;
-
-        OrRectRegion(shape, &r);
-
-        r.MinY = h - 1 - y;
-        r.MaxY = h - 1 - y;
-
-        OrRectRegion(shape, &r);
-    }
-
-    r.MinX = 0;
-    r.MinY = y;
-    r.MaxX = w - 1;
-    r.MaxY = h - 1 - y;
-
-    OrRectRegion(shape, &r);
-
-    return shape;
-
-}
 
 static void zune_bubble_draw(Object *obj, ZBubble *bubble)
 {
@@ -224,9 +187,6 @@ APTR zune_bubble_create(Object *obj, LONG x, LONG y, char *text,
 
     zune_text_get_bounds(bubble->ztext, obj);
 
-    bubble->shape =
-        zune_bubble_shape_create(obj, bubble, WINWIDTH, WINHEIGHT);
-
     bubble->win = OpenWindowTags(NULL, WA_CustomScreen, (IPTR) _screen(obj),
         WA_Left, WINLEFT,
         WA_Top, WINTOP,
@@ -257,8 +217,6 @@ void zune_bubble_delete(Object *obj, APTR bubble)
     {
         if (b->win)
             CloseWindow(b->win);
-        if (b->shape)
-            DisposeRegion(b->shape);
         if (b->ztext)
             zune_text_destroy(b->ztext);
 

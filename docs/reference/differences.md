@@ -23,13 +23,25 @@ whose "Behave as" says so.
 | A window larger than the screen | MUI 3.8's way (moved up, or reopened smaller, or closed) | MUI 5's scrollable contents, only for programs that get MUI 5 |
 | Library version the program reads | 19.35 | 20.6000 (MUI 4) or 21.227 (MUI 5) |
 
+## Public screens
+
+OpenMUI's own `muiscreen.library` and PSI (2026-12-06) follow MUI 3.8's (the library's function table,
+`PublicScreens.iff`, the screen process and its close gadget; PSI's functions and command line). Where
+they differ:
+
+| What | MUI 3.8 | OpenMUI |
+|---|---|---|
+| Closing the settings' public screen MUI opened | `MUIS_ClosePubScreen` when an application closes its windows (its end, iconify, a settings change) | the screen is opened with AutoClose: it closes when the last window leaves it; a program that closes its only window before it opens the next sees the screen close and open again |
+| The descriptions | `ENV:MUI/PublicScreens.iff` | `ENV:OpenMUI/PublicScreens.iff`, then MUI's (read only) |
+| PSI | MUI's, translated | OpenMUI's own, English only; its edit window's pages are laid out its own way |
+| An explicit `MUIA_Window_PublicScreen` that is not open | the default screen | the same |
+
 ## Not implemented
 
 *From the generated class pages; "not handled" means no built source mentions the attribute.*
 
 | Name | Status |
 |---|---|
-| `muiscreen.library` | headers and `.sfd` in the SDK; no implementation in the tree |
 | `MUIC_Scrmodelist` | declared in `classes/list.h`; no class of that name is built |
 | `MUIA_Window_FancyDrawing`, `MUIA_Window_Menu`, `MUIA_Window_MouseObject`, `MUIA_Window_NeedsMouseObject`, `MUIA_Window_UseLeftBorderScroller` | declared in `window.h`, not implemented by Window (its autodoc says so) |
 | `MUIM_Application_Iconify` | declared, not handled by the Application dispatcher |
@@ -42,7 +54,7 @@ whose "Behave as" says so.
 | `MUIA_List_Prop_*`, `MUIA_List_HorizProp_*` | not handled |
 | `MUIA_Textdata_SourceEncoding` | not handled |
 | `MUIA_Panel_*` (the collapsible panel's attributes) | not handled: `Panel.mui` in OpenMUI is MUI 4/5's requester-panel base (`MUIM_Panel_Run`); the AROS collapsible Panel, PanelGroup, PanelTitle and DragHandle sources are in the tree but not built |
-| RegisterGadget's popup menu, FrameDynamic's hover (MUI 4/5) | not done; `MUIA_FrameDynamic` is kept, not acted on |
+| RegisterGadget's popup menu (MUI 4/5) | not done (docs/lean/README.md, "Left open") |
 | Busy's MUI 5 look (grey with blue blocks) | not done |
 | Popscreen's `WindowHook` | not set (MUI 3.8 sets it) |
 | The custom frames (settings `FST_CUSTOM1` to `16`, pictures loaded per window) | drawn (added in 1.0, see the changelog) |
@@ -59,8 +71,10 @@ whose "Behave as" says so.
   its minimum takes the odd pixel (101/42/42 of 185; OpenMUI 100/42/43). In round 5 six suite windows had
   moved a little away from MUI 3.8 (YAM 2.5's message list one pixel shorter, NFS-GUI, IBrowse 2.5,
   MultiRen, RO, TheBar demo 9) and one demopix window (Subtask), while 13 came nearer.
-- **Strings and the right button**: over a String OpenMUI sets WFLG_RMBTRAP (its own edit menu) in a MUI 3
-  program too; MUI 3.8 does not (`idcmpprobe hold`; as before this round).
+- **Strings and the right button**: OpenMUI's String has an edit menu of its own (Cut, Copy, Paste); MUI
+  3.8's has none. In a program that gets MUI 3.8, a window with menus keeps the right button for its menus
+  over a String, as on MUI 3.8 (since round `compat6`, `tests/lean/compat6probe.c rmbtrap`); in a window
+  without menus the edit menu opens.
 - **Window sizes**: NFS-GUI's list is 1 pixel off; TinyMeterPrefs' default height; the HTMLtext demo is 1
   pixel narrower, and its string is not active at the start (MUI 3.8's is). Pointers is 640x244 against
   640x256. What makes MUI 5 wrap a too-large window (a plain probe window opened clipped, without

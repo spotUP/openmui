@@ -153,8 +153,10 @@ BOOPSI_DISPATCHER(IPTR, Selectgroup_Dispatcher, cl, obj, msg)
                 MUIV_Selectgroup_Active_Next : MUIV_Selectgroup_Active_Prev);
             return MUI_EventHandlerRC_Eat;
         }
+        /* only a click inside the group walks its children */
         if (event->imsg && event->imsg->Class == IDCMP_MOUSEBUTTONS &&
-            event->imsg->Code == SELECTDOWN)
+            event->imsg->Code == SELECTDOWN
+            && _isinobject(obj, event->imsg->MouseX, event->imsg->MouseY))
         {
             LONG hit = scan(obj, d->active, FALSE, event->imsg->MouseX,
                 event->imsg->MouseY, &d->count);

@@ -70,7 +70,8 @@ active object look, custom frames (0x600-), the Frames page, "Behave as"
 So: **Zune prefs offers every MUI 3.8 setting**, the two outside classes' pages (`Listtree.mcp`, `Busy.mcp`) included since `ltbusy`. The library ignored the ARexx switch, the drag
 settings and the iconification settings (hotkey, icon, menu, iconified at
 start); since `prefs38` it honours them. It still ignores the cycle popup
-speed, the middle-button drag, the drag look and the active object colour.
+speed, the middle-button drag, the drag look and the active object colour
+(all honoured since: `setleft` and `compat6`).
 
 ## MUI 3.8's settings files
 
@@ -190,8 +191,13 @@ changes).
 
 ## Left
 
-- The library still ignores the middle-button drag and the drag look.
-  Neither could be measured on MUI 3.8 in FS-UAE: no drag started there
+- The middle-button drag and the drag look are honoured since round
+  `compat6` (2026-12-06), by their names, not measured: the middle button
+  (with its qualifier, if one is set) pressed over a draggable object starts
+  the drag at once and its release drops; ghosted is every other pixel
+  (a checkerboard mask), over a box that takes the drop by default. Checked
+  in the DragnDrop demo on Amiberry (wasabi's middle button). Neither
+  could be measured on MUI 3.8 in FS-UAE: no drag started there
   from synthetic input (`mpress drag`, wasabi's mouse; in setleft's
   sortable list with `MUIA_Listview_DragType` Immediate and in the
   DragnDrop demo, left button with and without the qualifier), as an

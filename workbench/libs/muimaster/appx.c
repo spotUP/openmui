@@ -404,8 +404,10 @@ static IPTR Application__MUIM_ShowHelp(struct IClass *cl, Object *obj,
 }
 
 /* MUIA_Application_Iconified changed: Workbench's icon and Tools menu
- * item, as the settings say (System page), or away with them */
-void zune_app_iconify(struct MUI_ApplicationData *data, Object *obj,
+ * item, as the settings say (System page), or away with them. Iconifying,
+ * FALSE when nothing would bring the program back (no icon, no menu item,
+ * no commodity for Exchange's Show): it then stays as it is */
+BOOL zune_app_iconify(struct MUI_ApplicationData *data, Object *obj,
     BOOL on)
 {
     if (on)
@@ -425,7 +427,7 @@ void zune_app_iconify(struct MUI_ApplicationData *data, Object *obj,
             data->app_AppMenu = AddAppMenuItemA(0L, 0L, appname,
                 data->app_AppPort, NULL);
         if (!prefs->iconification_show_icon)
-            return;
+            goto back;
         if (dobj == NULL && ZUNE_ICON())
         {
             dobj = GetDefDiskObject(WBAPPICON);
@@ -436,12 +438,13 @@ void zune_app_iconify(struct MUI_ApplicationData *data, Object *obj,
             data->app_DefaultDiskObject = dobj;
         }
         if (dobj == NULL || !ZUNE_WB())
-            return;
+            goto back;
         dobj->do_CurrentX = NO_ICON_POSITION;
         dobj->do_CurrentY = NO_ICON_POSITION;
         data->app_AppIcon = AddAppIconA(0L, 0L, appname, data->app_AppPort,
             BNULL, dobj, NULL);
-        return;
+    back:
+        return data->app_AppIcon || data->app_AppMenu || data->app_Broker;
     }
     if (data->app_AppMenu)
         RemoveAppMenuItem(data->app_AppMenu);
@@ -452,6 +455,7 @@ void zune_app_iconify(struct MUI_ApplicationData *data, Object *obj,
     if (data->app_DefaultDiskObject)
         FreeDiskObject(data->app_DefaultDiskObject);
     data->app_DefaultDiskObject = NULL;
+    return TRUE;
 }
 
 /* A commodities message (the library replies it): Exchange's commands
@@ -503,7 +507,21 @@ BOOL zune_app_appmsg(struct MUI_ApplicationData *data, Object *obj,
         && data->app_DropObject)
         set(data->app_DropObject, MUIA_AppMessage, (IPTR)appmsg);
     else if (appmsg->am_Type == AMTYPE_APPWINDOW)
-        set((Object *)appmsg->am_UserData, MUIA_AppMessage, (IPTR)appmsg);
+    {
+        /* only to a window the application still has: one disposed after
+         * Workbench sent the message is freed memory */
+        struct MinList *wins = app_windows(data);
+        Object *cstate, *win;
+
+        if (wins)
+            for (cstate = (Object *)wins->mlh_Head;
+                (win = NextObject(&cstate)); )
+                if (win == (Object *)appmsg->am_UserData)
+                {
+                    set(win, MUIA_AppMessage, (IPTR)appmsg);
+                    break;
+                }
+    }
     return FALSE;
 }
 
@@ -547,3 +565,74 @@ IPTR zune_app_method(struct IClass *cl, Object *obj, Msg msg)
     }
     return 0;
 }
+
+/* The settings' public screen locked (window.c, Setup; a name is set).
+ * When it is not open: "«Frontmost»" is the active screen if it is
+ * public; another name is
+ * opened from its description in PublicScreens.iff (OpenMUI's drawer
+ * first, then MUI's) through muiscreen.library, as on MUI 3.8. It is
+ * opened with AutoClose: it closes when the last window leaves it (MUI 3.8
+ * closes it when the last MUI application on it closes its windows: its
+ * end, its iconify, a settings change; a program that closes its only
+ * window before it opens the next sees the screen close and open again
+ * here). The screen locked, or NULL. */
+#include <intuition/intuitionbase.h>
+#include <libraries/muiscreen.h>
+#include <proto/muiscreen.h>
+
+struct Screen *zune_app_pubscreen(CONST_STRPTR name)
+{
+    static CONST_STRPTR const files[] = {
+        "ENV:OpenMUI/PublicScreens.iff", "ENV:MUI/PublicScreens.iff" };
+    struct Library *MUIScreenBase;
+    struct Screen *scr;
+    int i;
+
+    if ((scr = LockPubScreen((STRPTR)name)))
+        return scr;
+    if ((UBYTE)name[0] == 0xAB)
+    {
+        char found[MAXPUBSCREENNAME + 1];
+        struct List *list;
+        struct Node *n;
+        struct Screen *active;
+        ULONG lock;
+
+        if (stricmp(name, PSD_NAME_FRONTMOST))
+            return NULL;
+        found[0] = 0;
+        list = LockPubScreenList();
+        lock = LockIBase(0);
+        active = IntuitionBase->ActiveScreen;
+        UnlockIBase(lock);
+        for (n = list->lh_Head; n->ln_Succ; n = n->ln_Succ)
+            if (((struct PubScreenNode *)n)->psn_Screen == active && n->ln_Name)
+                strlcpy(found, n->ln_Name, sizeof(found));
+        UnlockPubScreenList();
+        return found[0] ? LockPubScreen(found) : NULL;
+    }
+    if (!(MUIScreenBase = OpenLibrary("muiscreen.library", 19)))
+        return NULL;
+    for (i = 0; i < 2; i++)
+    {
+        APTR pf = MUIS_OpenPubFile((STRPTR)files[i], MODE_OLDFILE);
+        struct MUI_PubScreenDesc *d;
+        BOOL done = FALSE;
+
+        if (!pf)
+            continue;
+        while (!done && (d = MUIS_ReadPubFile(pf)))
+            if (!stricmp(d->Name, name))
+            {
+                d->AutoClose = TRUE;
+                MUIS_OpenPubScreen(d);
+                done = TRUE;
+            }
+        MUIS_ClosePubFile(pf);
+        if (done)
+            break;
+    }
+    CloseLibrary(MUIScreenBase);
+    return LockPubScreen((STRPTR)name);
+}
+

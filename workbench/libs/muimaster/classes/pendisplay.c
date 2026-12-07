@@ -267,6 +267,17 @@
 extern struct Library *MUIMasterBase;
 
 
+/* A pen spec is a string up to 31 characters: copied up to its end (a
+ * whole MUI_PenSpec read from a shorter string, an Imagedisplay spec after
+ * its "2:" or an empty settings string, reads past it) */
+static void pen_spec_copy(struct Pendisplay_DATA *data, CONST_STRPTR spec)
+{
+    if (!spec)
+        return;
+    strncpy(data->penspec.buf, spec, sizeof(data->penspec.buf) - 1);
+    data->penspec.buf[sizeof(data->penspec.buf) - 1] = '\0';
+}
+
 /*
  * Construct Area, initialize default MPEN_TEXT specification and
  * unavailable pen, then copy constructor colors and register references in
@@ -316,7 +327,7 @@ IPTR Pendisplay__OM_NEW(struct IClass *cl, Object *obj, struct opSet *msg)
             break;
 
         case MUIA_Pendisplay_Spec:
-            data->penspec = *(struct MUI_PenSpec *)tag->ti_Data;
+            pen_spec_copy(data, (CONST_STRPTR)tag->ti_Data);
             break;
 
         }
@@ -409,7 +420,7 @@ IPTR Pendisplay__OM_SET(struct IClass *cl, Object *obj,
         case MUIA_Pendisplay_Spec:
             if (tag->ti_Data)
             {
-                data->penspec = *(struct MUI_PenSpec *)tag->ti_Data;
+                pen_spec_copy(data, (CONST_STRPTR)tag->ti_Data);
                 newcol = TRUE;
             }
             extra_tags[0].ti_Tag = MUIA_Pendisplay_Pen;

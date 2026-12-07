@@ -371,19 +371,30 @@ def check(path):
     assert h.mem.r32(msg + 32) == 0 and h.replies == [msg]
     h.finish()
 
+    # An AppWindow message goes to its window only while the application
+    # still has it (one disposed after Workbench sent it: dropped, replied).
     h = ApplicationHarness(path)
     h.field('drop', 0x123456)
-    for kind, count in [(8, 1), (8, 0), (7, 1)]:
+    family, children = h.blob(bytes(16)), h.blob(bytes(12))
+    node = h.blob(bytes(32))
+    h.new_list(children)
+    h.link(node, h.mem.r32(children + 8), children + 4)
+    h.field('family', family)
+    h.attributes[(family, 0x80424b9e)] = children
+    win = node + 12
+    for kind, count, target in [(8, 1, 0), (8, 0, 0), (7, 1, win),
+                                (7, 1, 0x234567)]:
         msg = h.blob(bytes(64))
         h.mem.w16(msg + 20, kind)
         h.mem.w32(msg + 30, count)
-        h.mem.w32(msg + 22, 0x234567)
+        h.mem.w32(msg + 22, target)
         h.queues[APP_PORT].append(msg)
     h.dispatch(BUFFERED)
-    assert len(h.replies) == 3
+    assert len(h.replies) == 4
     assert h.deliveries[0][:2] == (0x123456, 0x80421955)
     assert h.deliveries[1][0] == OBJECT  # restore on double click
-    assert h.deliveries[2][:2] == (0x234567, 0x80421955)
+    assert h.deliveries[2][:2] == (win, 0x80421955)
+    assert len(h.deliveries) == 3, h.deliveries
     h.finish()
 
     h = ApplicationHarness(path)

@@ -311,7 +311,7 @@ static __attribute__((noinline)) BOOL redraw_outside_clip(Object *obj)
                 DisposeRegion(region);
                 return;
             }
-            clip = MUI_AddClipRegion(muiRenderInfo(obj), region);
+            clip = ZuneAddClipRegion(muiRenderInfo(obj), region);
             if (clip == (APTR)-1) return;
         }
     } /* if object is in a virtual group */
@@ -357,7 +357,7 @@ static __attribute__((noinline)) BOOL redraw_outside_clip(Object *obj)
             if (bounds.MaxX < bounds.MinX || bounds.MaxY < bounds.MinY)
             {
                 if (clip != (APTR)-1)
-                    MUI_RemoveClipRegion(muiRenderInfo(obj), clip);
+                    ZuneRemoveClipRegion(muiRenderInfo(obj), clip);
                 return;
             }
         }
@@ -391,7 +391,7 @@ static __attribute__((noinline)) BOOL redraw_outside_clip(Object *obj)
     if (clip != (APTR)-1)
     {
         /* This call actually also frees the region */
-        MUI_RemoveClipRegion(((struct __dummyAreaData__ *)(obj))->mad.mad_RenderInfo, clip);
+        ZuneRemoveClipRegion(((struct __dummyAreaData__ *)(obj))->mad.mad_RenderInfo, clip);
     }
 
 } /* MUI_Redraw */

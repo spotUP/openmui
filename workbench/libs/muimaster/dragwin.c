@@ -213,16 +213,30 @@ BOOL zune_drag_event(Object *oWin, struct ZuneDrag *d,
                 }
             }
         }
+        {
+            /* the settings' drag look (Navigation page): ghosted over a
+             * box that takes the drop (the default), outside one, always
+             * or never */
+            ULONG look = muiGlobalInfo(oWin)->mgi_Prefs->drag_look;
+
+            SetDragGhost(d->dnd, look == DND_LOOK_ALWAYS_GHOSTED
+                || (look == DND_LOOK_GHOSTED_ON_BOX && d->drop)
+                || (look == DND_LOOK_GHOSTED_OUTSIDE_BOX && !d->drop));
+        }
         DrawDragNDrop(d->dnd, imsg->MouseX + iWin->LeftEdge,
             imsg->MouseY + iWin->TopEdge);
     }
 
     if (imsg->Class == IDCMP_MOUSEBUTTONS)
     {
-        if ((imsg->Code == MENUDOWN) || (imsg->Code == SELECTUP))
+        /* (the middle button's release drops a drag it started: Area,
+         * zune_area_drag_motion) */
+        UWORD code = imsg->Code == MIDDLEUP ? SELECTUP : imsg->Code;
+
+        if ((code == MENUDOWN) || (code == SELECTUP))
         {
             UndrawDragNDrop(d->dnd);
-            if (imsg->Code == SELECTUP && d->drop)
+            if (code == SELECTUP && d->drop)
             {
                 DoMethod(d->drop, MUIM_DragDrop, (IPTR) d->object,
                     imsg->MouseX + iWin->LeftEdge - d->dropwin->LeftEdge,
@@ -230,7 +244,7 @@ BOOL zune_drag_event(Object *oWin, struct ZuneDrag *d,
                 DoMethod(d->drop, MUIM_DragFinish, (IPTR) d->object);
                 d->drop = NULL;
             }
-            else if (imsg->Code == SELECTUP)
+            else if (code == SELECTUP)
             {
                 DoMethod(d->object, MUIM_UnknownDropDestination, imsg);
             }

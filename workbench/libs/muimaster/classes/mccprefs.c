@@ -17,43 +17,12 @@
 
 extern struct Library *MUIMasterBase;
 
-struct MUI_MccprefsData
-{
-    LONG dummy;
-};
-
-/**************************************************************************
- OM_NEW
-**************************************************************************/
-IPTR Mccprefs__OM_NEW(struct IClass *cl, Object *obj, struct opSet *msg)
-{
-    struct TagItem *tag, *tags;
-
-    obj = (Object *) DoSuperMethodA(cl, obj, (Msg) msg);
-
-    if (!obj)
-        return FALSE;
-
-    /* parse initial taglist */
-    for (tags = msg->ops_AttrList; (tag = NextTagItem(&tags));)
-    {
-        switch (tag->ti_Tag)
-        {
-        }
-    }
-
-    return (IPTR) obj;
-}
-
+/* Every settings page of an external class (an .mcp) is a subclass of
+ * this one; it adds nothing to Group (MUIM_Mccprefs_RegisterGadget is
+ * answered by Group's default: 0, which the .mcps ignore) */
 
 BOOPSI_DISPATCHER(IPTR, Mccprefs_Dispatcher, cl, obj, msg)
 {
-    switch (msg->MethodID)
-    {
-    case OM_NEW:
-        return Mccprefs__OM_NEW(cl, obj, (struct opSet *)msg);
-    }
-
     return DoSuperMethodA(cl, obj, msg);
 }
 BOOPSI_DISPATCHER_END
@@ -65,6 +34,6 @@ const struct __MUIBuiltinClass _MUI_Mccprefs_desc =
 {
     MUIC_Mccprefs,
     MUIC_Group,
-    sizeof(struct MUI_MccprefsData),
+    0,
     (void *) Mccprefs_Dispatcher
 };

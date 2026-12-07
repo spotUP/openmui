@@ -14,6 +14,7 @@
 #include "mui.h"
 #include "muimaster_intern.h"
 #include "modules.h"
+#include "mui4spec.h"
 
 extern struct Library *MUIMasterBase;
 
@@ -420,7 +421,9 @@ zune_zframe_get(Object *obj, const struct MUI_FrameSpec_intern *frameSpec)
 
 /* A frame spec string: the type and the state, the four spacings and, when
  * either is set, the radius and the width, one hexadecimal digit each
- * (the first digit of a value above 15, as lean's "%lx" gave) */
+ * (the first digit of a value above 15, as lean's "%lx" gave), then the
+ * MUI 4 tint and opacity it was read with: an edit keeps them. No frame
+ * (FST_NONE) drops them. spec holds 9 + MUI4_FRAME_MODS_LEN bytes. */
 BOOL zune_frame_intern_to_spec(const struct MUI_FrameSpec_intern *intern,
     STRPTR spec)
 {
@@ -435,6 +438,8 @@ BOOL zune_frame_intern_to_spec(const struct MUI_FrameSpec_intern *intern,
     for (v = &intern->state, i = 0; i < n; i++, v++)
         spec[i + 1] = hex[*v >= 16 ? *v >> 4 : *v];
     spec[n + 1] = 0;
+    if (intern->type != FST_NONE)
+        mui4_frame_mods(spec, intern->tint, intern->fade);
     return TRUE;
 }
 
@@ -472,7 +477,19 @@ BOOL zune_frame_spec_to_intern(CONST_STRPTR spec,
 
     if (!intern || !spec)
         return FALSE;
-    len = strlen(spec);
+    /* MUI 4 tint and opacity ("\xa7TI=1fa6ff VIS=50"): window setup
+     * obtains the tint over the background at that opacity (no alpha
+     * blit), VIS=0 draws no frame. Picture frames (":00000:x.png") still
+     * fail here: the preferences program turns them into custom frames. */
+    {
+        long v;
+
+        intern->tint = mui4_mod_value(spec, "TI", &v, 1)
+            ? 0x1000000 | (v & 0xffffff) : 0;
+        intern->fade = !mui4_mod_value(spec, "VIS", &v, 0) || v >= 100
+            ? 0 : v <= 0 ? 100 : 100 - v;
+    }
+    len = mui4_spec_len(spec);
     if (len < 6 || len > 8)
         return FALSE;
     for (i = 0; i < len; i++)
@@ -495,5 +512,23 @@ BOOL zune_frame_spec_to_intern(CONST_STRPTR spec,
         if (i == 5)
             intern->border_radius = intern->border_width = 0;
     }
+    return TRUE;
+}
+
+/* Draw picture frame fs (MUI 4 ":SLRTB:x.png") in state 0 (up) or 1
+ * (down); FALSE, drawing nothing, when fs is not a picture frame. */
+BOOL zune_draw_picture_frame(Object *obj,
+    const struct MUI_FrameSpec_intern *fs, UWORD state, WORD l, WORD t,
+    WORD w, WORD h)
+{
+    struct dt_frame_image tmp;
+    const struct ZuneFrameGfx *zf;
+
+    if (fs->type < FST_CUSTOM1 || w <= 0 || h <= 0)
+        return FALSE;
+    if (!(zf = zune_zframe_get_with_state(obj, fs, state)))
+        return FALSE;
+    ZFRAME_DRAW(zf, zune_frame_prepare_for_drawing(zf, fs, &tmp),
+        muiRenderInfo(obj), l, t, w, h);
     return TRUE;
 }

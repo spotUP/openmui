@@ -50,6 +50,7 @@ typedef void (*VECTOR_DRAW_FUNC)(struct MUI_RenderInfo *mri, LONG left, LONG top
 struct MUI_ImageSpec_intern /* _intern */
 {
     ImageSpecType type;
+    BYTE bright;        /* IST_COLOR: MUI 4 "BR=n" on the background pen */
 /*      UWORD flags;          */         /* see MUI_ImageSpec_Flags */
 /*      struct MUI_RenderInfo *mri; */
     union {
@@ -78,6 +79,7 @@ struct MUI_ImageSpec_intern /* _intern */
 	struct {
 	    CONST_STRPTR filename;
 	    struct dt_node *dt;
+	    UBYTE centre;                          /* MUI 4 "C=1": placed mid-box */
 	} bitmap;
 	/* IST_CONFIG */
 	struct {

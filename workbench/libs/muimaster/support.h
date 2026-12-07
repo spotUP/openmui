@@ -79,11 +79,11 @@ struct ZuneWindowGuard
 void ZuneRememberWindowPosition(Object *window);
 void ZuneWatchWindow(Object *window, struct ZuneWindowGuard *guard);
 void zune_window_ctxmenus(Object *window __asm("a0"));
+void zune_window_framedyn(Object *window);
 void zune_window_handler_events(Object *window,
     struct MUI_EventHandlerNode *ehn, ULONG events);
 void ZuneUnwatchWindow(Object *window, struct ZuneWindowGuard *guard);
 
-void ZuneResetWindowPointer(Object *window);
 IPTR DoLayoutMethod(Object *obj);
 /* The window back buffer (MUICFG_Window_Buffered): ZuneBufferSync copies
  * obj's box (its parent's with ZBS_PARENT, one pixel wider all round with

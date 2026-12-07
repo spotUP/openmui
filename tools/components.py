@@ -35,27 +35,32 @@ IMAGE_CLASSES = ('Rawimage.mcc', 'Pixmap.mui', 'Listtree.mcc', 'Listtree.mcp', '
                  'Lamp.mcc', 'LoginWindow.mcc', 'PrefsEditor.mcc', 'PrefsWindow.mcc',
                  'QRCode.mcc', 'SystemPrefsWindow.mcc')
 CLASS_FILES = (*PLUGINS.values(), *IMAGE_CLASSES)
-# Spot's UP-MCC 1.0 (MIT; github.com/spotUP/selecta), shipped as released:
-# vendor/upmcc (ORIGIN). Staged by sdk() into UP-MCC/ of the build; the
-# package puts the classes into Libs/MUI with the others, up-mcc.library
-# into Libs, the Inter font into Fonts and the themes into Themes/UP-MCC
-# (release.py package_path); the installer gives each the same care as the
-# bundled classes (dist/Install).
+# OpenMUI Extras, a package of its own with its own installer (release.py
+# extras(), dist/Install-Extras): what OpenMUI itself does not need. Staged
+# by sdk() into Extras/ of the build, laid out as in the package.
+# - Spot's UP-MCC 1.0 (MIT; github.com/spotUP/selecta), shipped as released
+#   (vendor/upmcc, ORIGIN): its classes into Libs/MUI, up-mcc.library into
+#   Libs, the Inter font into Fonts, its themes into Themes/UP-MCC, its
+#   documents into Docs/UP-MCC and its headers into SDK/include.
+# - Themes for the preferences program's Theme cycle (workbench/prefs/Zune/
+#   themes.h; the cycle itself is OpenMUI's): Up Rough Dark and Light,
+#   OpenMUI settings files made from UP-MCC's Dark.theme and Light.theme by
+#   Spot's theme2prefs.py (github.com/spotUP/makerelease), into
+#   Themes/OpenMUI; the installer puts them into ENVARC:OpenMUI/Themes.
 UPMCC = ROOT / 'vendor/upmcc'
 UPMCC_CLASSES = ('UP-Balance.mcc', 'UP-Button.mcc', 'UP-Cycle.mcc', 'UP-Field.mcc',
                  'UP-List.mcc', 'UP-Panel.mcc', 'UP-Progress.mcc', 'UP-Scroller.mcc',
                  'UP-Slider.mcc', 'UP-Tabs.mcc', 'UP-Text.mcc', 'UP-MCC.mcp')
-UPMCC_FILES = (*('UP-MCC/Libs/mui/' + n for n in UPMCC_CLASSES),
-               'UP-MCC/Libs/up-mcc.library', 'UP-MCC/Fonts/Inter-Regular.ttf',
-               'UP-MCC/Themes/Dark.theme', 'UP-MCC/Themes/Light.theme')
-# Themes for the preferences program's Theme cycle (workbench/prefs/Zune/
-# themes.h): Up Rough Dark and Light, OpenMUI settings files made from
-# UP-MCC's Dark.theme and Light.theme by Spot's theme2prefs.py (github.com/
-# spotUP/makerelease). Staged by sdk() into Themes/OpenMUI; the installer
-# puts them into ENVARC:OpenMUI/Themes (dist/Install).
+# (path in the Extras package, its source in vendor/upmcc)
+UPMCC_FILES = (*(('Libs/MUI/' + n, 'Libs/mui/' + n) for n in UPMCC_CLASSES),
+               ('Libs/up-mcc.library', 'Libs/up-mcc.library'),
+               ('Fonts/Inter-Regular.ttf', 'Fonts/Inter-Regular.ttf'),
+               ('Themes/UP-MCC/Dark.theme', 'Themes/Dark.theme'),
+               ('Themes/UP-MCC/Light.theme', 'Themes/Light.theme'))
 THEME_FILES = ('Themes/OpenMUI/Up Rough Dark.prefs', 'Themes/OpenMUI/Up Rough Light.prefs',
                # as first released, for settings saved then (themes.h THEMES_OLD)
                'Themes/OpenMUI/Old/Up Rough Dark.prefs', 'Themes/OpenMUI/Old/Up Rough Light.prefs')
+EXTRAS_FILES = (*(n for n, _ in UPMCC_FILES), *THEME_FILES)
 EXAMPLES = ['HelloZune', 'HGroup', 'VGroup', 'VHGroup', 'VHGroup2', 'HVGroup', 'Notify', 'TheBarDemo']
 
 
@@ -148,6 +153,13 @@ def docs(build):
 
 
 def sdk(build):
+    # Where builds before OpenMUI Extras staged its files: gone, so that the
+    # package's SDK and Docs drawers do not carry them
+    for name in ('UP-MCC', 'Themes', 'Docs/UP-MCC', 'SDK/include/mcc',
+                 'SDK/include/selecta'):
+        shutil.rmtree(build / name, ignore_errors=True)
+    for source in (UPMCC / 'Include').rglob('*.h'):
+        (build / 'SDK/include' / source.relative_to(UPMCC / 'Include')).unlink(missing_ok=True)
     copy(ROOT / 'dist/OpenMUI-Prefs.info', build / 'Prefs/OpenMUI.info')
     master = ROOT / 'workbench/libs/muimaster'
     for directory in ['clib', 'proto', 'pragmas', 'fd', 'libraries', 'inline']:
@@ -191,9 +203,7 @@ def sdk(build):
                 if source.is_file():
                     copy(source, build / 'Docs' / family / source.name)
     copy(ROOT / 'tools/thebar/Native', build / 'Docs/thebar/Native')
-    for name in THEME_FILES:
-        copy(ROOT / 'dist/Themes' / Path(name).relative_to('Themes/OpenMUI'), build / name)
-    upmcc(build)
+    extras(build / 'Extras')
     docs(build)
     copy(ROOT / 'tests/native/thebar_demo.c', build / 'SDK/examples/TheBarDemo.c')
     for source in (master / 'tutorial/examples').glob('*'):
@@ -201,17 +211,20 @@ def sdk(build):
             copy(source, build / 'SDK/examples' / source.name)
 
 
-def upmcc(build):
-    """UP-MCC's files (UPMCC_FILES), its documents and licences in Docs/UP-MCC,
-    its headers in SDK/include"""
-    for name in UPMCC_FILES:
-        copy(UPMCC / name[len('UP-MCC/'):], build / name)
+def extras(build):
+    """OpenMUI Extras (EXTRAS_FILES) in build, as in its package: UP-MCC's
+    files, documents and licences (Docs/UP-MCC) and headers (SDK/include),
+    and the themes"""
+    for name, source in UPMCC_FILES:
+        copy(UPMCC / source, build / name)
     for source in (UPMCC / 'Docs').glob('*'):
         copy(source, build / 'Docs/UP-MCC' / source.name)
     for name in ('README', 'ORIGIN'):
         copy(UPMCC / name, build / 'Docs/UP-MCC' / name)
     for source in (UPMCC / 'Include').rglob('*.h'):
         copy(source, build / 'SDK/include' / source.relative_to(UPMCC / 'Include'))
+    for name in THEME_FILES:
+        copy(ROOT / 'dist/Themes' / Path(name).relative_to('Themes/OpenMUI'), build / name)
 
 
 if __name__ == '__main__':

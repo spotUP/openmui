@@ -687,9 +687,10 @@ _Static_assert(sizeof(struct MUI_AreaData) == 108, "Area data size");
 #define MADF2_BUILTINBG        (1UL << 5) /* PRIV: all classes down to Area built-in */
 #define MADF2_KNOWSDISABLED    (1UL << 6) /* MUIA_KnowsDisabled: do not ghost */
 #define MADF2_FRAMEHIDDEN      (1UL << 7) /* MUIA_FrameVisible FALSE (MUI 4/5) */
-#define MADF2_FRAMEDYNAMIC     (1UL << 8) /* MUIA_FrameDynamic (MUI 4/5): kept only */
+#define MADF2_FRAMEDYNAMIC     (1UL << 8) /* MUIA_FrameDynamic (MUI 4/5): frame only under the pointer */
 #define MADF2_PLAINGROUP       (1UL << 9) /* PRIV: of the Group class itself, not virtual */
 #define MADF2_HOVERED          (1UL << 10) /* PRIV: under the pointer, its background swapped (window title module) */
+#define MADF2_FRAMEOFF         (1UL << 11) /* PRIV: MUIA_FrameVisible FALSE asked (FRAMEHIDDEN: drawn so) */
 /* mad_DisableCount's MUIA_Disabled bit (the field is a UWORD: (1 << 31)
  * fell off it, so no object was ever disabled by MUIA_Disabled) */
 #define AREA_DISABLED_SELF     0x8000
@@ -756,7 +757,10 @@ _Static_assert(sizeof(struct MUI_AreaData) == 108, "Area data size");
 #define MUIV_Frame_Knob        13UL
 #define MUIV_Frame_Drag        14UL
 /* Values reserved for existing MUI4/MUI5 types*/
+#define MUIV_Frame_Menu        20UL /* private: MUI 4 menu picture frame */
 #define MUIV_Frame_Register    21UL
+#define MUIV_Frame_RegisterTab 22UL /* private: MUI 4 register tab */
+#define MUIV_Frame_ListCursor  23UL /* private: MUI 4 list cursor */
 /* Values reserved for existing MUI4/MUI5 types*/
 #define MUIV_Frame_Count       24UL
 

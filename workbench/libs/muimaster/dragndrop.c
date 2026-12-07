@@ -115,6 +115,9 @@ struct DragNDrop
     struct MinList dnd_List;
     struct Screen *dnd_Screen;
     struct BitMap *dnd_TempBitMap;
+    LONG dnd_LastX, dnd_LastY;  /* the last drawn place (this drag's) */
+    BOOL dnd_Ghost;             /* drawn ghosted (dragwin.c: the
+                                 * settings' drag look) */
 
 /*
     struct RastPort dnd_RastPort;
@@ -147,6 +150,12 @@ struct BitMapNode
 
     /* Basic alpha-blitting implementation */
     APTR bmn_BitMapBuffer;      /* Same data as bmn_BitMap but 32-bit ARGB */
+
+    /* The ghosted look (made at its first use): a checkerboard mask, and
+     * on a palette screen a plain copy of an interleaved image (the OS's
+     * masked blit takes the mask wrongly for interleaved bitmaps) */
+    PLANEPTR bmn_GhostMask;
+    struct BitMap *bmn_GhostBitMap;
 };
 
 #define bmn_Succ bmn_Node.mln_Succ
@@ -508,6 +517,42 @@ STATIC VOID BltBackgroundBitMap(struct BitMapNode *dest_bmn, long xSrc,
     }
 }
 //-------------------------------------
+/* The ghosted look's mask and, for an interleaved image, its plain copy
+ * (the mask's rows then fit the source's planes); FALSE without memory:
+ * the image is drawn solid */
+STATIC BOOL GhostPrepare(struct BitMapNode *bmn)
+{
+    struct BitMap *bm = bmn->bmn_BitMap;
+    LONG w = bmn->bmn_Width, h = bmn->bmn_Height;
+    LONG rowwords = (w + 15) >> 4, y, i;
+    UWORD *m;
+
+    if (bmn->bmn_GhostMask)
+        return TRUE;
+    if (w <= 0 || h <= 0 || !bm)
+        return FALSE;
+    if (GetBitMapAttr(bm, BMA_FLAGS) & BMF_INTERLEAVED)
+    {
+        if (!(bmn->bmn_GhostBitMap = AllocBitMap(w, h,
+            GetBitMapAttr(bm, BMA_DEPTH), 0, NULL)))
+            return FALSE;
+        BltBitMap(bm, 0, 0, bmn->bmn_GhostBitMap, 0, 0, w, h, 0xc0, 0xff,
+            NULL);
+    }
+    if (!(m = AllocMem(rowwords * 2 * h, MEMF_CHIP)))
+    {
+        if (bmn->bmn_GhostBitMap)
+            FreeBitMap(bmn->bmn_GhostBitMap);
+        bmn->bmn_GhostBitMap = NULL;
+        return FALSE;
+    }
+    bmn->bmn_GhostMask = (PLANEPTR)m;
+    for (y = 0; y < h; y++)
+        for (i = 0; i < rowwords; i++)
+            *m++ = (y & 1) ? 0xaaaa : 0x5555;
+    return TRUE;
+}
+
 STATIC VOID BltBitMapNode(struct BitMapNode *src_bmn, LONG offx, LONG offy,
     struct RastPort *rp, LONG x, LONG y, LONG width, LONG height)
 {
@@ -536,7 +581,15 @@ STATIC VOID BltBitMapNode(struct BitMapNode *src_bmn, LONG offx, LONG offy,
 
     if (width > 0 && height > 0)
     {
-        if (src_bmn->bmn_Mask)
+        if (src_bmn->bmn_DnD && src_bmn->bmn_DnD->dnd_Ghost
+            && !src_bmn->bmn_Mask && GhostPrepare(src_bmn))
+        {
+            /* every other pixel: the drop marks below show through */
+            BltMaskBitMapRastPort(src_bmn->bmn_GhostBitMap
+                ? src_bmn->bmn_GhostBitMap : src_bmn->bmn_BitMap, offx, offy,
+                rp, x, y, width, height, 0xe0, src_bmn->bmn_GhostMask);
+        }
+        else if (src_bmn->bmn_Mask)
         {
             BltMaskBitMapRastPort(src_bmn->bmn_BitMap, offx, offy,
                 rp, x, y, width, height, 0xe2,
@@ -742,6 +795,11 @@ struct BitMapNode *CreateBitMapNodeA(struct TagItem *tagList)
 //-------------------------------------
 VOID DeleteBitMapNode(struct BitMapNode *bmn)
 {
+    if (bmn->bmn_GhostMask)
+        FreeMem(bmn->bmn_GhostMask,
+            ((bmn->bmn_Width + 15) >> 4) * 2 * bmn->bmn_Height);
+    if (bmn->bmn_GhostBitMap)
+        FreeBitMap(bmn->bmn_GhostBitMap);
     if (bmn->bmn_SaveBitMap)
         FreeBitMap(bmn->bmn_SaveBitMap);
     FreeVec(bmn->bmn_BitMapBuffer);
@@ -781,7 +839,6 @@ VOID DrawBitMapNode(struct BitMapNode *bmn, LONG x, LONG y)
     LONG save_height = bmn->bmn_SaveHeight;
     struct RastPort *rp;
     struct BitMap *temp_bmap;
-    BOOL draw = TRUE;           //FALSE;
 
     if (!bmn || !bmn->bmn_DnD || !bmn->bmn_DnD->dnd_Screen)
         return;
@@ -791,47 +848,6 @@ VOID DrawBitMapNode(struct BitMapNode *bmn, LONG x, LONG y)
     if (!bmn->bmn_SaveBitMap)
         return;
 
-/*    if( bmn->bmn_SaveWidth > 0 && bmn->bmn_SaveHeight > 0 )
-    {
-        if(!temp_bmap)
-        {
-            RestoreBackground(bmn,rp);
-        }
-    }*/
-
-    {
-        LONG maxWidth,
-            maxHeight /*  , offx=0, offy=0, save_offx=0, save_offy=0 */ ;
-        LONG real_width = width, real_height = height;
-        LONG real_save_width = save_width, real_save_height = save_height;
-
-        maxWidth = GetBitMapAttr(rp->BitMap, BMA_WIDTH);
-        maxHeight = GetBitMapAttr(rp->BitMap, BMA_HEIGHT);
-
-        if (x < 0)
-            real_width += x;
-        if (y < 0)
-            real_height += y;
-        if (save_x < 0)
-            real_save_width += save_x;
-        if (save_y < 0)
-            real_save_height += save_y;
-
-        if (real_width + x > maxWidth)
-            real_width = maxWidth - x;
-        if (real_height + y > maxHeight)
-            real_height = maxHeight - y;
-        if (real_save_width + x > maxWidth)
-            real_save_width = maxWidth - x;
-        if (real_save_height + y > maxHeight)
-            real_save_height = maxHeight - y;
-
-        if ((real_width > 0 && real_height > 0) || (real_save_width > 0
-                && real_save_height > 0))
-            draw = TRUE;
-    }
-
-    if (draw)
     {
         if (!temp_bmap)
         {
@@ -1037,14 +1053,20 @@ VOID DeleteDragNDrop(struct DragNDrop *dnd)
     FreeMem(dnd, sizeof(struct DragNDrop));
 }
 //-------------------------------------
+/* dragwin.c: ghosted or solid from the next draw on (the struct is this
+ * file's) */
+VOID SetDragGhost(struct DragNDrop *dnd, BOOL ghost)
+{
+    if (dnd)
+        dnd->dnd_Ghost = ghost;
+}
+//-------------------------------------
 VOID DrawDragNDrop(struct DragNDrop *dnd, LONG x, LONG y)
 {
-    static LONG lastx;
-    static LONG lasty;
-//    static LONG first=TRUE;
 
     struct BitMapNode *node;
     BOOL reverse;
+    LONG lastx = dnd->dnd_LastX, lasty = dnd->dnd_LastY;
     LONG diffx = x - lastx;
     LONG diffy = y - lasty;
 
@@ -1119,9 +1141,8 @@ VOID DrawDragNDrop(struct DragNDrop *dnd, LONG x, LONG y)
             node = (struct BitMapNode *)Node_Prev(node);
         }
     }
-//    first = FALSE;
-    lastx = x;
-    lasty = y;
+    dnd->dnd_LastX = x;
+    dnd->dnd_LastY = y;
 }
 //-------------------------------------
 VOID UndrawDragNDrop(struct DragNDrop *dnd)
@@ -1196,6 +1217,7 @@ VOID FinishDragNDrop(struct DragNDrop *dnd)
     struct BitMapNode *bmn;
     if (dnd->dnd_TempBitMap)
         FreeBitMap(dnd->dnd_TempBitMap);
+    dnd->dnd_TempBitMap = NULL;     /* DeleteDragNDrop frees it again */
 
     bmn = List_First(&dnd->dnd_List);
     while (bmn)

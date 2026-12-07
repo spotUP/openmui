@@ -71,16 +71,17 @@ components' sources.
 + Prefs/Presets/Colortables/ICC [workbench/prefs/Presets/Colortables/ICC]
 
 
-The following components are distributed under the terms of the MIT License,
+The following components, in the OpenMUI Extras package (its own archive,
+paths below are in it), are distributed under the terms of the MIT License,
 as specified in the file "vendor/upmcc/Docs/LICENSE" (Docs/UP-MCC/LICENSE in
-the package); they are UP-MCC 1.0 by Spot (spotUP), shipped as released
+that package); they are UP-MCC 1.0 by Spot (spotUP), shipped as released
 (https://github.com/spotUP/selecta, vendor/upmcc/ORIGIN):
 
 + Libs/MUI/UP-#?.mc? Libs/up-mcc.library [vendor/upmcc]
 
 The themes Up Rough Dark and Light, made by Spot from UP-MCC's Dark.theme and
-Light.theme (theme2prefs.py, https://github.com/spotUP/makerelease), are
-distributed under the same MIT License:
+Light.theme (theme2prefs.py, https://github.com/spotUP/makerelease), also in
+OpenMUI Extras, are distributed under the same MIT License:
 
 + Themes/OpenMUI/Up#?.prefs [dist/Themes]
 + Themes/OpenMUI/Old/Up#?.prefs [dist/Themes/Old]

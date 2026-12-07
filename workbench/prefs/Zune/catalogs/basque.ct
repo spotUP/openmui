@@ -922,3 +922,87 @@ MSG_NEXT_BUBBLE
 Hurrengo burbuila
 ; Next Bubble:
 ;
+MSG_MUI_VERSION
+MUI bertsioa
+; MUI version
+;
+MSG_BEHAVE_AS
+Honela jokatu:
+; Behave as:
+;
+MSG_BEHAVE_AUTOMATIC
+Automatikoa
+; Automatic
+;
+MSG_BEHAVE_HELP
+Programek ikusten duten MUIa eta OpenMUIk nola jokatzen duen.\nAutomatikoa: programa bakoitzak eskatzen duena\n(MUI 3 programek MUI 3.8, MUI 4 eta\nMUI 5 programek MUI 4 eta 5).\nEdo bat programa guztientzat. Beheko zerrendako\nprograma batek bertan emandakoa jasotzen du.\nGorde ondoren abiarazitako programentzat.
+; The MUI programs see and OpenMUI behaves as.\nAutomatic: the one each program asks for\n(MUI 3 programs get MUI 3.8, MUI 4 and 5\nprograms MUI 4 and 5).\nOr one for all programs. A program in the\nlist below gets the one given there.\nFor programs started after saving.
+;
+MSG_PROGRAM_LIST_HELP
+MUI propioa jasotzen duten programak,\nprograma-fitxategiaren izenaren arabera.
+; Programs that get a MUI of their own,\nby the name of the program's file.
+;
+MSG_PROGRAM
+Programa:
+; Program:
+;
+MSG_PROGRAM_ADD
+_Gehitu
+; _Add
+;
+MSG_PROGRAM_REMOVE
+_Kendu
+; _Remove
+;
+MSG_MUI_PENS
+MUI lumak
+; MUI Pens
+;
+MSG_SHINE
+Distira
+; Shine
+;
+MSG_HALF_SHINE
+Erdi-distira
+; Half Shine
+;
+MSG_HALF_SHADOW
+Erdi-itzala
+; Half Shadow
+;
+MSG_SHADOW
+Itzala
+; Shadow
+;
+MSG_FILL
+Betegarria
+; Fill
+;
+MSG_MARK
+Marka
+; Mark
+;
+MSG_SCREEN_PEN
+Pantailaren luma
+; The screen's pen
+;
+MSG_THEME
+Gaia
+; Theme
+;
+MSG_THEME_NAME
+_Gaia
+; _Theme
+;
+MSG_THEME_STOCK
+OpenMUI estandarra
+; Stock OpenMUI
+;
+MSG_THEME_HELP
+ENVARC:OpenMUI/Themes-eko gai bat (OpenMUIren ezarpen-fitxategia\nedo MorphOS MUI 4-ko bat) zure ezarpenen azpian:\nzuk zeuk ezarritakoak gaiari irabazten dio.
+; A theme from ENVARC:OpenMUI/Themes (OpenMUI's own settings\nfile or a MorphOS MUI 4 one) under your own settings:\nwhat you set yourself wins over the theme.
+;
+MSG_BACKGROUND_HOVER
+Atzealdea erakuslearen\npean:
+; Background under\nthe pointer:
+;

@@ -921,3 +921,87 @@ MSG_NEXT_BUBBLE
 Nächster Hinweis:
 ; Next Bubble:
 ;
+MSG_MUI_VERSION
+MUI-Version
+; MUI version
+;
+MSG_BEHAVE_AS
+Verhalten wie:
+; Behave as:
+;
+MSG_BEHAVE_AUTOMATIC
+Automatisch
+; Automatic
+;
+MSG_BEHAVE_HELP
+Welches MUI die Programme sehen und wie OpenMUI sich verhält.\nAutomatisch: das, welches jedes Programm verlangt\n(MUI-3-Programme bekommen MUI 3.8, MUI-4- und\nMUI-5-Programme MUI 4 und 5).\nOder eines für alle Programme. Ein Programm in der\nListe unten bekommt das dort angegebene.\nGilt für Programme, die nach dem Speichern starten.
+; The MUI programs see and OpenMUI behaves as.\nAutomatic: the one each program asks for\n(MUI 3 programs get MUI 3.8, MUI 4 and 5\nprograms MUI 4 and 5).\nOr one for all programs. A program in the\nlist below gets the one given there.\nFor programs started after saving.
+;
+MSG_PROGRAM_LIST_HELP
+Programme, die ein eigenes MUI bekommen,\nnach dem Namen der Programmdatei.
+; Programs that get a MUI of their own,\nby the name of the program's file.
+;
+MSG_PROGRAM
+Programm:
+; Program:
+;
+MSG_PROGRAM_ADD
+_Hinzufügen
+; _Add
+;
+MSG_PROGRAM_REMOVE
+_Entfernen
+; _Remove
+;
+MSG_MUI_PENS
+MUI-Stifte
+; MUI Pens
+;
+MSG_SHINE
+Glanz
+; Shine
+;
+MSG_HALF_SHINE
+Halbglanz
+; Half Shine
+;
+MSG_HALF_SHADOW
+Halbschatten
+; Half Shadow
+;
+MSG_SHADOW
+Schatten
+; Shadow
+;
+MSG_FILL
+Füllung
+; Fill
+;
+MSG_MARK
+Markierung
+; Mark
+;
+MSG_SCREEN_PEN
+Der Stift des Bildschirms
+; The screen's pen
+;
+MSG_THEME
+Thema
+; Theme
+;
+MSG_THEME_NAME
+_Thema
+; _Theme
+;
+MSG_THEME_STOCK
+OpenMUI-Standard
+; Stock OpenMUI
+;
+MSG_THEME_HELP
+Ein Thema aus ENVARC:OpenMUI/Themes (OpenMUIs eigene Einstellungsdatei\noder eine von MorphOS MUI 4) unter Ihren eigenen Einstellungen:\nwas Sie selbst einstellen, hat Vorrang vor dem Thema.
+; A theme from ENVARC:OpenMUI/Themes (OpenMUI's own settings\nfile or a MorphOS MUI 4 one) under your own settings:\nwhat you set yourself wins over the theme.
+;
+MSG_BACKGROUND_HOVER
+Hintergrund unter\ndem Mauszeiger:
+; Background under\nthe pointer:
+;

@@ -921,3 +921,87 @@ MSG_NEXT_BUBBLE
 Bulle suivante :
 ;Next Bubble:
 ;
+MSG_MUI_VERSION
+Version de MUI
+; MUI version
+;
+MSG_BEHAVE_AS
+Se comporter comme :
+; Behave as:
+;
+MSG_BEHAVE_AUTOMATIC
+Automatique
+; Automatic
+;
+MSG_BEHAVE_HELP
+Le MUI que voient les programmes et dont OpenMUI imite le comportement.\nAutomatique : celui que chaque programme demande\n(les programmes MUI 3 ont MUI 3.8, les programmes\nMUI 4 et 5 ont MUI 4 et 5).\nOu un seul pour tous les programmes. Un programme de la\nliste ci-dessous a celui qui y est indiqué.\nPour les programmes lancés après l'enregistrement.
+; The MUI programs see and OpenMUI behaves as.\nAutomatic: the one each program asks for\n(MUI 3 programs get MUI 3.8, MUI 4 and 5\nprograms MUI 4 and 5).\nOr one for all programs. A program in the\nlist below gets the one given there.\nFor programs started after saving.
+;
+MSG_PROGRAM_LIST_HELP
+Programmes qui ont leur propre MUI,\nselon le nom du fichier du programme.
+; Programs that get a MUI of their own,\nby the name of the program's file.
+;
+MSG_PROGRAM
+Programme :
+; Program:
+;
+MSG_PROGRAM_ADD
+_Ajouter
+; _Add
+;
+MSG_PROGRAM_REMOVE
+_Retirer
+; _Remove
+;
+MSG_MUI_PENS
+Stylos MUI
+; MUI Pens
+;
+MSG_SHINE
+Lumière
+; Shine
+;
+MSG_HALF_SHINE
+Demi-lumière
+; Half Shine
+;
+MSG_HALF_SHADOW
+Demi-ombre
+; Half Shadow
+;
+MSG_SHADOW
+Ombre
+; Shadow
+;
+MSG_FILL
+Remplissage
+; Fill
+;
+MSG_MARK
+Marque
+; Mark
+;
+MSG_SCREEN_PEN
+Le stylo de l'écran
+; The screen's pen
+;
+MSG_THEME
+Thème
+; Theme
+;
+MSG_THEME_NAME
+_Thème
+; _Theme
+;
+MSG_THEME_STOCK
+OpenMUI standard
+; Stock OpenMUI
+;
+MSG_THEME_HELP
+Un thème de ENVARC:OpenMUI/Themes (le fichier de réglages d'OpenMUI\nou un de MorphOS MUI 4) sous vos propres réglages :\nce que vous réglez vous-même l'emporte sur le thème.
+; A theme from ENVARC:OpenMUI/Themes (OpenMUI's own settings\nfile or a MorphOS MUI 4 one) under your own settings:\nwhat you set yourself wins over the theme.
+;
+MSG_BACKGROUND_HOVER
+Fond sous\nle pointeur :
+; Background under\nthe pointer:
+;

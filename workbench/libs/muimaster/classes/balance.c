@@ -825,28 +825,25 @@ static void recalc_weights_all(struct IClass *cl, Object *obj, WORD mouse)
             if (is_fixed_size(data, sibling))
                 continue;
 
-            if (!first)
+            /* a free sibling right of the balance is never taken for
+             * the left side (all left ones fixed: nothing to resize) */
+            if (!mid)
             {
-                first = sibling;
-                data->lsiblings = 1;
+                if (!first)
+                {
+                    first = sibling;
+                    data->lsiblings = 0;
+                }
+                data->lsiblings++;
                 data->lsum += get_weight(data, sibling);
                 data->lsize += get_size(data, sibling);
             }
             else
             {
-                if (!mid)
-                {
-                    data->lsiblings++;
-                    data->lsum += get_weight(data, sibling);
-                    data->lsize += get_size(data, sibling);
-                }
-                else
-                {
-                    data->rsiblings++;
-                    data->rsum += get_weight(data, sibling);
-                    data->rsize += get_size(data, sibling);
-                    last = sibling;
-                }
+                data->rsiblings++;
+                data->rsum += get_weight(data, sibling);
+                data->rsize += get_size(data, sibling);
+                last = sibling;
             }
         }
 
@@ -1026,9 +1023,9 @@ IPTR Balance__MUIM_HandleEvent(struct IClass *cl, Object *obj,
                 if (data->lazy)
                     break;
 
-                DoMethod(_win(obj), MUIM_Window_RemEventHandler,
-                    (IPTR) & data->ehn);
-
+                /* (the handler stays: it was removed and added again
+                 * around every move, two ModifyIDCMP each; its events
+                 * do not change here) */
                 if (data->horizgroup)
                 {
                     handle_move(cl, obj, msg->imsg->MouseX);
@@ -1039,10 +1036,6 @@ IPTR Balance__MUIM_HandleEvent(struct IClass *cl, Object *obj,
                     handle_move(cl, obj, msg->imsg->MouseY);
                     data->lastpos = msg->imsg->MouseY;
                 }
-
-                data->ehn.ehn_Events |= IDCMP_MOUSEMOVE;
-                DoMethod(_win(obj), MUIM_Window_AddEventHandler,
-                    (IPTR) & data->ehn);
             }
             break;
         }

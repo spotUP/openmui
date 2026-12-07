@@ -882,3 +882,87 @@ MSG_NEXT_BUBBLE
 Slede†i oblaŸi†:
 ; Next Bubble:
 ;
+MSG_MUI_VERSION
+Verzija MUI-ja
+; MUI version
+;
+MSG_BEHAVE_AS
+Ponaçaj se kao:
+; Behave as:
+;
+MSG_BEHAVE_AUTOMATIC
+Automatski
+; Automatic
+;
+MSG_BEHAVE_HELP
+Koji MUI programi vide i kako se OpenMUI ponaça.\nAutomatski: onaj koji svaki program tra§i\n(MUI 3 programi dobijaju MUI 3.8, MUI 4 i\nMUI 5 programi MUI 4 i 5).\nIli jedan za sve programe. Program sa\nspiska ispod dobija onaj koji je tamo naveden.\nZa programe pokrenute posle snimanja.
+; The MUI programs see and OpenMUI behaves as.\nAutomatic: the one each program asks for\n(MUI 3 programs get MUI 3.8, MUI 4 and 5\nprograms MUI 4 and 5).\nOr one for all programs. A program in the\nlist below gets the one given there.\nFor programs started after saving.
+;
+MSG_PROGRAM_LIST_HELP
+Programi koji dobijaju sopstveni MUI,\npo imenu datoteke programa.
+; Programs that get a MUI of their own,\nby the name of the program's file.
+;
+MSG_PROGRAM
+Program:
+; Program:
+;
+MSG_PROGRAM_ADD
+_Dodaj
+; _Add
+;
+MSG_PROGRAM_REMOVE
+_Ukloni
+; _Remove
+;
+MSG_MUI_PENS
+MUI olovke
+; MUI Pens
+;
+MSG_SHINE
+Svetlo
+; Shine
+;
+MSG_HALF_SHINE
+Polusvetlo
+; Half Shine
+;
+MSG_HALF_SHADOW
+Polusenka
+; Half Shadow
+;
+MSG_SHADOW
+Senka
+; Shadow
+;
+MSG_FILL
+Ispuna
+; Fill
+;
+MSG_MARK
+Oznaka
+; Mark
+;
+MSG_SCREEN_PEN
+Olovka ekrana
+; The screen's pen
+;
+MSG_THEME
+Tema
+; Theme
+;
+MSG_THEME_NAME
+_Tema
+; _Theme
+;
+MSG_THEME_STOCK
+Standardni OpenMUI
+; Stock OpenMUI
+;
+MSG_THEME_HELP
+Tema iz ENVARC:OpenMUI/Themes (OpenMUI-jeva sopstvena datoteka podeçavanja\nili jedna iz MorphOS MUI 4) ispod vaçih sopstvenih podeçavanja:\nono çto sami podesite ima prednost nad temom.
+; A theme from ENVARC:OpenMUI/Themes (OpenMUI's own settings\nfile or a MorphOS MUI 4 one) under your own settings:\nwhat you set yourself wins over the theme.
+;
+MSG_BACKGROUND_HOVER
+Pozadina ispod\npokazivaŸa:
+; Background under\nthe pointer:
+;

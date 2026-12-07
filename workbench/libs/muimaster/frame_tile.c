@@ -91,7 +91,7 @@ static void DrawTileToImage(BOOL alpha, BOOL tc, struct RastPort *rp,
                 if (ni->bitmap != NULL) {
                     if (alpha) {
                         if (ni->mask)
-                            BltMaskBitMapRastPort(ni->bitmap, _sx, _sy, rp, dx + posx,
+                            ZuneBltMaskBitMapRastPort(ni->bitmap, _sx, _sy, rp, dx + posx,
                                                   dy + posy, dw, dh, 0xe0,
                                                   (PLANEPTR)ni->mask);
                         else
@@ -116,6 +116,22 @@ static void draw_tile_frame(struct RastPort *rport, BOOL tc, BOOL direct,
                             int width, int height)
 {
     int lw, rw, th, bh, right, bottom, gr, gb, lp, tp, rp, bp, mw, mh;
+
+    /* frame.config's tiles are cut from the picture: tiles larger than it
+     * (or negative) would give negative sizes, which the blits take as
+     * huge, reading past the picture. Clamped once, in the config */
+    if (fi->tile_left < 0 || fi->tile_right < 0
+        || fi->tile_left + fi->tile_right > src->w)
+    {
+        fi->tile_left = CLAMP(fi->tile_left, 0, src->w);
+        fi->tile_right = CLAMP(fi->tile_right, 0, src->w - fi->tile_left);
+    }
+    if (fi->tile_top < 0 || fi->tile_bottom < 0
+        || fi->tile_top + fi->tile_bottom > src->h)
+    {
+        fi->tile_top = CLAMP(fi->tile_top, 0, src->h);
+        fi->tile_bottom = CLAMP(fi->tile_bottom, 0, src->h - fi->tile_top);
+    }
 
     right = left + width;
     bottom = top + height;

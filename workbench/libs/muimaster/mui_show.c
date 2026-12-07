@@ -2,6 +2,7 @@
 #include <proto/muimaster.h>
 
 #include "mui.h"
+#include "support.h"
 
 AROS_LH1(ULONG, MUI_Show,
     AROS_LHA(Object *, obj, A0),
@@ -13,7 +14,8 @@ AROS_LH1(ULONG, MUI_Show,
     if (!obj || !(_flags(obj) & MADF_SETUP))
         return FALSE;
 
-    return DoMethod(obj, MUIM_Show) != 0;
+    /* with the draw flag, as a group shows its children (DoShowMethod) */
+    return DoShowMethod(obj) != 0;
 
     AROS_LIBFUNC_EXIT
 }

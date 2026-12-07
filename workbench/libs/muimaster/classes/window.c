@@ -36,6 +36,7 @@
 #endif //            /* for the obsolete menu stuff */
 
 #include "mui.h"
+#include "mui4spec.h"
 #include "support.h"
 #include "pointer.h"
 #include "classes/window.h"
@@ -1163,8 +1164,6 @@ struct MUI_WindowData
     Object *wd_RightButton;
     Object *wd_RefWindow;
 
-    Object *wd_MUIGadget;
-
     Object *wd_HelpObject;
     APTR wd_HelpBubble;
     WORD wd_HelpTicker;
@@ -1239,6 +1238,9 @@ struct MUI_WindowData
 #define MUIWF_CTXMENUS          (1<<22) /* an object with a context menu
                                          * was set up since the window's
                                          * last Setup (Area tells) */
+#define MUIWF_FRAMEDYN          (1<<23) /* an object with MUIA_FrameDynamic
+                                         * was set up (Area tells): the
+                                         * hover module looks at moves */
 
 /* Bubble help delays in IntuiTicks (1/10 s), from the settings as on
  * MUI 3.8 (2.0 s and 0.3 s by default); Zune used fixed 1.0 and 0.3 s */
@@ -1435,6 +1437,18 @@ static __attribute__((noinline)) void InitRenderInfoPens(Object *obj, struct MUI
         mri->mri_Tail->OutlinePen = outline[0]
             ? MUI_ObtainPen(mri, (struct MUI_PenSpec *)outline, 0) : -1;
     }
+    /* MUI 4 frame tints: TI= over the window background at VIS= percent */
+    for (i = 0; i < MUIV_Frame_Count; i++)
+    {
+        const struct MUI_FrameSpec_intern *fs =
+            &muiGlobalInfo(obj)->mgi_Prefs->frames[i];
+
+        mri->mri_Tail->FramePen[i] = fs->tint && fs->fade < 100
+            ? zune_obtain_rgb_pen(mri, mui4_blend(fs->tint & 0xffffff,
+                zune_pen_rgb(mri, mri->mri_PensStorage[MPEN_BACKGROUND]),
+                100 - fs->fade))
+            : -1;
+    }
 }
 
 /* Unlock the render info's public screen if it was locked, forget the
@@ -1502,10 +1516,10 @@ static __attribute__((noinline)) BOOL SetupRenderInfo(Object *obj, struct MUI_Wi
 
         if (data->wd_UserPublicScreen)
             scr = LockPubScreen(data->wd_UserPublicScreen);
-        else if (name && name[0])
-        {
-            scr = LockPubScreen(name);
-        }
+        else if (name[0])
+            /* the application module (appx.c): opened from its
+             * description if it is not open, or «Frontmost» */
+            scr = zune_app_pubscreen(name);
         if (!scr && !(scr = LockPubScreen(NULL)))
             return FALSE;
         data->wd_Flags |= MUIWF_SCREENLOCKED;
@@ -1596,6 +1610,17 @@ static void CleanupRenderInfoPens(struct MUI_RenderInfo *mri,
     if (mri->mri_Tail->OutlinePen != -1)
         MUI_ReleasePen(mri, mri->mri_Tail->OutlinePen);
     mri->mri_Tail->OutlinePen = -1;
+    for (i = 0; i < MUIV_Frame_Count; i++)
+    {
+        if (mri->mri_Tail->FramePen[i] != -1)
+            MUI_ReleasePen(mri, mri->mri_Tail->FramePen[i]);
+        mri->mri_Tail->FramePen[i] = -1;
+    }
+    for (i = 0; i < -MUIV_Font_NegCount; i++)
+        if ((mri->mri_Tail->FontPenDone & (1UL << i))
+            && mri->mri_Tail->FontPen[i] != -1)
+            MUI_ReleasePen(mri, mri->mri_Tail->FontPen[i]);
+    mri->mri_Tail->FontPenDone = 0;
 }
 
 static void CloseRenderInfoFonts(struct MUI_RenderInfo *mri)
@@ -1757,6 +1782,13 @@ static void RemoveEventHandler(struct MUI_WindowData *data,
 void zune_window_ctxmenus(Object *window __asm("a0"))
 {
     muiWindowData(window)->wd_Flags |= MUIWF_CTXMENUS;
+}
+
+/* Area and the MUI 4/5 module: an object with MUIA_FrameDynamic is set up
+ * in window (its frame is shown while the pointer is over it) */
+void zune_window_framedyn(Object *window)
+{
+    muiWindowData(window)->wd_Flags |= MUIWF_FRAMEDYN;
 }
 
 void zune_window_handler_events(Object *window,
@@ -2726,18 +2758,6 @@ static Object *ObjectUnderPointer(struct MUI_WindowData *data, Object *obj,
     return obj;
 }
 
-void ZuneResetWindowPointer(Object *window)
-{
-    struct MUI_WindowData *data = muiWindowData(window);
-
-    if (data->wd_RenderInfo.mri_Window && !data->wd_SleepCount &&
-        data->wd_PointerType != MUIV_PointerType_Normal)
-    {
-        SetWindowPointerA(data->wd_RenderInfo.mri_Window, NULL);
-        data->wd_PointerType = MUIV_PointerType_Normal;
-    }
-}
-
 static BOOL PointerUnderCheck(Object *obj)
 {
     return TRUE;
@@ -2749,7 +2769,8 @@ static BOOL PointerUnderCheck(Object *obj)
 static __attribute__((noinline)) void WindowHover(Object *win __asm("a0"),
     LONG x __asm("d0"), LONG y __asm("d1"))
 {
-    if (*muiGlobalInfo(win)->mgi_Prefs->hover_background)
+    if (*muiGlobalInfo(win)->mgi_Prefs->hover_background
+        || (muiWindowData(win)->wd_Flags & MUIWF_FRAMEDYN))
         zune_window_hover(win, x, y);
 }
 
@@ -2796,7 +2817,18 @@ static __attribute__((noinline)) BOOL UpdatePointer(Object *oWin,
  * bubble and the pointer shape, which before had a copy of its own */
 static BOOL ContextMenuUnderPointerCheck(Object *obj)
 {
-    return AREA_CONTEXTMENU(muiAreaData(obj)) ? TRUE : FALSE;
+    APTR menu = AREA_CONTEXTMENU(muiAreaData(obj));
+
+    /* 2: a String's default edit menu in a program that gets MUI 3.8
+     * (string.c): MUI 3.8's String has none, the right button opens the
+     * window's menus where it has some */
+    if (menu == (APTR)2)
+    {
+        struct MUI_WindowData *wd = muiWindowData(_win(obj));
+
+        return !wd->wd_Menu || wd->wd_NoMenus;
+    }
+    return menu ? TRUE : FALSE;
 }
 
 /**************/
@@ -2833,12 +2865,9 @@ static void ActivateObject(struct MUI_WindowData *data)
 static BOOL HandleDragging(Object *oWin, struct MUI_WindowData *data,
     struct IntuiMessage *imsg)
 {
-    BOOL finish_drag = zune_drag_event(oWin, &data->wd_Drag, imsg);
-
-    /* stop listening to IDCMP_MOUSEMOVE */
-    if (finish_drag)
-        ChangeEvents(data, GetDefaultEvents());
-    return finish_drag;
+    /* (no ChangeEvents at the end: the default mask has IDCMP_MOUSEMOVE,
+     * so it changed nothing; the moves are switched by WFLG_REPORTMOUSE) */
+    return zune_drag_event(oWin, &data->wd_Drag, imsg);
 }
 
 
@@ -3537,12 +3566,10 @@ static __attribute__((noinline)) void HandleRawkey(Object *win, struct MUI_Windo
 
     D(bug("HandleRawkey: try default object handlers\n"));
 
-    /* try DefaultObject */
-    disabled = FALSE;
-    if (data->wd_DefaultObject != NULL)
-        get(data->wd_DefaultObject, MUIA_Disabled, &disabled);
-    if (!cursor.next)
-        goto finished;
+    /* try DefaultObject (its own disabled state, as for the event
+     * handlers below: MUI 3.8 sends no OM_GET of MUIA_Disabled) */
+    disabled = data->wd_DefaultObject != NULL
+        && muiAreaData(data->wd_DefaultObject)->mad_DisableCount;
 
     if ((data->wd_DefaultObject != NULL) && !disabled
         && (active_object != data->wd_DefaultObject))
@@ -3600,13 +3627,9 @@ static __attribute__((noinline)) void HandleRawkey(Object *win, struct MUI_Windo
 
             if (ehn->ehn_Events == key)
             {
-                IPTR disabled = 0;
                 LONG muikey2 = ehn->ehn_Flags;
 
-                get(ehn->ehn_Object, MUIA_Disabled, &disabled);
-                if (!cursor.next)
-                    goto finished;
-                if (disabled)
+                if (muiAreaData(ehn->ehn_Object)->mad_DisableCount)
                     continue;
 
                 //bug("control char\n");
@@ -4423,6 +4446,25 @@ IPTR Window__OM_DISPOSE(struct IClass *cl, Object *obj, Msg msg)
  */
 static ULONG WindowOpen(struct IClass *cl, Object *obj);
 
+/* A sleeping window's look: the busy pointer and its size locked (MUI
+ * 3.8 changes the limits with WindowLimits too); its events are ignored
+ * in _zune_window_message(). At the first Sleep, and when a window that
+ * was closed asleep opens again (it kept its count) */
+static __attribute__((noinline)) void WindowSleepOn(
+    struct MUI_WindowData *data __asm("a0"))
+{
+    struct Window *w = data->wd_RenderInfo.mri_Window;
+
+    SetWindowPointer(w, WA_BusyPointer, TRUE, WA_PointerDelay, TRUE,
+        TAG_DONE);
+    data->wd_SleepMaxHeight = w->MaxHeight;
+    data->wd_SleepMinHeight = w->MinHeight;
+    data->wd_SleepMaxWidth = w->MaxWidth;
+    data->wd_SleepMinWidth = w->MinWidth;
+    WindowLimits(w, w->Width, w->Height, w->Width, w->Height);
+}
+
+
 /* Apply supported tags in order, including open/close, focus, borrowed
  * selectors, sleeping and private iconification visibility; forward the
  * same list to Notify and return its result. Local operation failures are
@@ -4569,26 +4611,7 @@ IPTR Window__OM_SET(struct IClass *cl, Object *obj, struct opSet *msg)
                 data->wd_SleepCount++;
                 if (data->wd_RenderInfo.mri_Window
                     && (data->wd_SleepCount == 1))
-                {
-                    SetWindowPointer
-                        (data->wd_RenderInfo.mri_Window,
-                        WA_BusyPointer, TRUE,
-                        WA_PointerDelay, TRUE, TAG_DONE);
-
-                    /* event handling is disabled in _zune_window_message() */
-
-                    data->wd_SleepMaxHeight=data->wd_RenderInfo.mri_Window->MaxHeight;
-                    data->wd_SleepMinHeight=data->wd_RenderInfo.mri_Window->MinHeight;
-                    data->wd_SleepMaxWidth=data->wd_RenderInfo.mri_Window->MaxWidth;
-                    data->wd_SleepMinWidth=data->wd_RenderInfo.mri_Window->MinWidth;
-                    /* According to MUI autodocs, sleeping windows can't be resized.
-                     * MUI 3.8/AmigaOS also changes min/max values with WindowLimits */
-                    WindowLimits(data->wd_RenderInfo.mri_Window,
-                        data->wd_RenderInfo.mri_Window->Width,
-                        data->wd_RenderInfo.mri_Window->Height,
-                        data->wd_RenderInfo.mri_Window->Width,
-                        data->wd_RenderInfo.mri_Window->Height);
-                }
+                    WindowSleepOn(data);
             }
             else
             {
@@ -5055,6 +5078,15 @@ static void WindowMinMax(Object *obj, struct MUI_WindowData *data)
 /*            data->wd_MinMax.MinHeight, */
 /*            data->wd_MinMax.MaxWidth, data->wd_MinMax.MaxHeight)); */
     __area_finish_minmax(data->wd_RootObject, &data->wd_MinMax);
+    /* MUI 3.8 makes a window with a right border scroller a pixel wider
+     * than its root and borders, also at its minimum; the root's own
+     * sizes stay (tests/lean/probe/wbwidth.c: 159 for 4 + 136 + 18; the
+     * HTMLtext demo) */
+    if (data->wd_Flags & MUIWF_USERIGHTSCROLLER)
+    {
+        data->wd_MinMax.MinWidth++;
+        data->wd_MinMax.DefWidth++;
+    }
 /*      D(bug("*** root minmax2 = %ld,%ld => %ld,%ld\n", */
 /*            data->wd_MinMax.MinWidth, */
 /*            data->wd_MinMax.MinHeight, */
@@ -5190,8 +5222,9 @@ static __attribute__((noinline)) ULONG WindowOpen(struct IClass *cl, Object *obj
     }
 
     /* I got display info, so calculate your display dependant data
-     * (objects with a context menu say so again: zune_window_ctxmenus) */
-    data->wd_Flags &= ~MUIWF_CTXMENUS;
+     * (objects with a context menu say so again: zune_window_ctxmenus,
+     * with MUIA_FrameDynamic: zune_window_framedyn) */
+    data->wd_Flags &= ~(MUIWF_CTXMENUS | MUIWF_FRAMEDYN);
     if (!DoSetupMethod(data->wd_RootObject, &data->wd_RenderInfo))
     {
         WindowUnsetup(obj, data, 1);
@@ -5257,6 +5290,8 @@ static __attribute__((noinline)) ULONG WindowOpen(struct IClass *cl, Object *obj
         zune_window_buffer(&data->wd_RenderInfo);
 
     data->wd_Flags |= MUIWF_OPENED;
+    if (data->wd_SleepCount > 0)
+        WindowSleepOn(data);
 
     WindowShow(cl, obj);
     WindowBackground(data);
@@ -5563,7 +5598,6 @@ IPTR Window__MUIM_AddEventHandler(struct IClass *cl, Object *obj,
 
     //D(bug("muimaster.library/window.c: Add Eventhandler %p\n", msg->ehnode));
 
-    msg->ehnode->ehn_Priority = msg->ehnode->ehn_Priority;
     EnqueueByPriAndAddress((struct List *)&data->wd_EHList,
         (struct Node *)msg->ehnode);
     ChangeEvents(data, GetDefaultEvents());

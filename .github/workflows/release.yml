@@ -41,6 +41,12 @@ jobs:
           draft: true
           prerelease: true
           fail_on_unmatched_files: true
+          body: |
+            Publishing this release uploads it to Aminet (aminet-release.yml).
+            OpenMUI Extras goes with it only while its two files
+            (OpenMUI-Extras-...lha and .readme) are attached: delete both
+            from this draft before publishing when Extras has not changed,
+            so Aminet does not get the same Extras again.
           files: |
             artifacts/*.lha
             artifacts/*.readme

@@ -19,7 +19,12 @@ permissions:
 jobs:
   build:
     runs-on: ubuntu-latest
-    container: stefanreinauer/amiga-gcc:gcc-v16.2
+    # Pinned by digest: the gcc-v16.2 tag is republished with each release
+    # candidate, and rc27 (2026-12-03) changed what tests saw (a BOOL is
+    # d0's low word). This is rc27, green on 0e79aa70. To move on: take the
+    # tag's new digest (docker pull, or the registry's manifest), run the
+    # checks in it, then change this line.
+    container: stefanreinauer/amiga-gcc:gcc-v16.2@sha256:865f6c777afee2047d99f5b590034ff36c350c54bf4db1318add1aad452344b6
     steps:
       - uses: actions/checkout@v6
         with:

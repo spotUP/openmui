@@ -2,6 +2,7 @@
 #include <proto/muimaster.h>
 
 #include "mui.h"
+#include "support.h"
 
 AROS_LH1(ULONG, MUI_Hide,
     AROS_LHA(Object *, obj, A0),
@@ -11,7 +12,7 @@ AROS_LH1(ULONG, MUI_Hide,
 
     /* The library call returns zero even when MUIM_Hide succeeds. */
     if (obj && (_flags(obj) & MADF_SETUP))
-        DoMethod(obj, MUIM_Hide);
+        DoHideMethod(obj);  /* the draw flag cleared first */
 
     return FALSE;
 

@@ -1,0 +1,39 @@
+OpenMUI Extras, released with [STAGE] ([RELEASE])
+==================================================
+
+What OpenMUI itself does not need, with its own installer:
+
+- UP-MCC 1.0 by Spot: eleven flat-look MUI classes, UP-MCC.mcp,
+  up-mcc.library, the Inter font and UP-MCC's Dark and Light themes.
+  UP-MCC works with OpenMUI and with a real MUI.
+- Up Rough Dark and Up Rough Light: themes for OpenMUI's preferences
+  program (Theme cycle on the System page). None is chosen for you.
+
+Where the files go
+------------------
+  Libs/MUI/UP-#?.mc?        -> LIBS:MUI (unless yours is the same or newer)
+  Libs/up-mcc.library       -> LIBS: (unless yours is the same or newer)
+  Fonts/Inter-Regular.ttf   -> FONTS: (unless you have one)
+  Themes/UP-MCC/#?.theme    -> ENVARC:UP-MCC and ENV:UP-MCC (unless there)
+  Themes/OpenMUI/#?.prefs   -> ENVARC:OpenMUI/Themes (unless there)
+  Docs, SDK                 -> not installed: UP-MCC's documents,
+                               licences and headers, to read or copy
+
+Every file the installer replaces is kept in SYS:OpenMUI/Extras/Data/
+Backup; every file it installs is recorded in SYS:OpenMUI/Extras/Data/
+Manifest. Running Install again offers "Install this version over it"
+and "Remove OpenMUI Extras". OpenMUI's own updates, "Use real MUI" and
+Uninstall leave these files alone.
+
+Release 1.0 of OpenMUI installed UP-MCC itself, in its own record:
+with it installed, the installer asks you to install the new OpenMUI first.
+
+The themes name the Inter font; without an Inter.font the screen font is
+used.
+
+Licences
+--------
+UP-MCC 1.0 is by Spot (spotUP), https://github.com/spotUP/selecta: MIT
+(Docs/UP-MCC/LICENSE), its Lucide icons ISC (LICENSE.Lucide), the Inter
+font SIL Open Font License 1.1 (LICENSE.Inter). The Up Rough themes are
+Spot's, MIT, made with theme2prefs.py (https://github.com/spotUP/makerelease).

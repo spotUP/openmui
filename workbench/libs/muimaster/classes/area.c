@@ -2232,7 +2232,7 @@ IPTR zune_area_custom_backfill(Object *obj, LONG left, LONG top,
         }
         if (!region)
             return FALSE;
-        clip = MUI_AddClipRegion(mri, region);
+        clip = ZuneAddClipRegion(mri, region);
     }
     /* Custom painters may call their superclass DrawBackground for the
      * ordinary pattern. Do not dispatch the same callback recursively.
@@ -2242,7 +2242,7 @@ IPTR zune_area_custom_backfill(Object *obj, LONG left, LONG top,
         left + (ULONG)width - 1, top + (ULONG)height - 1, 0, 0);
     data->mad_Flags2 &= ~MADF2_BACKFILL_ACTIVE;
     if (clip != (APTR)-1)
-        MUI_RemoveClipRegion(mri, clip);
+        ZuneRemoveClipRegion(mri, clip);
     return result;
 }
 
@@ -2516,6 +2516,39 @@ static __attribute__((noinline)) void area_draw_title(Object *obj,
     }
 }
 
+/* Draw a frame with its MUI 4 tint and opacity: VIS=0 draws nothing, a
+ * tint draws the shine and shadow lines in the pen window setup obtained.
+ * shortcut: frames given as a string spec (MUIA_Frame > 100) draw
+ * untinted, they have no pen; upgrade if an application sets one. */
+_Static_assert(sizeof(((struct MUI_RenderInfoTail *)0)->FramePen)
+    == MUIV_Frame_Count * sizeof(LONG), "FramePen size");
+
+static void area_frame_draw(Object *obj, const struct ZuneFrameGfx *zframe,
+    struct dt_frame_image *frame_img,
+    const struct MUI_FrameSpec_intern *framespec,
+    WORD l, WORD t, WORD w, WORD h)
+{
+    struct MUI_RenderInfo *mri = muiRenderInfo(obj);
+    const struct MUI_FrameSpec_intern *frames =
+        muiGlobalInfo(obj)->mgi_Prefs->frames;
+    LONG pen = -1;
+    UWORD pens[MPEN_COUNT], *save = mri->mri_Pens;
+
+    if (framespec->fade >= 100)
+        return;
+    if (framespec >= frames && framespec < frames + MUIV_Frame_Count)
+        pen = mri->mri_Tail->FramePen[framespec - frames];
+    if (pen != -1)
+    {
+        CopyMem(save, pens, sizeof(pens));
+        pens[MPEN_SHINE] = pens[MPEN_HALFSHINE] = pens[MPEN_HALFSHADOW]
+            = pens[MPEN_SHADOW] = MUIPEN(pen);
+        mri->mri_Pens = pens;
+    }
+    ZFRAME_DRAW(zframe, frame_img, mri, l, t, w, h);
+    mri->mri_Pens = save;
+}
+
 static __attribute__((noinline)) void Area_Draw_handle_frame(Object *obj, struct MUI_AreaData *data,
                                    const struct ZuneFrameGfx *zframe,
                                    UBYTE corners)
@@ -2540,7 +2573,7 @@ static __attribute__((noinline)) void Area_Draw_handle_frame(Object *obj, struct
         if (frame_img == &temp_frame)
             temp_frame.corners_bg = corners
                 & (FRAME_CORNER_TR | FRAME_CORNER_BL);
-        ZFRAME_DRAW(zframe, frame_img, muiRenderInfo(obj), _left(obj),
+        area_frame_draw(obj, zframe, frame_img, framespec, _left(obj),
             _top(obj), _width(obj), _height(obj));
         return;
     }
@@ -2593,7 +2626,7 @@ static __attribute__((noinline)) void Area_Draw_handle_frame(Object *obj, struct
         rect.MaxY = _bottom(obj);
         XorRectRegion(region, &rect);
 
-        textdrawclip = MUI_AddClipRegion(muiRenderInfo(obj), region);
+        textdrawclip = ZuneAddClipRegion(muiRenderInfo(obj), region);
     }
 
     /* Pass our frame_img (the prepared local) to the
@@ -2604,11 +2637,11 @@ static __attribute__((noinline)) void Area_Draw_handle_frame(Object *obj, struct
         get_intframe(obj, data, &tempframe);
     struct dt_frame_image *frame_img =
         zune_frame_prepare_for_drawing(zframe, framespec, &temp_frame);
-    ZFRAME_DRAW(zframe, frame_img, muiRenderInfo(obj), _left(obj),
+    area_frame_draw(obj, zframe, frame_img, framespec, _left(obj),
         frame_top, _width(obj), frame_height);
 
     if (region && textdrawclip != (APTR)-1) {
-        MUI_RemoveClipRegion(muiRenderInfo(obj), textdrawclip);
+        ZuneRemoveClipRegion(muiRenderInfo(obj), textdrawclip);
         /*              DisposeRegion(region);*/ /* sba: DisposeRegion happens
                                                     in MUI_RemoveClipRegion,
                                                     this seems wrong to me */
@@ -3157,9 +3190,21 @@ static IPTR area_draw_background(Object *obj, struct MUI_AreaData *data,
     }
     /* No built-in frame paints a picture over the background (lean
      * looked the frame up for a custom frame image no table holds) */
-    zune_imspec_draw_at(bg, data->mad_RenderInfo, msg->left, msg->top,
-        msg->width, msg->height, msg->xoffset, msg->yoffset, state,
-        PATTERN_ORIGIN_X(obj), PATTERN_ORIGIN_Y(obj));
+    {
+        LONG xo = msg->xoffset, yo = msg->yoffset, w, h;
+
+        /* MUI 4 "C=1": the picture sits mid-object (FlatPapillon's slider
+         * track is rows 15-17 of a 32 row image), the offset is the
+         * picture column/row at msg->left/top */
+        if (zune_imspec_centred_size(bg, &w, &h))
+        {
+            xo = msg->left - (_mleft(obj) + (_mwidth(obj) - w) / 2);
+            yo = msg->top - (_mtop(obj) + (_mheight(obj) - h) / 2);
+        }
+        zune_imspec_draw_at(bg, data->mad_RenderInfo, msg->left, msg->top,
+            msg->width, msg->height, xo, yo, state,
+            PATTERN_ORIGIN_X(obj), PATTERN_ORIGIN_Y(obj));
+    }
     return TRUE;
 }
 
@@ -3386,6 +3431,9 @@ static IPTR Area__MUIM_Setup(struct IClass *cl, Object *obj,
             zune_imspec_setup(MUII_SelectedBack, muiRenderInfo(obj));
     }
 
+    /* MUIA_FrameDynamic (MUI 4/5): the window's hover looks for it */
+    if (data->mad_Flags2 & MADF2_FRAMEDYNAMIC)
+        zune_window_framedyn(_win(obj));
     if (data->mad_InputMode != MUIV_InputMode_None || AREA_CONTEXTMENU(data)) {
         if (AREA_CONTEXTMENU(data))
             zune_window_ctxmenus(_win(obj));
@@ -3591,9 +3639,6 @@ static IPTR Area__MUIM_Hide(struct IClass *cl, Object *obj,
 {
     struct MUI_AreaData *data = INST_DATA(cl, obj);
 
-    /* A subclass can dispose its borrowed pointer after Hide returns. */
-    if ((data->mad_Flags & MADF_CANDRAW) && data->mad_RenderInfo)
-        ZuneResetWindowPointer(_win(obj));
     /* under the pointer: its own background back (modules.h) */
     if (data->mad_Flags2 & MADF2_HOVERED)
         zune_hover_gone(obj);
@@ -3918,6 +3963,12 @@ static IPTR event_button(Class *cl, Object *obj, struct IntuiMessage *imsg)
     struct MUI_AreaData *data = INST_DATA(cl, obj);
     BOOL in = _between(_left(obj), imsg->MouseX, _right(obj)) &&
               _between(_top(obj), imsg->MouseY, _bottom(obj));
+
+    /* a drag with the middle button (Navigation page): the module, whose
+     * TRUE is MUI_EventHandlerRC_Eat */
+    if (imsg->Code == MIDDLEDOWN)
+        return in && (data->mad_Flags & MADF_DRAGGABLE)
+            ? zune_area_drag_motion(obj, imsg) : 0;
 
     switch (imsg->Code) {
     case SELECTDOWN:

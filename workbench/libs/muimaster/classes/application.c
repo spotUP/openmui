@@ -1872,8 +1872,12 @@ static IPTR Application__OM_DISPOSE(struct IClass *cl, Object *obj,
                 (struct List *)&data->app_ReturnIDQueue)))
         DeleteRIDNode(data, (struct RIDNode *)n);
 
-    /* Never while running on it (a dispose from inside NewInput) */
-    if (data->app_SpareStack && !data->app_SpareBusy)
+    /* Never while running on it (a dispose from inside NewInput): the run
+     * is told by the stack's first longword (deep_call keeps it out of the
+     * stack) and frees it when it is back on its own */
+    if (data->app_SpareBusy)
+        *(ULONG *)data->app_SpareStack = 1;
+    else if (data->app_SpareStack)
         FreeMem(data->app_SpareStack, ZUNE_STACK_SPARE);
 
     return DoSuperMethodA(cl, obj, msg);
@@ -2003,10 +2007,15 @@ static __attribute__((noinline)) void app_set_other(Object *obj,
     case MUIA_Application_Iconified:
         if (data->app_Iconified != (value == 1))
         {
+            /* Workbench's icon and Tools menu item (the module) first: a
+             * program with no way back (no module, no icon, no menu item,
+             * no commodity) is not made invisible */
+            if (value == 1 && !zune_app_iconify(data, obj, TRUE))
+                break;
             data->app_Iconified = value == 1;
             nnset(obj, MUIA_ShowMe, !data->app_Iconified);
-            /* Workbench's icon and Tools menu item: the module */
-            zune_app_iconify(data, obj, data->app_Iconified);
+            if (!data->app_Iconified)
+                zune_app_iconify(data, obj, FALSE);
         }
         break;
 
@@ -2335,6 +2344,18 @@ BOOL application_return_id(struct MUI_ApplicationData *data,
 
 
 static IPTR application_input(struct IClass *, Object *, ULONG *, BOOL);
+
+/* Every input handler's signals (the signal kind) */
+static __attribute__((noinline)) ULONG app_handler_signals(
+    struct MUI_ApplicationData *data)
+{
+    struct MinNode *mn;
+    ULONG sigs = 0;
+
+    for (mn = data->app_IHList.mlh_Head; mn->mln_Succ; mn = mn->mln_Succ)
+        sigs |= ((struct MUI_InputHandlerNode *)mn)->ihn_Signals;
+    return sigs;
+}
 /****** Application.mui/MUIM_Application_InputBuffered ************
 *
 *   NAME
@@ -2527,9 +2548,14 @@ static IPTR application_input(struct IClass *cl, Object *obj,
 
     /* A program that passes 0 (always) has called Wait() already, which
      * cleared the task's signals: every source is taken as signalled, the
-     * input handlers' too, as MUI does */
-    if (buffered || signal == 0)
+     * input handlers' too, as MUI does. InputBuffered (in the middle of a
+     * long operation) looks at every port of its own, but calls only the
+     * input handlers whose signal is there: a socket handler that would
+     * block is not called for nothing. */
+    if (signal == 0)
         signal |= signalmask;
+    else if (buffered)
+        signal |= signalmask & ~app_handler_signals(data);
 
     if (signal & signalmask)
     {
@@ -3394,12 +3420,20 @@ static IPTR deep_call(struct MUI_ApplicationData *data, ZuneDeepFunc fn,
     if (!data->app_SpareStack &&
         !(data->app_SpareStack = AllocMem(ZUNE_STACK_SPARE, MEMF_ANY)))
         return fn(cl, obj, msg);
-    sss.stk_Lower = data->app_SpareStack;
+    /* its first longword: set by a dispose from inside fn */
+    *(ULONG *)data->app_SpareStack = 0;
+    sss.stk_Lower = (APTR)((ULONG)data->app_SpareStack + 4);
     sss.stk_Upper = (ULONG)data->app_SpareStack + ZUNE_STACK_SPARE;
     sss.stk_Pointer = (APTR)sss.stk_Upper;
     data->app_SpareBusy = TRUE;
     result = zune_stack_run(&sss, fn, cl, obj, msg);
-    data->app_SpareBusy = FALSE;
+    /* The second StackSwap gave sss its values back. The application may
+     * be gone (disposed from inside fn): then data is freed memory, and
+     * only its stack is left to free */
+    if (((ULONG *)sss.stk_Lower)[-1])
+        FreeMem((APTR)((ULONG)sss.stk_Lower - 4), ZUNE_STACK_SPARE);
+    else
+        data->app_SpareBusy = FALSE;
     return result;
 }
 

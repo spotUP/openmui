@@ -883,3 +883,87 @@ MSG_NEXT_BUBBLE
 Balão Seguinte:
 ; Next Bubble:
 ;
+MSG_MUI_VERSION
+Versão do MUI
+; MUI version
+;
+MSG_BEHAVE_AS
+Comportar-se como:
+; Behave as:
+;
+MSG_BEHAVE_AUTOMATIC
+Automático
+; Automatic
+;
+MSG_BEHAVE_HELP
+O MUI que os programas vêem e como o qual o OpenMUI se comporta.\nAutomático: o que cada programa pede\n(programas MUI 3 recebem MUI 3.8, programas\nMUI 4 e 5 recebem MUI 4 e 5).\nOu um para todos os programas. Um programa da\nlista abaixo recebe o indicado lá.\nPara programas iniciados depois de gravar.
+; The MUI programs see and OpenMUI behaves as.\nAutomatic: the one each program asks for\n(MUI 3 programs get MUI 3.8, MUI 4 and 5\nprograms MUI 4 and 5).\nOr one for all programs. A program in the\nlist below gets the one given there.\nFor programs started after saving.
+;
+MSG_PROGRAM_LIST_HELP
+Programas que recebem um MUI próprio,\npelo nome do ficheiro do programa.
+; Programs that get a MUI of their own,\nby the name of the program's file.
+;
+MSG_PROGRAM
+Programa:
+; Program:
+;
+MSG_PROGRAM_ADD
+_Adicionar
+; _Add
+;
+MSG_PROGRAM_REMOVE
+_Remover
+; _Remove
+;
+MSG_MUI_PENS
+Canetas MUI
+; MUI Pens
+;
+MSG_SHINE
+Brilho
+; Shine
+;
+MSG_HALF_SHINE
+Meio brilho
+; Half Shine
+;
+MSG_HALF_SHADOW
+Meia sombra
+; Half Shadow
+;
+MSG_SHADOW
+Sombra
+; Shadow
+;
+MSG_FILL
+Preenchimento
+; Fill
+;
+MSG_MARK
+Marca
+; Mark
+;
+MSG_SCREEN_PEN
+A caneta do ecrã
+; The screen's pen
+;
+MSG_THEME
+Tema
+; Theme
+;
+MSG_THEME_NAME
+_Tema
+; _Theme
+;
+MSG_THEME_STOCK
+OpenMUI padrão
+; Stock OpenMUI
+;
+MSG_THEME_HELP
+Um tema de ENVARC:OpenMUI/Themes (o ficheiro de definições do OpenMUI\nou um do MorphOS MUI 4) sob as suas próprias definições:\no que define você mesmo prevalece sobre o tema.
+; A theme from ENVARC:OpenMUI/Themes (OpenMUI's own settings\nfile or a MorphOS MUI 4 one) under your own settings:\nwhat you set yourself wins over the theme.
+;
+MSG_BACKGROUND_HOVER
+Fundo sob\no ponteiro:
+; Background under\nthe pointer:
+;

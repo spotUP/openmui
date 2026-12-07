@@ -281,6 +281,19 @@ IPTR Title__MUIM_Draw(struct IClass *cl, Object *obj, struct MUIP_Draw *msg)
     }
     SetAPen(rp, _pens(obj)[MPEN_SHINE]);
     Move(rp, edge, base); Draw(rp, _right(obj), base);
+    if (data->framed)
+    {
+        /* MUI 5's frame round the pages, in the room Setup made in the
+         * page group: the shine top line out to its edges and down its
+         * left, shadow on the right and at the bottom */
+        Object *p = _parent(obj);
+        Move(rp, _right(p) - 1, base); Draw(rp, _right(obj), base);
+        Move(rp, _left(obj), base); Draw(rp, _left(p), base);
+        Draw(rp, _left(p), _bottom(p) - 1);
+        SetAPen(rp, _pens(obj)[MPEN_SHADOW]);
+        Move(rp, _left(p), _bottom(p)); Draw(rp, _right(p), _bottom(p));
+        Draw(rp, _right(p), base);
+    }
     LONG right = _mright(obj) - (data->newable ? 17 : -1);
     if (data->newable) TitleGlyph(obj, _mright(obj) - 17, '+');
     if (data->overflow)
@@ -289,6 +302,20 @@ IPTR Title__MUIM_Draw(struct IClass *cl, Object *obj, struct MUIP_Draw *msg)
         TitleGlyph(obj, right - 18, '>');
     }
     return TRUE;
+}
+
+/* The page group's inner spacing (set from its frame at its Setup, before
+ * Title's) grown or given back by d on the left, right and bottom, and the
+ * offsets Area worked out from it at that Setup */
+static void TitleRoom(Object *p, LONG d)
+{
+    struct MUI_AreaData *pd = muiAreaData(p);
+    pd->mad_InnerLeft += d;
+    pd->mad_InnerRight += d;
+    pd->mad_InnerBottom += d;
+    pd->mad_addleft += d;
+    pd->mad_subwidth += 2 * d;
+    pd->mad_subheight += d;
 }
 
 IPTR Title__MUIM_Setup(struct IClass *cl, Object *obj,
@@ -301,7 +328,65 @@ IPTR Title__MUIM_Setup(struct IClass *cl, Object *obj,
 
     DoMethod(_win(obj), MUIM_Window_AddEventHandler, (IPTR) & data->ehn);
 
+    /* The background asked for inside an inactive tab (the tab's own, a
+     * label's inherited one) comes through Title's MUIM_DrawBackground,
+     * not Area's shortcut (area.c, area_builtin_background) */
+    muiAreaData(obj)->mad_Flags2 = (muiAreaData(obj)->mad_Flags2
+        & ~MADF2_BUILTINBG) | MADF2_BGCHECKED;
+
+    /* The title of a page group without a frame of its own on top:
+     * room for MUI 5's frame round the pages (drawn by Title.mui) */
+    data->framed = FALSE;
+    {
+        Object *p = _parent(obj);
+        struct List *list = NULL;
+        if (p && data->position == MUIV_Title_Position_Top
+            && !muiAreaData(p)->mad_Frame)
+        {
+            get(p, MUIA_Group_ChildList, &list);
+            if (list && list->lh_Head == (struct Node *)_OBJECT(obj))
+            {
+                TitleRoom(p, 4);
+                data->framed = TRUE;
+            }
+        }
+    }
+
     return TRUE;
+}
+
+/* MUI 5's inactive tabs are white: the background of a rectangle inside
+ * one is the shine pen */
+static IPTR Title__MUIM_DrawBackground(struct IClass *cl, Object *obj,
+    struct MUIP_DrawBackground *msg)
+{
+    struct Title_DATA *data = INST_DATA(cl, obj);
+    struct RastPort *rp = _rp(obj);
+    struct List *list = TitleChildren(obj);
+    APTR state = list->lh_Head;
+    Object *child;
+    LONG index = 0;
+    LONG x0 = msg->left, y0 = msg->top;
+    LONG x1 = x0 + msg->width - 1, y1 = y0 + msg->height - 1;
+    IPTR rc = DoSuperMethodA(cl, obj, (Msg)msg);
+
+    while ((child = NextObject(&state)))
+    {
+        if (index >= data->first && index <= data->last
+            && index != data->activetab)
+        {
+            LONG l = MAX(x0, _left(child) - 3);
+            LONG r = MIN(x1, _right(child) + 3 + (data->closable ? 12 : 0));
+            LONG t = MAX(y0, _top(obj) + 3), b = MIN(y1, _bottom(obj) - 1);
+            if (l <= r && t <= b)
+            {
+                SetAPen(rp, _pens(obj)[MPEN_SHINE]);
+                RectFill(rp, l, t, r, b);
+            }
+        }
+        index++;
+    }
+    return rc;
 }
 
 IPTR Title__MUIM_Cleanup(struct IClass *cl, Object *obj,
@@ -310,6 +395,8 @@ IPTR Title__MUIM_Cleanup(struct IClass *cl, Object *obj,
     struct Title_DATA *data = INST_DATA(cl, obj);
 
     DoMethod(_win(obj), MUIM_Window_RemEventHandler, (IPTR) & data->ehn);
+    if (data->framed)
+        TitleRoom(_parent(obj), -4);
 
     return DoSuperMethodA(cl, obj, (Msg) msg);
 }
@@ -526,6 +613,9 @@ BOOPSI_DISPATCHER(IPTR, Title_Dispatcher, cl, obj, msg)
         return Title__OM_DISPOSE(cl, obj, msg);
     case MUIM_Draw:
         return Title__MUIM_Draw(cl, obj, (struct MUIP_Draw *)msg);
+    case MUIM_DrawBackground:
+        return Title__MUIM_DrawBackground(cl, obj,
+            (struct MUIP_DrawBackground *)msg);
     case MUIM_Setup:
         return Title__MUIM_Setup(cl, obj, (struct MUIP_Setup *)msg);
     case MUIM_Cleanup:

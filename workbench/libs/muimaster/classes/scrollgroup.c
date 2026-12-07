@@ -337,8 +337,9 @@ AROS_UFH3(ULONG, Scrollgroup_Layout_Function,
                  * the other axis' scroller: TheBar.mcp's settings, in such
                  * a group with AutoBars, measured 8 x 8. MUI 3.8 ignores
                  * AutoBars (a MUI 4 tag) and gives 300 + 18 for a
-                 * 300-pixel column (tests/lean/probe/sgfree.c). */
-                if (!data->usewinborder)
+                 * 300-pixel column (tests/lean/probe/sgfree.c). With
+                 * window-border scrollers the minimum too, without the
+                 * scroller (in the border): MUI 3.8, wbwidth.c, 136 */
                 {
                     struct MUI_MinMax *mm = &lm->lm_MinMax;
                     LONG v;
@@ -347,7 +348,7 @@ AROS_UFH3(ULONG, Scrollgroup_Layout_Function,
                     {
                         v = _minwidth(data->contents);
                         get(data->contents, MUIA_Virtgroup_MinWidth, &v);
-                        v += data->vert ? _minwidth(data->vert) : 0;
+                        v += data->vert && !data->usewinborder ? _minwidth(data->vert) : 0;
                         mm->MinWidth = MAX(mm->MinWidth, v);
                         mm->DefWidth = MAX(mm->DefWidth, mm->MinWidth);
                         mm->MaxWidth = MAX(mm->MaxWidth, mm->DefWidth);
@@ -356,7 +357,7 @@ AROS_UFH3(ULONG, Scrollgroup_Layout_Function,
                     {
                         v = _minheight(data->contents);
                         get(data->contents, MUIA_Virtgroup_MinHeight, &v);
-                        v += data->horiz ? _minheight(data->horiz) : 0;
+                        v += data->horiz && !data->usewinborder ? _minheight(data->horiz) : 0;
                         mm->MinHeight = MAX(mm->MinHeight, v);
                         mm->DefHeight = MAX(mm->DefHeight, mm->MinHeight);
                         mm->MaxHeight = MAX(mm->MaxHeight, mm->DefHeight);

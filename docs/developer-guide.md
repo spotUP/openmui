@@ -112,7 +112,7 @@ Emulator results only; nothing here is measured on a real Amiga.
 **Size and speed**
 
 - The library file is 232,100 bytes (stripped with `m68k-amigaos-strip`,
-  68000 build; 254,156 unstripped; round trim1, 2026-11-25; 1.1: 232,844); MUI 3.8's library alone takes 238,520
+  68000 build; 254,156 unstripped; round trim1, 2026-11-25; 1.1b2: 232,844); MUI 3.8's library alone takes 238,520
   bytes in memory against OpenMUI's 248,472. The rarely used classes are
   separate files in `LIBS:OpenMUI` (54 files, 290,120 bytes stripped, 364,476
   unstripped; the installer puts `Pixmap.mui` there too, 28,768 bytes; MUI
@@ -248,7 +248,7 @@ Open items and planned work: [lean/roadmap.md](lean/roadmap.md) and
 ## Releasing: edit VERSION
 
 The release version is the one line in the file `VERSION` at the top of the
-tree (`1.1b3`, or `1.2` for a final release). Nothing else states it by hand:
+tree (`1.1b4`, or `1.1` for a final release). Nothing else states it by hand:
 
 - the makefiles read it (`tools/version.mk`) and pass it with `-D` as
   `ZUNE68_EDITION_NUMBER`: the library's `$VER` edition and the About window,

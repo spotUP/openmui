@@ -51,11 +51,25 @@ jobs:
           test -s build/aminet/OpenMUI.lha && test -s build/aminet/OpenMUI.readme
           echo "lha=build/aminet/OpenMUI.lha" >> "$GITHUB_OUTPUT"
           echo "readme=build/aminet/OpenMUI.readme" >> "$GITHUB_OUTPUT"
+          # OpenMUI Extras (its own archive since 2026-12-03), when the
+          # release has it
+          if test -s build/aminet/OpenMUI-Extras.lha && test -s build/aminet/OpenMUI-Extras.readme; then
+            echo "extras=true" >> "$GITHUB_OUTPUT"
+          fi
 
       - name: Upload to Aminet
         uses: sidick/aminet-release-action@v1
         with:
           filename: ${{ steps.pair.outputs.lha }}
           readme: ${{ steps.pair.outputs.readme }}
+          category: util/libs
+          inject-version: false
+
+      - name: Upload OpenMUI Extras to Aminet
+        if: ${{ steps.pair.outputs.extras == 'true' }}
+        uses: sidick/aminet-release-action@v1
+        with:
+          filename: build/aminet/OpenMUI-Extras.lha
+          readme: build/aminet/OpenMUI-Extras.readme
           category: util/libs
           inject-version: false

@@ -204,13 +204,18 @@ static void zmod_window_unbuffer(struct MUI_RenderInfo *mri)
  * background pointer is swapped while it is under the pointer
  * (MADF2_HOVERED), so no drawing code looks at hover at all; Area gives
  * the own one back before the object is hidden or given another
- * (zune_hover_gone). One record per window with a hovered button, each
- * used only by its window's task; the list linked under Forbid. */
+ * (zune_hover_gone). The same walk finds MUI 4/5's MUIA_FrameDynamic
+ * objects (the window says it has some: window.c, MUIWF_FRAMEDYN): the
+ * one under the pointer shows its frame (MADF2_FRAMEHIDDEN off, also
+ * MADF2_HOVERED, the MUI 4/5 module hides it otherwise). One record per
+ * window with a hovered object, each used only by its window's task; the
+ * list linked under Forbid. */
 struct hover
 {
     struct hover *next;
     Object *win, *obj;
     struct MUI_ImageSpec_intern *own, *spec;
+    Object *fobj;               /* the FrameDynamic object shown framed */
 };
 static struct hover *hovers;
 
@@ -230,21 +235,31 @@ static BOOL hover_inside(Object *obj, LONG x, LONG y)
         && x <= _right(obj) && y >= _top(obj) && y <= _bottom(obj);
 }
 
-/* The innermost hover button at x,y in obj's tree, or NULL */
-static Object *hover_find(Object *obj, LONG x, LONG y)
+/* What hover_find looks for at x,y: the innermost hover button (when
+ * buttons) and FrameDynamic object; one pointer down the recursion */
+struct hfind
+{
+    LONG x, y;
+    Object *btn, *fd;
+    BOOL buttons;
+};
+
+static void hover_find(Object *obj, struct hfind *f)
 {
     struct List *children = NULL;
-    Object *child, *found;
+    Object *child;
     APTR state;
 
-    if (!hover_inside(obj, x, y))
-        return NULL;
+    if (!hover_inside(obj, f->x, f->y))
+        return;
     get(obj, MUIA_Group_ChildList, &children);
     if (children)
         for (state = children->lh_Head; (child = NextObject(&state)); )
-            if ((found = hover_find(child, x, y)))
-                return found;
-    return hover_button(obj) ? obj : NULL;
+            hover_find(child, f);
+    if (f->buttons && !f->btn && hover_button(obj))
+        f->btn = obj;
+    if (!f->fd && (muiAreaData(obj)->mad_Flags2 & MADF2_FRAMEDYNAMIC))
+        f->fd = obj;
 }
 
 /* The hovered button's own background back (redrawn when draw) */
@@ -253,12 +268,37 @@ static void hover_end(struct hover *h, BOOL draw)
     struct MUI_AreaData *d = muiAreaData(h->obj);
 
     d->mad_Background = h->own;
-    d->mad_Flags2 &= ~MADF2_HOVERED;
+    if (h->obj != h->fobj)
+        d->mad_Flags2 &= ~MADF2_HOVERED;
     if (draw)
         MUI_Redraw(h->obj, MADF_DRAWOBJECT);
     zune_imspec_hide(h->spec);
     zune_imspec_cleanup(h->spec);
     h->obj = NULL;
+}
+
+/* The FrameDynamic object's frame shown (on) or hidden again */
+static void frame_hover(struct hover *h, Object *obj, BOOL on, BOOL draw)
+{
+    struct MUI_AreaData *d = muiAreaData(obj);
+
+    if (on)
+    {
+        h->fobj = obj;
+        d->mad_Flags2 |= MADF2_HOVERED;
+        if (!(d->mad_Flags2 & MADF2_FRAMEOFF))
+            d->mad_Flags2 &= ~MADF2_FRAMEHIDDEN;
+    }
+    else
+    {
+        h->fobj = NULL;
+        if (h->obj != obj)
+            d->mad_Flags2 &= ~MADF2_HOVERED;
+        if (d->mad_Flags2 & MADF2_FRAMEDYNAMIC)
+            d->mad_Flags2 |= MADF2_FRAMEHIDDEN;
+    }
+    if (draw)
+        MUI_Redraw(obj, MADF_DRAWOBJECT | MADF_DRAWFRAME);
 }
 
 /* The record of win (or holding obj), taken out of the list; NULL if none */
@@ -267,8 +307,8 @@ static struct hover *hover_take(Object *win, Object *obj)
     struct hover *h, **link;
 
     Forbid();
-    for (link = &hovers; (h = *link) && h->win != win && h->obj != obj;
-        link = &h->next)
+    for (link = &hovers; (h = *link) && h->win != win && h->obj != obj
+        && h->fobj != obj; link = &h->next)
         ;
     if (h)
         *link = h->next;
@@ -276,35 +316,10 @@ static struct hover *hover_take(Object *win, Object *obj)
     return h;
 }
 
-static void zmod_window_hover(Object *win, LONG x, LONG y)
+/* A record back into the list while it holds an object, else freed */
+static void hover_keep(struct hover *h)
 {
-    struct hover *h = hover_take(win, NULL);
-    Object *obj = NULL;
-
-    if (x >= 0)
-        obj = h && hover_inside(h->obj, x, y) ? h->obj
-            : hover_find((Object *)XGET(win, MUIA_Window_RootObject), x, y);
-    if (h && h->obj != obj)
-        hover_end(h, TRUE);
-    if (obj && (!h || !h->obj))
-    {
-        if (!h && !(h = AllocVec(sizeof(*h), MEMF_ANY)))
-            return;
-        h->win = win;
-        if ((h->spec = zune_imspec_setup(
-            (IPTR)muiGlobalInfo(obj)->mgi_Prefs->hover_background,
-            muiRenderInfo(obj))))
-        {
-            zune_imspec_show(h->spec, obj);
-            h->obj = obj;
-            h->own = muiAreaData(obj)->mad_Background;
-            muiAreaData(obj)->mad_Background = h->spec;
-            muiAreaData(obj)->mad_Flags2 |= MADF2_HOVERED;
-            MUI_Redraw(obj, MADF_DRAWOBJECT);
-        }
-    }
-    /* a record only while a button of the window is hovered */
-    if (h && h->obj)
+    if (h && (h->obj || h->fobj))
     {
         Forbid();
         h->next = hovers;
@@ -315,16 +330,67 @@ static void zmod_window_hover(Object *win, LONG x, LONG y)
         FreeVec(h);
 }
 
-/* obj is being hidden or given another background: its own back, and the
- * window's record gone */
+static void zmod_window_hover(Object *win, LONG x, LONG y)
+{
+    struct hover *h = hover_take(win, NULL);
+    struct hfind f = { x, y, NULL, NULL, FALSE };
+    Object *obj, *fobj;
+
+    if (x >= 0)
+    {
+        BOOL buttons = *muiGlobalInfo(win)->mgi_Prefs->hover_background;
+
+        if (buttons && h && h->obj && hover_inside(h->obj, x, y))
+            f.btn = h->obj;
+        if (h && h->fobj && hover_inside(h->fobj, x, y))
+            f.fd = h->fobj;
+        f.buttons = buttons && !f.btn;
+        if (f.buttons || !f.fd)
+            hover_find((Object *)XGET(win, MUIA_Window_RootObject), &f);
+    }
+    obj = f.btn;
+    fobj = f.fd;
+    if (h && h->obj && h->obj != obj)
+        hover_end(h, TRUE);
+    if (h && h->fobj && h->fobj != fobj)
+        frame_hover(h, h->fobj, FALSE, TRUE);
+    if (!h && (obj || fobj))
+    {
+        if (!(h = AllocVec(sizeof(*h), MEMF_CLEAR)))
+            return;
+        h->win = win;
+    }
+    if (obj && !h->obj && (h->spec = zune_imspec_setup(
+        (IPTR)muiGlobalInfo(obj)->mgi_Prefs->hover_background,
+        muiRenderInfo(obj))))
+    {
+        zune_imspec_show(h->spec, obj);
+        h->obj = obj;
+        h->own = muiAreaData(obj)->mad_Background;
+        muiAreaData(obj)->mad_Background = h->spec;
+        muiAreaData(obj)->mad_Flags2 |= MADF2_HOVERED;
+        MUI_Redraw(obj, MADF_DRAWOBJECT);
+    }
+    if (fobj && !h->fobj)
+        frame_hover(h, fobj, TRUE, TRUE);
+    /* a record only while an object of the window is hovered */
+    hover_keep(h);
+}
+
+/* obj is being hidden or given another background: its own back, its
+ * dynamic frame hidden, and the window's record kept only for the other
+ * object it holds */
 static void zmod_hover_gone(Object *obj)
 {
     struct hover *h = hover_take((Object *)-1, obj);
 
     if (h)
     {
-        hover_end(h, FALSE);
-        FreeVec(h);
+        if (h->obj == obj)
+            hover_end(h, FALSE);
+        if (h->fobj == obj)
+            frame_hover(h, obj, FALSE, FALSE);
+        hover_keep(h);
     }
 }
 

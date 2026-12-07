@@ -219,6 +219,8 @@ enum slider_flags
     SLIDER_QUIET = (1 << 1),
     SLIDER_VALIDOFFSET = (1 << 2),
     SLIDER_VALIDSTRING = (1 << 3),
+    SLIDER_REMEASURE = (1 << 4),    /* Min, Max or Format set: the knob
+                                     * is measured at the next draw */
 };
 
 #define longget(obj,attr,var)             \
@@ -244,7 +246,8 @@ static LONG knob_text_width(Object *obj, struct RastPort *rp, LONG val)
  * zero. Mutates geometry, no return status; UWORD text width can
  * truncate.
  */
-static void CalcKnobDimensions(struct IClass *cl, Object *obj)
+static __attribute__((noinline)) void CalcKnobDimensions(struct IClass *cl,
+    Object *obj)
 {
     struct MUI_SliderData *data = INST_DATA(cl, obj);
     const struct ZuneFrameGfx *knob_frame;
@@ -358,10 +361,9 @@ IPTR Slider__OM_DISPOSE(struct IClass *cl, Object *obj, Msg msg)
 **************************************************************************/
 /*
  * Recalculate dimensions immediately for Horiz, invalidate caches and
- * redraw. Value/bounds/Format invalidate caches only, then delegate to
- * Numeric and return its result. Requires live font/preferences for Horiz;
- * bounds/format alone do not rerun measurement. Reverse is not a cache
- * invalidator.
+ * redraw. Value/bounds/Format invalidate caches, then delegate to Numeric
+ * and return its result; bounds/format have the knob measured at the next
+ * draw (with Numeric's new values). Reverse is not a cache invalidator.
  */
 IPTR Slider__OM_SET(struct IClass *cl, Object *obj, struct opSet *msg)
 {
@@ -378,10 +380,13 @@ IPTR Slider__OM_SET(struct IClass *cl, Object *obj, struct opSet *msg)
             data->flags &= ~(SLIDER_VALIDOFFSET | SLIDER_VALIDSTRING);
             MUI_Redraw(obj, MADF_DRAWOBJECT);
             break;
-        case MUIA_Numeric_Value:
         case MUIA_Numeric_Min:
         case MUIA_Numeric_Max:
         case MUIA_Numeric_Format:
+            /* the widest value's text changes with them */
+            data->flags |= SLIDER_REMEASURE;
+            /* fall through */
+        case MUIA_Numeric_Value:
             /* reset the knob position and string */
             data->flags &= ~(SLIDER_VALIDOFFSET | SLIDER_VALIDSTRING);
             break;
@@ -431,6 +436,7 @@ IPTR Slider__MUIM_Setup(struct IClass *cl, Object *obj,
 
     data->knob_bg = zune_imspec_setup(MUII_SliderKnob, muiRenderInfo(obj));
 
+    data->flags &= ~SLIDER_REMEASURE;
     CalcKnobDimensions(cl, obj);
 
     DoMethod(_win(obj), MUIM_Window_AddEventHandler, (IPTR) & data->ehn);
@@ -474,12 +480,8 @@ IPTR Slider__MUIM_AskMinMax(struct IClass *cl, Object *obj,
     struct MUIP_AskMinMax *msg)
 {
     struct MUI_SliderData *data = INST_DATA(cl, obj);
-    LONG min = 0, max = 0;
 
     DoSuperMethodA(cl, obj, (Msg) msg);
-
-    longget(obj, MUIA_Numeric_Min, &min);
-    longget(obj, MUIA_Numeric_Max, &max);
 
     /* MUI 3.9: the default length is four knobs, and the maximum adds
      * the frame to MUI_MAXMAX (tests/native/widgetsizes.c) */
@@ -603,6 +605,12 @@ IPTR Slider__MUIM_Draw(struct IClass *cl, Object *obj,
 
     if (!(msg->flags & (MADF_DRAWOBJECT | MADF_DRAWUPDATE)))
         return FALSE;
+
+    if (data->flags & SLIDER_REMEASURE)
+    {
+        data->flags &= ~SLIDER_REMEASURE;
+        CalcKnobDimensions(cl, obj);
+    }
 
     D(bug("[slider] %s: %d,%d->%d,%d (%d,%d)\n", __func__, _mleft(obj), _mtop(obj), _mright(obj), _mbottom(obj), _mwidth(obj), _mheight(obj));)
 

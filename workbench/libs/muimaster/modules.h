@@ -65,8 +65,9 @@ struct ZMenu;
 struct MUIP_Menustrip_Popup;
 struct ZuneMenuModule
 {
+    /* the Object (shown) gives the render info for the skin's menu art */
     struct ZMenu *(*open_menu_at)(struct Window *, struct NewMenu *, LONG,
-        LONG);
+        LONG, Object *);
     void (*mouse_update)(struct ZMenu *, int);
     int (*poll_menu)(struct ZMenu *, struct MenuItem **);
     struct MenuItem *(*leave_menu)(struct ZMenu *);
@@ -402,11 +403,12 @@ struct ZuneAppModule
 {
     IPTR (*method)(struct IClass *, Object *, Msg);
     void (*rexx)(struct MUI_ApplicationData *, Object *, struct RexxMsg *);
-    void (*iconify)(struct MUI_ApplicationData *, Object *, BOOL);
+    BOOL (*iconify)(struct MUI_ApplicationData *, Object *, BOOL);
     void (*cxmsg)(struct MUI_ApplicationData *, Object *, APTR);
     BOOL (*appmsg)(struct MUI_ApplicationData *, Object *,
         struct AppMessage *);
     void (*version)(struct MUI_ApplicationData *);
+    struct Screen *(*pubscreen)(CONST_STRPTR);
 };
 /* the methods: 0 without the module */
 IPTR zune_app_method(struct IClass *cl, Object *obj, Msg msg);
@@ -415,12 +417,15 @@ IPTR zune_app_method(struct IClass *cl, Object *obj, Msg msg);
 void zune_app_rexx(struct MUI_ApplicationData *data, Object *obj,
     struct RexxMsg *rmsg);
 /* Workbench's icon and menu item while iconified: none without it */
-void zune_app_iconify(struct MUI_ApplicationData *data, Object *obj, BOOL on);
+BOOL zune_app_iconify(struct MUI_ApplicationData *data, Object *obj, BOOL on);
 /* a commodities message, an AppMessage (TRUE: replied already) */
 void zune_app_cxmsg(struct MUI_ApplicationData *data, Object *obj, APTR msg);
 BOOL zune_app_appmsg(struct MUI_ApplicationData *data, Object *obj,
     struct AppMessage *appmsg);
 void zune_app_version(struct MUI_ApplicationData *data);
+/* the settings' public screen locked: opened through muiscreen.library
+ * if it is not open, or «Frontmost» (NULL without the module) */
+struct Screen *zune_app_pubscreen(CONST_STRPTR name);
 IPTR zune_configdata_set(Object *obj, Msg msg, const struct ZuneCfgTables *t);
 
 /* String's rarely used parts (stringx.c, classes/string_private.h) */

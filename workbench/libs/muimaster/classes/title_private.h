@@ -11,6 +11,7 @@ struct Title_DATA
     BOOL clickable, closable, newable, sortable;
     LONG pressed, first, last;
     BOOL overflow;
+    BOOL framed;            /* drawing MUI 5's frame round the pages */
     Object *page_menu;
 };
 

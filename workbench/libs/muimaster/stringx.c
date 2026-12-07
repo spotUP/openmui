@@ -55,7 +55,9 @@ void clipboard_write_text(STRPTR text, LONG textlen)
     }
 }
 
-static STRPTR clipboard_read_text(void)
+/* The clipboard's text, at most max bytes of it (what the String has
+ * room for: a large clip is not read whole) */
+static STRPTR clipboard_read_text(LONG max)
 {
     struct IFFHandle *iff;
     struct ContextNode *cn;
@@ -76,10 +78,12 @@ static STRPTR clipboard_read_text(void)
                         if ((cn->cn_Type == ID_FTXT)
                             && (cn->cn_ID == ID_CHRS) && (cn->cn_Size > 0))
                         {
-                            if ((retval = mui_alloc(cn->cn_Size + 1)))
+                            LONG n = MIN(cn->cn_Size, max);
+
+                            if ((retval = mui_alloc(n + 1)))
                             {
-                                ReadChunkBytes(iff, retval, cn->cn_Size);
-                                retval[cn->cn_Size] = '\0';
+                                n = ReadChunkBytes(iff, retval, n);
+                                retval[n > 0 ? n : 0] = '\0';
                             }
                         }
                     }
@@ -146,16 +150,31 @@ ULONG zune_string_clip(struct IClass *cl, Object *obj, ULONG op, LONG arg,
             STRPTR text;
             struct Locale *locale = OpenLocale(NULL);
 
+            LONG room;
+
             r = ops->kill_marked(data);
-            if ((text = clipboard_read_text()))
+            room = (LONG)data->BufferSize - 1 - (LONG)data->NumChars;
+            if (room > 0 && (text = clipboard_read_text(room)))
             {
-                STRPTR text2 = text;
+                /* up to the first character that is not printable, without
+                 * those a typed key would not give (Accept, Reject,
+                 * Integer), inserted at once */
+                STRPTR src = text, dst = text;
                 UBYTE c;
 
-                while ((c = *text2++))
+                while ((c = *src++) && IsPrint(locale, c))
                 {
-                    if (!IsPrint(locale, c) || !ops->add_char(data, c))
-                        break;
+                    if (((data->msd_Flags & MSDF_ISNUMERIC)
+                            && (c < '0' || c > '9') && c != '-')
+                        || (data->msd_Accept && !strchr(data->msd_Accept, c))
+                        || (data->msd_Reject && strchr(data->msd_Reject, c)))
+                        continue;
+                    *dst++ = c;
+                }
+                if ((room = ops->buffer_insert(data, data->BufferPos, text,
+                    dst - text)) > 0)
+                {
+                    data->BufferPos += room;
                     r = 1;
                 }
                 FreeVec(text);

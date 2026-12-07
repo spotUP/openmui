@@ -700,3 +700,87 @@ Første bobble:
 MSG_NEXT_BUBBLE 
 Neste bobble:
 ;
+MSG_MUI_VERSION
+MUI-versjon
+; MUI version
+;
+MSG_BEHAVE_AS
+Oppfør deg som:
+; Behave as:
+;
+MSG_BEHAVE_AUTOMATIC
+Automatisk
+; Automatic
+;
+MSG_BEHAVE_HELP
+Hvilken MUI programmene ser og OpenMUI oppfører seg som.\nAutomatisk: den hvert program ber om\n(MUI 3-programmer får MUI 3.8, MUI 4- og\nMUI 5-programmer MUI 4 og 5).\nEller én for alle programmer. Et program i\nlisten nedenfor får den som er oppgitt der.\nGjelder programmer startet etter lagring.
+; The MUI programs see and OpenMUI behaves as.\nAutomatic: the one each program asks for\n(MUI 3 programs get MUI 3.8, MUI 4 and 5\nprograms MUI 4 and 5).\nOr one for all programs. A program in the\nlist below gets the one given there.\nFor programs started after saving.
+;
+MSG_PROGRAM_LIST_HELP
+Programmer som får sin egen MUI,\netter navnet på programfilen.
+; Programs that get a MUI of their own,\nby the name of the program's file.
+;
+MSG_PROGRAM
+Program:
+; Program:
+;
+MSG_PROGRAM_ADD
+_Legg til
+; _Add
+;
+MSG_PROGRAM_REMOVE
+_Fjern
+; _Remove
+;
+MSG_MUI_PENS
+MUI-penner
+; MUI Pens
+;
+MSG_SHINE
+Lys
+; Shine
+;
+MSG_HALF_SHINE
+Halvlys
+; Half Shine
+;
+MSG_HALF_SHADOW
+Halvskygge
+; Half Shadow
+;
+MSG_SHADOW
+Skygge
+; Shadow
+;
+MSG_FILL
+Fyll
+; Fill
+;
+MSG_MARK
+Markering
+; Mark
+;
+MSG_SCREEN_PEN
+Skjermens penn
+; The screen's pen
+;
+MSG_THEME
+Tema
+; Theme
+;
+MSG_THEME_NAME
+_Tema
+; _Theme
+;
+MSG_THEME_STOCK
+Standard-OpenMUI
+; Stock OpenMUI
+;
+MSG_THEME_HELP
+Et tema fra ENVARC:OpenMUI/Themes (OpenMUIs egen innstillingsfil\neller en fra MorphOS MUI 4) under dine egne innstillinger:\ndet du selv stiller inn vinner over temaet.
+; A theme from ENVARC:OpenMUI/Themes (OpenMUI's own settings\nfile or a MorphOS MUI 4 one) under your own settings:\nwhat you set yourself wins over the theme.
+;
+MSG_BACKGROUND_HOVER
+Bakgrunn under\npekeren:
+; Background under\nthe pointer:
+;

@@ -5,7 +5,7 @@
 struct Frameadjust_DATA
 {
     struct MUI_FrameSpec_intern fs_intern;
-    char spec[12];
+    char spec[ZUNE_FRAME_SPEC_SIZE];
     Object *FD_display;
     Object *SL_top;
     Object *SL_left;

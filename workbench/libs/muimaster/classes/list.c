@@ -778,9 +778,9 @@ static int CalcDimsOfEntry(struct IClass *cl, Object *obj, int pos)
     /* after the display hook, which might have changed the list */
     entry = &data->entries[pos];
 
-    /* Set height to at least minheight */
-    if (entry->height < data->entry_minheight)
-        entry->height = data->entry_minheight;
+    /* measured afresh from minheight: a smaller font or a shorter
+     * entry makes the row lower again */
+    entry->height = data->entry_minheight;
 
     for (j = 0; j < data->columns; j++)
     {
@@ -1196,19 +1196,23 @@ IPTR List__OM_NEW(struct IClass *cl, Object *obj, struct opSet *msg)
     struct TagItem *tags;
     APTR *array = NULL;
     LONG new_entries_active = MUIV_List_Active_Off;
-    struct TagItem rectattrs[2] =
-        {{TAG_IGNORE, TAG_IGNORE }, {TAG_DONE, TAG_DONE}};
+    /* filled from the front; the rest is TAG_DONE */
+    struct TagItem rectattrs[3] = { { TAG_DONE, 0 } };
+    struct TagItem *rt = rectattrs;
     Object *area;
 
-    /* search for MUIA_Frame as it has to be passed to rectangle object */
+    /* MUIA_Frame and MUIA_FrameTitle go to the rectangle object: the
+     * frame is round the entries, not the scroller, and its title is a
+     * group frame's title (the frame line through it, centred over the
+     * entries), as on MUI 3.8 (NFS-GUI's "Event logger": 8 title rows,
+     * not 8 + the frame's top) */
     for (tags = msg->ops_AttrList; (tag = NextTagItem(&tags));)
     {
-        if (tag->ti_Tag == MUIA_Frame)
+        if ((tag->ti_Tag == MUIA_Frame || tag->ti_Tag == MUIA_FrameTitle)
+            && rt < rectattrs + 2)
         {
-            rectattrs[0].ti_Tag = MUIA_Frame;
-            rectattrs[0].ti_Data = tag->ti_Data;
+            *rt++ = *tag;
             tag->ti_Tag = TAG_IGNORE;
-            break;
         }
     }
 
@@ -2734,6 +2738,11 @@ IPTR List__MUIM_Draw(struct IClass *cl, Object *obj, struct MUIP_Draw *msg)
                 _mleft(area), y, _mwidth(area),
                 data->entry_maxheight,
                 0, y - data->entries_top_pixel, 0);
+            /* MUI 4 cursor picture frame (0xf3) round the active row */
+            if (highlight != data->list_select)
+                zune_draw_picture_frame(obj,
+                    &muiGlobalInfo(obj)->mgi_Prefs->frames[MUIV_Frame_ListCursor],
+                    0, _mleft(area), y, _mwidth(area), data->entry_maxheight);
         }
         else
         {

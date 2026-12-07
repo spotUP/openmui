@@ -94,7 +94,7 @@ CF_CFLAGS = $(filter-out $(LTO_CFLAGS),$(LIB_CFLAGS))
 CF_NM = $(if $(LTO_CFLAGS),$(CROSS)gcc-nm,$(CROSS)nm)
 SOURCES = \
   gcc/format.c gcc/runtime.c muimaster_init.c identity.c datatypescache.c font.c \
-  frame.c pointer.c imspec.c imspec_vector.c imspec_gradient.c muigfx.c \
+  frame.c pointer.c imspec.c imspec_vector.c imspec_gradient.c mui4spec.c muigfx.c \
   modules.c penspec.c support.c support_amigaos.c \
   support_classes.c textengine.c bubbleengine.c locale.c \
   mui_addclipping.c mui_addclipregion.c mui_allocaslrequest.c \
@@ -245,6 +245,7 @@ check-core:
 else
 check-core: $(BUILD)/list-repaint-probe $(BUILD)/config-init-probe $(MUI5_PROBE_BINS) $(BUILD)/mui5-version_gate-probe core $(BUILD)/compatcheck $(BUILD)/mui5-layout-probe $(BUILD)/mui5-pointer-probe
 	$(PYTHON) ../../../tests/check_native_init.py $(BUILD)/muimaster.library
+	$(PYTHON) ../../../tests/check_png_remap.py
 	$(PYTHON) ../../../tests/check_gcc_library.py \
 	  $(BUILD)/muimaster.library
 	$(PYTHON) ../../../tests/check_class_lifetime.py \

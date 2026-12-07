@@ -252,7 +252,14 @@ BOOPSI_DISPATCHER(IPTR, Listview_Dispatcher, cl, obj, msg)
     case MUIM_KillNotifyObj:
         return Listview__MUIM_KillNotifyObj(cl, obj,
             (struct MUIP_KillNotifyObj *)msg);
+    /* every List method, with the List's answer (a Group would pass it
+     * to the children and answer Area's 0: Compare, Construct) */
     case MUIM_List_Clear:
+    case MUIM_List_Compare:
+    case MUIM_List_Construct:
+    case MUIM_List_Destruct:
+    case MUIM_List_Display:
+    case MUIM_List_Move:
     case MUIM_List_CreateImage:
     case MUIM_List_DeleteImage:
     case MUIM_List_Exchange:

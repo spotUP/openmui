@@ -882,3 +882,87 @@ MSG_NEXT_BUBBLE
 Volgende ballon:
 ; Next Bubble:
 ;
+MSG_MUI_VERSION
+MUI-versie
+; MUI version
+;
+MSG_BEHAVE_AS
+Gedraag als:
+; Behave as:
+;
+MSG_BEHAVE_AUTOMATIC
+Automatisch
+; Automatic
+;
+MSG_BEHAVE_HELP
+Welke MUI de programma's zien en hoe OpenMUI zich gedraagt.\nAutomatisch: die waar elk programma om vraagt\n(MUI 3-programma's krijgen MUI 3.8, MUI 4- en\nMUI 5-programma's MUI 4 en 5).\nOf één voor alle programma's. Een programma in de\nlijst hieronder krijgt de daar opgegeven.\nVoor programma's die na het opslaan starten.
+; The MUI programs see and OpenMUI behaves as.\nAutomatic: the one each program asks for\n(MUI 3 programs get MUI 3.8, MUI 4 and 5\nprograms MUI 4 and 5).\nOr one for all programs. A program in the\nlist below gets the one given there.\nFor programs started after saving.
+;
+MSG_PROGRAM_LIST_HELP
+Programma's die een eigen MUI krijgen,\nop de naam van het programmabestand.
+; Programs that get a MUI of their own,\nby the name of the program's file.
+;
+MSG_PROGRAM
+Programma:
+; Program:
+;
+MSG_PROGRAM_ADD
+_Toevoegen
+; _Add
+;
+MSG_PROGRAM_REMOVE
+_Verwijderen
+; _Remove
+;
+MSG_MUI_PENS
+MUI-pennen
+; MUI Pens
+;
+MSG_SHINE
+Licht
+; Shine
+;
+MSG_HALF_SHINE
+Half licht
+; Half Shine
+;
+MSG_HALF_SHADOW
+Halve schaduw
+; Half Shadow
+;
+MSG_SHADOW
+Schaduw
+; Shadow
+;
+MSG_FILL
+Vulling
+; Fill
+;
+MSG_MARK
+Markering
+; Mark
+;
+MSG_SCREEN_PEN
+De pen van het scherm
+; The screen's pen
+;
+MSG_THEME
+Thema
+; Theme
+;
+MSG_THEME_NAME
+_Thema
+; _Theme
+;
+MSG_THEME_STOCK
+Standaard OpenMUI
+; Stock OpenMUI
+;
+MSG_THEME_HELP
+Een thema uit ENVARC:OpenMUI/Themes (OpenMUI's eigen instellingenbestand\nof een van MorphOS MUI 4) onder uw eigen instellingen:\nwat u zelf instelt gaat voor het thema.
+; A theme from ENVARC:OpenMUI/Themes (OpenMUI's own settings\nfile or a MorphOS MUI 4 one) under your own settings:\nwhat you set yourself wins over the theme.
+;
+MSG_BACKGROUND_HOVER
+Achtergrond onder\nde aanwijzer:
+; Background under\nthe pointer:
+;

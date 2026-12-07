@@ -837,7 +837,7 @@ void DrawAlphaStateImageToRP(struct RastPort *rp, struct NewImage *ni, ULONG sta
         {
             if (ni->mask)
             {
-                BltMaskBitMapRastPort(ni->bitmap, 0, 0, rp, xp, yp, ix >> 2, iy, 0xe0, (PLANEPTR) ni->mask);
+                ZuneBltMaskBitMapRastPort(ni->bitmap, 0, 0, rp, xp, yp, ix >> 2, iy, 0xe0, (PLANEPTR) ni->mask);
             }
             else BltBitMapRastPort(ni->bitmap, 0, 0, rp, xp, yp, ix >> 2, iy, 0xc0);
         }

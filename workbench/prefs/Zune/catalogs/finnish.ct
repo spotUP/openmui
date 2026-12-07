@@ -882,3 +882,87 @@ MSG_NEXT_BUBBLE
 Seuraava kupla:
 ; Next Bubble:
 ;
+MSG_MUI_VERSION
+MUI-versio
+; MUI version
+;
+MSG_BEHAVE_AS
+Toimi kuin:
+; Behave as:
+;
+MSG_BEHAVE_AUTOMATIC
+Automaattinen
+; Automatic
+;
+MSG_BEHAVE_HELP
+Mikä MUI ohjelmille näkyy ja miten OpenMUI toimii.\nAutomaattinen: se, jota kukin ohjelma pyytää\n(MUI 3 -ohjelmat saavat MUI 3.8:n, MUI 4- ja\nMUI 5 -ohjelmat MUI 4:n ja 5:n).\nTai yksi kaikille ohjelmille. Alla olevan luettelon\nohjelma saa siinä annetun.\nKoskee tallennuksen jälkeen käynnistettyjä ohjelmia.
+; The MUI programs see and OpenMUI behaves as.\nAutomatic: the one each program asks for\n(MUI 3 programs get MUI 3.8, MUI 4 and 5\nprograms MUI 4 and 5).\nOr one for all programs. A program in the\nlist below gets the one given there.\nFor programs started after saving.
+;
+MSG_PROGRAM_LIST_HELP
+Ohjelmat, jotka saavat oman MUI:n,\nohjelmatiedoston nimen mukaan.
+; Programs that get a MUI of their own,\nby the name of the program's file.
+;
+MSG_PROGRAM
+Ohjelma:
+; Program:
+;
+MSG_PROGRAM_ADD
+_Lisää
+; _Add
+;
+MSG_PROGRAM_REMOVE
+_Poista
+; _Remove
+;
+MSG_MUI_PENS
+MUI-kynät
+; MUI Pens
+;
+MSG_SHINE
+Valo
+; Shine
+;
+MSG_HALF_SHINE
+Puolivalo
+; Half Shine
+;
+MSG_HALF_SHADOW
+Puolivarjo
+; Half Shadow
+;
+MSG_SHADOW
+Varjo
+; Shadow
+;
+MSG_FILL
+Täyttö
+; Fill
+;
+MSG_MARK
+Merkki
+; Mark
+;
+MSG_SCREEN_PEN
+Näytön kynä
+; The screen's pen
+;
+MSG_THEME
+Teema
+; Theme
+;
+MSG_THEME_NAME
+_Teema
+; _Theme
+;
+MSG_THEME_STOCK
+Vakio-OpenMUI
+; Stock OpenMUI
+;
+MSG_THEME_HELP
+Teema hakemistosta ENVARC:OpenMUI/Themes (OpenMUI:n oma asetustiedosto\ntai MorphOS MUI 4:n) omien asetustesi alla:\nitse asettamasi voittaa teeman.
+; A theme from ENVARC:OpenMUI/Themes (OpenMUI's own settings\nfile or a MorphOS MUI 4 one) under your own settings:\nwhat you set yourself wins over the theme.
+;
+MSG_BACKGROUND_HOVER
+Tausta osoittimen\nalla:
+; Background under\nthe pointer:
+;

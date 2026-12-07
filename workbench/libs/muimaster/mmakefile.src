@@ -97,6 +97,7 @@ FILES := \
     frame \
     imspec \
     imspec_gradient \
+    mui4spec \
     imspec_gradientdraw \
     imspec_vector \
     locale \

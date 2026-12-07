@@ -221,7 +221,10 @@ static void vt_draw(struct MUI_RenderInfo *mri, ULONG id, LONG left,
             ;
         if (i < nvt)
             data = vt[i].data;
-        else if (nvt < VTEMPLATES
+        /* (only small ones: a free-sized arrow would keep a chip template
+         * for every size it was resized through, until expunge; a large
+         * arrow is drawn without one) */
+        else if (nvt < VTEMPLATES && size <= 1024
             && (data = AllocMem(size, MEMF_CHIP | MEMF_CLEAR)))
         {
             vt_build(data, stride, id);

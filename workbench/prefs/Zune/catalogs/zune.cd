@@ -748,6 +748,9 @@ Fill
 MSG_MARK (//)
 Mark
 ;
+MSG_SCREEN_PEN (//)
+The screen's pen
+;
 ;
 ; systemp.c, theme group (OpenMUI)
 ;----------

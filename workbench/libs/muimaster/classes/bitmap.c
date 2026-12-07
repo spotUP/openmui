@@ -318,7 +318,7 @@ static void remap_bitmap(struct IClass *cl, Object *obj)
     UBYTE *linebuffer;
     ULONG *cgfxcoltab = NULL;
     LONG bmflags = 0;
-    LONG bmdepth, bmwidth, bmheight, bmcols, x, y;
+    LONG bmdepth, bmwidth, bmheight, x, y;
     LONG width, height;
 
     if (!data->mappingtable && !data->sourcecolors)
@@ -358,8 +358,6 @@ static void remap_bitmap(struct IClass *cl, Object *obj)
     if (bmdepth > 8)
         bmdepth = 8;
 
-    bmcols = 1L << bmdepth;
-
     data->remapped_bm =
         AllocBitMap(width, height, bmdepth, bmflags, friendbm);
 
@@ -383,11 +381,15 @@ static void remap_bitmap(struct IClass *cl, Object *obj)
         !data->mappingtable &&
         (GetBitMapAttr(data->remapped_bm, BMA_DEPTH) >= 15))
     {
-        cgfxcoltab = AllocVec(bmcols * sizeof(ULONG), MEMF_ANY);
+        /* one entry per colour of the source (its pixels index nothing
+         * beyond that, and SourceColors has no more): not the screen's */
+        LONG srccols = 1L << GetBitMapAttr(data->bm, BMA_DEPTH);
+
+        cgfxcoltab = AllocVec(srccols * sizeof(ULONG), MEMF_ANY);
 
         if (cgfxcoltab)
         {
-            for (y = 0; y < bmcols; y++)
+            for (y = 0; y < srccols; y++)
             {
                 ULONG red = data->sourcecolors[y * 3] & 0xFF000000;
                 ULONG green = data->sourcecolors[y * 3 + 1] & 0xFF000000;

@@ -59,6 +59,43 @@ BOOPSI_DISPATCHER(IPTR, PopupEvent, cl, obj, rawmsg)
 }
 BOOPSI_DISPATCHER_END
 
+/* The signals of the popup's open menu windows (menu.c's, the submenus'
+ * too): their moves and clicks arrive there. 0 when one has a message
+ * left (zune_poll_menu stops at a move: a click after it is still there,
+ * its signal gone): then there is no waiting */
+static ULONG popup_signals(struct ZMenu *zmenu)
+{
+    ULONG sigs = SIGBREAKF_CTRL_C;  /* never 0 unless a message is left */
+
+    for (; zmenu; zmenu = zmenu->child)
+    {
+        struct Window *w[3] = { zmenu->mhd.menubarwin, zmenu->mhd.menuwin,
+            zmenu->mhd.submenuwin };
+        int i;
+
+        for (i = 0; i < 3; i++)
+            if (w[i] && w[i]->UserPort)
+            {
+                if (!IsListEmpty(&w[i]->UserPort->mp_MsgList))
+                    return 0;
+                sigs |= 1UL << w[i]->UserPort->mp_SigBit;
+            }
+    }
+    return sigs;
+}
+
+/* Asleep until the application (its signals), a menu window or Ctrl-C has
+ * something; a message left in a menu window: the application's signals
+ * taken as they are, without waiting */
+static __attribute__((noinline)) ULONG popup_wait(struct ZMenu *zmenu,
+    ULONG signals)
+{
+    ULONG menusigs = popup_signals(zmenu);
+
+    return menusigs ? Wait(signals | menusigs)
+        : SetSignal(0, signals) & signals;
+}
+
 IPTR zune_menustrip_popup(Object *obj, struct MUIP_Menustrip_Popup *msg)
 {
     struct PopupState state = {0};
@@ -83,7 +120,7 @@ IPTR zune_menustrip_popup(Object *obj, struct MUIP_Menustrip_Popup *msg)
     if (!newmenu) return 0;
     state.menu = zune_open_menu_at(_window(parent), newmenu,
         _window(parent)->LeftEdge + _left(parent) + msg->x,
-        _window(parent)->TopEdge + _top(parent) + msg->y);
+        _window(parent)->TopEdge + _top(parent) + msg->y, parent);
     if (!state.menu) return 0;
     handler.cl_Dispatcher.h_Entry = (HOOKFUNC)PopupEvent;
     handler.cl_UserData = (IPTR)&state;
@@ -113,7 +150,12 @@ IPTR zune_menustrip_popup(Object *obj, struct MUIP_Menustrip_Popup *msg)
                 }
             }
             if (SetSignal(0, SIGBREAKF_CTRL_C) & SIGBREAKF_CTRL_C) break;
-            if (!state.done) Delay(1);
+            /* asleep until the application, a menu window or Ctrl-C has
+             * something (it polled 50 times a second before) */
+            if (!state.done
+                && ((signals = popup_wait(state.menu, signals))
+                    & SIGBREAKF_CTRL_C))
+                break;
         }
     }
     if (!guard.closed)

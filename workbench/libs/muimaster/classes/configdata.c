@@ -155,9 +155,13 @@ const static struct spec_cfg DefImspecValues[] =
     { MUII_TapeDown,      MUICFG_Image_TapeDown,        "1:23" },
     { MUII_PageBack,      MUICFG_Background_Page,       "0:128" },
     { MUII_ReadListBack,  MUICFG_Background_ReadList,   "0:128" },
-    /* MUI 3.9 draws the font popup like the popup arrow and has no
-     * setting of its own for it (tests/native/imgspec.c) */
-    { MUII_PopFont,       MUICFG_Image_PopUp,           "1:7" },
+    /* MUI 4 has a setting for the font popup; MUI 3.9 has none and draws
+     * it like the popup arrow (tests/native/imgspec.c), see init_imspecs */
+    { MUII_PopFont,       MUICFG_Image_PopFont,         "1:7" },
+    /* MUI 4 menu (cycle popup) backgrounds; the defaults are the stock
+     * look: popup background and fill pen */
+    { MUII_MenuBack,      MUICFG_Background_Menu,       "0:130" },
+    { MUII_MenuActiveBack, MUICFG_Background_MenuActive, "2:m6" },
     { 0,                  0,                            NULL },
 };
 
@@ -173,6 +177,8 @@ static void init_imspecs(struct IClass *cl, Object *obj,
         const struct spec_cfg *img = DefImspecValues + i;
 
         imspec = cfg_get(cl, obj, img->cfgid);
+        if (!imspec && img->cfgid == MUICFG_Image_PopFont)
+            imspec = cfg_get(cl, obj, MUICFG_Image_PopUp);
         if (!imspec)
             imspec = img->defspec;
 /*          D(bug("init_imspecs: %ld %lx %s ...\n", img->muiv, img->cfgid, imspec)); */
@@ -206,6 +212,11 @@ const static struct spec_cfg DefFramespecValues[] =
     { MUIV_Frame_Slider,      MUICFG_Frame_Slider,      "400000" }, /* slider container         */
     { MUIV_Frame_Knob,        MUICFG_Frame_Knob,        "202200" }, /* slider knob              */
     { MUIV_Frame_Drag,        MUICFG_Frame_Drag,        "300000" }, /* dnd frame                */
+    /* MUI 4 picture frames: drawn only when the skin sets a picture */
+    { MUIV_Frame_Menu,        MUICFG_Frame_Menu,        "000000" },
+    { MUIV_Frame_Register,    MUICFG_Frame_Register,    "000000" },
+    { MUIV_Frame_RegisterTab, MUICFG_Frame_RegisterTab, "000000" },
+    { MUIV_Frame_ListCursor,  MUICFG_Frame_ListCursor,  "000000" },
     { -1,                     -1,                       NULL     },
 };
 
@@ -221,10 +232,13 @@ static void init_framespecs(struct IClass *cl, Object *obj,
         const struct spec_cfg *fcfg = DefFramespecValues + i;
 
         framespec = cfg_get(cl, obj, fcfg->cfgid);
-        if (!framespec)
-            framespec = fcfg->defspec;
-        zune_frame_spec_to_intern(framespec,
-            &data->prefs->frames[fcfg->muiv]);
+        /* A spec this parser rejects (a MUI 4 picture frame
+         * ":02264:x/Button.png") would leave the cleared prefs at type 0,
+         * no frame at all: draw the default frame instead. */
+        if (!framespec || !zune_frame_spec_to_intern(framespec,
+            &data->prefs->frames[fcfg->muiv]))
+            zune_frame_spec_to_intern(fcfg->defspec,
+                &data->prefs->frames[fcfg->muiv]);
     }
 }
 

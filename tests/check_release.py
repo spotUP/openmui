@@ -29,6 +29,8 @@ class ReleaseTests(unittest.TestCase):
         self.library('opentest', '1.0')
         (self.build / 'Tools').mkdir()
         self.library('Tools/OpenMUISwitch', '1.0')
+        (self.build / 'Libs').mkdir()
+        self.library('Libs/muiscreen.library', '19.1')
 
     def library(self, name, version, date='12.10.2026', stage=' Zune68 Beta 1'):
         code = b'\x70\x00\x4e\x75' + f'$VER: {name} {version} ({date}){stage}\r\n\0'.encode()
@@ -185,7 +187,7 @@ class ReleaseTests(unittest.TestCase):
             path = self.build / name
             path.parent.mkdir(parents=True, exist_ok=True)
             path.write_bytes(b'fixture')
-        for name in ['Prefs/OpenMUI', 'Prefs/OpenMUI.info']:
+        for name in ['Prefs/OpenMUI', 'Prefs/OpenMUI.info', 'Prefs/PSI', 'Prefs/PSI.info']:
             with self.assertRaisesRegex(ValueError, 'missing ' + name):
                 release.release(self.build, self.output, 'lha')
             path = self.build / name
@@ -231,6 +233,38 @@ class ReleaseTests(unittest.TestCase):
         for tag in ['../v2026.10.12', 'v19.81', 'v2026.10.12.1']:
             with self.assertRaisesRegex(ValueError, 'date tag'):
                 prepare(self.output, destination, tag)
+
+    def test_aminet_pair_with_extras(self):
+        # OpenMUI Extras (2026-12-03) beside an edition: not a second
+        # edition, its own Aminet pair
+        for prefix in ('OpenMUI-1.1b3', 'OpenMUI-Extras-1.1b3'):
+            archive = self.output / f'{prefix}-2026.12.03-amigaos3-m68k.lha'
+            archive.write_bytes(prefix.encode())
+            archive.with_suffix('.readme').write_text(
+                f'Short: {prefix}\nType: util/libs\nVersion: 2026.12.03 - OpenMUI 1.1b3\n\nBody\n')
+        destination = self.root / 'aminet'
+        prepare(self.output, destination, 'v2026.12.03')
+        self.assertEqual(sorted(p.name for p in destination.iterdir()),
+                         ['OpenMUI-Extras.lha', 'OpenMUI-Extras.readme',
+                          'OpenMUI.lha', 'OpenMUI.readme'])
+        self.assertEqual((destination / 'OpenMUI.lha').read_bytes(), b'OpenMUI-1.1b3')
+        self.assertEqual((destination / 'OpenMUI-Extras.lha').read_bytes(),
+                         b'OpenMUI-Extras-1.1b3')
+
+    def test_extras_names_and_installer(self):
+        self.assertEqual(release.extras_archive_name('OpenMUI-1.1b3-2026.12.03-amigaos3-m68k.lha'),
+                         'OpenMUI-Extras-1.1b3-2026.12.03-amigaos3-m68k.lha')
+        script = release.extras_install_script(['Libs/up-mcc.library'], '1.1b3')
+        # dist/Install's procedures and look at LIBS: are in it, the
+        # markers and placeholders are not
+        for text in ('(procedure P_Class #name', '(procedure P_Pages',
+                     '(set #other1 "")', 'Libs/up-mcc.library'):
+            self.assertIn(text, script)
+        for text in ('; COMPONENT_', '; ====', '[EDITION]'):
+            self.assertNotIn(text, script)
+        main = release.install_script([])
+        self.assertNotIn('UP-MCC/', main)
+        self.assertNotIn('Themes/OpenMUI', main)
 
 
 if __name__ == '__main__':

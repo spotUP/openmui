@@ -4,24 +4,27 @@
 /*
  * MorphOS MUI 4 settings values in OpenMUI's own forms, for themes
  * (themes.c). The preferences program converts a theme's values once,
- * when it applies the theme; the library never sees a MUI 4 form, so no
- * program pays for them. Plain C with <string.h> and <stdio.h> only:
+ * when it applies the theme. The library still reads the modifiers it
+ * draws (see below; mui4spec.c). Plain C with <string.h> and <stdio.h> only:
  * tests/check_mui4_specs.py compiles it on the host.
  *
  * The forms (spotUP, from Simply Black by Jambalah):
  *   modifiers after 0xa7  "102211\xa7TI=1fa6ff VIS=50", "\xa7BR=11"
- *                         cut off (tint, opacity, rounded corners: OpenMUI
- *                         has none); nothing left: the record is dropped,
- *                         so the setting's default applies
+ *                         kept for the library: frame tint TI, opacity
+ *                         VIS, a bare background BR, a centred picture
+ *                         C; others (SC, ...) cut. Nothing left, or a
+ *                         bare modifier other than BR: the record is
+ *                         dropped, so the setting's default applies
  *   gradient              "7:1|r010102|r2c3031|H" -> "7:V,01010101,...-..."
  *                         (the digit is the direction; first and last stop)
  *   picture frame         ":02264:FlatPapillon/Button.png" -> a custom
  *                         frame "o02264" (mui4_frame) whose picture is
  *                         MUI4_FRAMES_DIR "FlatPapillon/Button.png", its
  *                         modifiers kept after the name
- *   font                  "Verdana/15/g/cb7ffff/C234d4d" -> "Verdana/15"
- *                         (colour, shadow, style fields cut); no font name
- *                         ("/-2/cace6e6"): dropped
+ *   font                  "Verdana/15/g/cb7ffff/C234d4d" ->
+ *                         "Verdana/15/cb7ffff" (the text colour kept for
+ *                         the library; shadow and style cut); no font name
+ *                         and no colour ("/-2/s"): dropped
  */
 
 #define MUI4_MOD 0xa7

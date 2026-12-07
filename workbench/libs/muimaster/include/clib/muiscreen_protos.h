@@ -25,12 +25,12 @@ extern "C" {
 /* "muiscreen.library"*/
 struct MUI_PubScreenDesc *MUIS_AllocPubScreenDesc(struct MUI_PubScreenDesc *src);
 BOOL MUIS_FreePubScreenDesc(struct MUI_PubScreenDesc *psd);
-STRPTR MUIS_OpenPubScreen(struct MUI_PubScreenDesc *desc);
-BOOL MUIS_ClosePubScreen(STRPTR name);
 APTR MUIS_OpenPubFile(STRPTR name, ULONG mode);
 void MUIS_ClosePubFile(APTR pf);
 struct MUI_PubScreenDesc *MUIS_ReadPubFile(APTR pf);
 BOOL MUIS_WritePubFile(APTR pf, struct MUI_PubScreenDesc *desc);
+STRPTR MUIS_OpenPubScreen(struct MUI_PubScreenDesc *desc);
+BOOL MUIS_ClosePubScreen(STRPTR name);
 void MUIS_AddInfoClient(struct MUIS_InfoClient *sic);
 void MUIS_RemInfoClient(struct MUIS_InfoClient *sic);
 

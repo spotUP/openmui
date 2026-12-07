@@ -133,15 +133,39 @@ static struct MUI_DragImage *area_drag_image(Object *obj,
     return img;
 }
 
-/* A move with the left button held over a draggable object: the drag
- * starts when the pointer has gone the settings' distance from the click
- * (Navigation page: the autostart distance, or one pixel with the drag
- * qualifier held; MUI 3.8's defaults autostart, 3 pixels, control).
- * TRUE when it started. */
+/* Whether the qualifier of a drag setting is held (as commodities'
+ * MatchIX compares them, mouse buttons left aside) */
 #define DRAG_QUALIFIERS (IEQUALIFIER_LSHIFT | IEQUALIFIER_RSHIFT | \
     IEQUALIFIER_CAPSLOCK | IEQUALIFIER_CONTROL | IEQUALIFIER_LALT | \
     IEQUALIFIER_RALT | IEQUALIFIER_LCOMMAND | IEQUALIFIER_RCOMMAND)
 
+static BOOL drag_qualifier(const ZuneKeySpec *k, UWORD qualifier)
+{
+    UWORD want = k->ix.ix_Qualifier & DRAG_QUALIFIERS;
+    UWORD qual = qualifier & DRAG_QUALIFIERS;
+
+    if (k->ix.ix_QualSame & IXSYM_SHIFT)
+    {
+        if (qual & IXSYM_SHIFTMASK) qual |= IXSYM_SHIFTMASK;
+        if (want & IXSYM_SHIFTMASK) want |= IXSYM_SHIFTMASK;
+    }
+    if (k->ix.ix_QualSame & IXSYM_ALT)
+    {
+        if (qual & IXSYM_ALTMASK) qual |= IXSYM_ALTMASK;
+        if (want & IXSYM_ALTMASK) want |= IXSYM_ALTMASK;
+    }
+    return want && (qual & want) == want;
+}
+
+/* A move with the left button held over a draggable object: the drag
+ * starts when the pointer has gone the settings' distance from the click
+ * (Navigation page: the autostart distance, or one pixel with the drag
+ * qualifier held; MUI 3.8's defaults autostart, 3 pixels, control).
+ * The middle button pressed over it (imsg an IDCMP_MOUSEBUTTONS, Area's
+ * event_button): the drag starts at once when the Navigation page allows
+ * it (middle button, with its qualifier if one is set; not measured on
+ * MUI 3.8: no drag started there from synthetic input). TRUE when it
+ * started. */
 BOOL zune_area_drag_motion(Object *obj, struct IntuiMessage *imsg)
 {
     struct MUI_AreaData *data = muiAreaData(obj);
@@ -150,32 +174,26 @@ BOOL zune_area_drag_motion(Object *obj, struct IntuiMessage *imsg)
     const ZuneKeySpec *k = &prefs->drag_left_modifier;
     LONG dist = 0, dx, dy;
 
-    if (prefs->drag_left_button && k->ix_well)
+    if (imsg->Class == IDCMP_MOUSEBUTTONS)
     {
-        /* the qualifier held, as commodities' MatchIX compares them,
-         * mouse buttons left aside */
-        UWORD want = k->ix.ix_Qualifier & DRAG_QUALIFIERS;
-        UWORD qual = imsg->Qualifier & DRAG_QUALIFIERS;
-
-        if (k->ix.ix_QualSame & IXSYM_SHIFT)
-        {
-            if (qual & IXSYM_SHIFTMASK) qual |= IXSYM_SHIFTMASK;
-            if (want & IXSYM_SHIFTMASK) want |= IXSYM_SHIFTMASK;
-        }
-        if (k->ix.ix_QualSame & IXSYM_ALT)
-        {
-            if (qual & IXSYM_ALTMASK) qual |= IXSYM_ALTMASK;
-            if (want & IXSYM_ALTMASK) want |= IXSYM_ALTMASK;
-        }
-        if (want && (qual & want) == want)
-            dist = 1;
+        k = &prefs->drag_middle_modifier;
+        if (!prefs->drag_middle_button
+            || (k->ix_well && !drag_qualifier(k, imsg->Qualifier)))
+            return FALSE;
+        live->ClickX = imsg->MouseX;
+        live->ClickY = imsg->MouseY;
+        goto start;
     }
+    if (prefs->drag_left_button && k->ix_well
+        && drag_qualifier(k, imsg->Qualifier))
+        dist = 1;
     if (!dist && prefs->drag_autostart)
         dist = MAX(prefs->drag_autostart_length, 1);
     dx = live->ClickX - imsg->MouseX;
     dy = live->ClickY - imsg->MouseY;
     if (!dist || (dx < dist && -dx < dist && dy < dist && -dy < dist))
         return FALSE;
+start:
     if (data->mad_InputMode == MUIV_InputMode_RelVerify)
         set(obj, MUIA_Selected, FALSE);
     nnset(obj, MUIA_Pressed, FALSE);

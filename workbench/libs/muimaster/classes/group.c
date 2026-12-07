@@ -88,12 +88,15 @@ struct GroupExtra
 {
     Object *titlegroup;
     UWORD columns, rows;        /* 1 and 1: no grid */
+    UWORD given;                /* Columns as given, or Rows as given |
+                                 * GROUP_GIVEN_ROWS; 0: neither */
     UWORD row_cap, col_cap;     /* entries the arrays have room for */
     struct layout2d_elem *row_infos, *col_infos;
     ULONG horiz_weight_sum, vert_weight_sum;    /* the grid's */
     struct GroupVirtual virt;
 };
 #define GROUP_EXTRA_SMALL offsetof(struct GroupExtra, virt)
+#define GROUP_GIVEN_ROWS 0x8000
 
 /* Every group, list, listview and scrollbar carries this: 36 bytes (68
  * before the 68000 rewrite, MUI 3.8's 42). The fields read on every
@@ -209,6 +212,32 @@ static inline __attribute__((always_inline)) BOOL group_grid(struct MUI_GroupDat
     return x && (x->columns != 1 || x->rows != 1);
 }
 
+/* A grid's columns and rows for its children now, from the Columns or
+ * Rows given (kept: children added later reshape the grid as MUI_Group
+ * Rows asked; a RowGroup(1) with one child is a grid again with two) */
+static __attribute__((noinline)) BOOL group_grid_resolve(
+    struct MUI_GroupData *data __asm("a0"))
+{
+    struct GroupExtra *x = data->x;
+    UWORD n = data->num_children, c, r;
+
+    if (!x || !x->given)
+        return group_grid(data);
+    if (x->given & GROUP_GIVEN_ROWS)
+    {
+        r = x->given & ~GROUP_GIVEN_ROWS;
+        c = (n + r - 1) / r;
+    }
+    else
+        c = x->given;
+    if (c < 1)
+        c = 1;
+    r = (n + c - 1) / c;
+    x->columns = c;
+    x->rows = r < 1 ? 1 : r;
+    return group_grid(data);
+}
+
 /* The group's extra block, made on first need (with room for the
  * virtual state once the group is virtual); NULL without memory */
 static __attribute__((noinline)) struct GroupExtra *group_extra(
@@ -231,6 +260,25 @@ static __attribute__((noinline)) struct GroupExtra *group_extra(
     if (full)
         data->flags |= GROUP_XFULL;
     return data->x = x;
+}
+
+/* MUIA_Group_Columns or Rows (tag) of OM_NEW and OM_SET: kept as given
+ * (group_grid_resolve); FALSE without memory. Out of line: the setters'
+ * frames */
+static __attribute__((noinline)) BOOL group_set_grid(
+    struct MUI_GroupData *data __asm("a0"), ULONG tag __asm("d0"),
+    ULONG v __asm("d1"))
+{
+    struct GroupExtra *x = group_extra(data);
+
+    if (!x)
+        return FALSE;
+    v = MIN(MAX(v, 1), 0x7fff);
+    if (tag == MUIA_Group_Columns)
+        x->columns = v, x->rows = 0, x->given = v;
+    else
+        x->rows = v, x->columns = 0, x->given = v | GROUP_GIVEN_ROWS;
+    return TRUE;
 }
 
 /* *infos with room for n entries, cleared; NULL without memory */
@@ -1071,6 +1119,20 @@ static __attribute__((noinline)) BOOL group_page_laid_out(Object *obj,
         && _top(child) == _mtop(obj) + (_mheight(obj) - h) / 2;
 }
 
+/* A page switch: the shown pages hidden, not the title (Show leaves a
+ * shown child as it is: the title stays, with its own update). Out of
+ * line: change_active_page's frame */
+static __attribute__((noinline)) void group_hide_pages(
+    struct MUI_GroupData *data __asm("a0"))
+{
+    struct MinNode *n;
+    Object *child, *title = group_title(data);
+
+    FOR_CHILD(&data->childlist, n, child)
+        if (child != title && (_flags(child) & MADF_CANDRAW))
+            DoHideMethod(child);
+}
+
 /*
  * Change the stored page only in PageMode. Requires valid Group state and a
  * nonempty content set for Next/Advance modulo arithmetic.
@@ -1117,7 +1179,7 @@ static void change_active_page(struct IClass *cl, Object *obj, LONG page)
     if (newpage != data->active_page)
     {
         if (_flags(obj) & MADF_CANDRAW)
-            Group__MUIM_Hide(cl, obj, NULL);
+            group_hide_pages(data);
 
         data->active_page = newpage;
 
@@ -1269,24 +1331,15 @@ IPTR Group__OM_NEW(struct IClass *cl, Object *obj, struct opSet *msg)
             break;
 
         case MUIA_Group_ActivePage:
-            change_active_page(cl, obj, (LONG) v);
+            /* kept as given: applied once the children and PageMode are
+             * known (a tag before the Child tags was reset to 0) */
+            data->active_page = (WORD) v;
             break;
 
         case MUIA_Group_Columns:
         case MUIA_Group_Rows:
-        {
-            struct GroupExtra *x = group_extra(data);
-
-            if (x)
-            {
-                v = MAX((ULONG) v, 1);
-                if (tag->ti_Tag == MUIA_Group_Columns)
-                    x->columns = v, x->rows = 0;
-                else
-                    x->rows = v, x->columns = 0;
-            }
+            group_set_grid(data, tag->ti_Tag, v);
             break;
-        }
 
         case MUIA_Group_Horiz:
             _handle_bool_tag(data->flags, v, GROUP_HORIZ);
@@ -1333,6 +1386,14 @@ IPTR Group__OM_NEW(struct IClass *cl, Object *obj, struct opSet *msg)
             _handle_bool_tag(data->flags, v, GROUP_VIRTUAL);
             break;
         }
+    }
+
+    if (data->active_page)
+    {
+        LONG page = data->active_page;
+
+        data->active_page = 0;
+        change_active_page(cl, obj, page);
     }
 
     if (data->flags & GROUP_VIRTUAL)
@@ -1527,6 +1588,20 @@ static __attribute__((noinline)) BOOL group_forward_filter(struct opSet *msg,
     return left;
 }
 
+/* The raster shows the virtual offsets now, whatever the draw did
+ * (nothing to move, an empty clip, a redraw that returned early, a group
+ * not shown): the next scroll moves it from here, not by a stale delta.
+ * Out of line: group_virt_scroll keeps one register over its redraw */
+static __attribute__((noinline)) void group_virt_settle(
+    struct MUI_GroupData *data __asm("a0"))
+{
+    struct GroupVirtual *v = VX(data);
+
+    v->old_virt_offx = v->virt_offx;
+    v->old_virt_offy = v->virt_offy;
+    GROUP_SET_UPDATE(data, 0);
+}
+
 /* A virtual group's offsets as OM_SET asks for them (x, y, clamped to its
  * area): its children shifted, shown again and drawn */
 static __attribute__((noinline)) void group_virt_scroll(struct IClass *cl,
@@ -1552,6 +1627,7 @@ static __attribute__((noinline)) void group_virt_scroll(struct IClass *cl,
         GROUP_SET_UPDATE(data, GROUP_UPDATE_SCROLL);
         MUI_Redraw(obj, MADF_DRAWOBJECT);
     }
+    group_virt_settle(data);
 }
 
 /**************************************************************************
@@ -1591,20 +1667,9 @@ IPTR Group__OM_SET(struct IClass *cl, Object *obj, struct opSet *msg)
             break;
         case MUIA_Group_Columns:
         case MUIA_Group_Rows:
-        {
-            struct GroupExtra *x = group_extra(data);
-
-            if (x)
-            {
-                v = MAX((ULONG) v, 1);
-                if (tag->ti_Tag == MUIA_Group_Columns)
-                    x->columns = v, x->rows = 0;
-                else
-                    x->rows = v, x->columns = 0;
+            if (group_set_grid(data, tag->ti_Tag, v))
                 need_recalc = TRUE;
-            }
             break;
-        }
         case MUIA_Group_Horiz:
             /* MUI 3.8 also takes this after OM_NEW although its autodoc
              * says [I..]: TheBar's demo3 sets it on its Radio objects
@@ -1769,9 +1834,9 @@ IPTR Group__MUIM_Remove(struct IClass *cl, Object *obj,
     if (data->flags & GROUP_CHANGING)
         data->flags |= GROUP_CHANGED;
     data->num_children--;
-    /* What Family_Remove did after the group's part; rootclass's OM_REMOVE
-     * is this Remove() */
-    DoMethod(child, MUIM_DisconnectParent);
+    /* What Family_Remove did after the group's part (its second
+     * DisconnectParent dropped: a child is disconnected once, above, and
+     * only if it was connected); rootclass's OM_REMOVE is this Remove() */
     muiNotifyData(child)->mnd_ParentObject = NULL;
     Remove((struct Node *)_OBJECT(child));
     return TRUE;
@@ -2425,11 +2490,11 @@ static __attribute__((noinline)) void group_draw_page_background(
     }
 
     if (r)
-        c = MUI_AddClipRegion(muiRenderInfo(obj), r);
+        c = ZuneAddClipRegion(muiRenderInfo(obj), r);
     zune_draw_background(obj, _mleft(obj), _mtop(obj), _mwidth(obj),
         _mheight(obj), _mleft(obj), _mtop(obj), 0);
     if (r)
-        MUI_RemoveClipRegion(muiRenderInfo(obj), c);
+        ZuneRemoveClipRegion(muiRenderInfo(obj), c);
 }
 
 /* Establish the outer virtual clip before a subclass installs its own.
@@ -2489,7 +2554,7 @@ IPTR Group__MUIM_Virtgroup_BeginPaint(struct IClass *cl, Object *obj)
             return FALSE;
         }
     }
-    v->paint_clip = MUI_AddClipRegion(muiRenderInfo(obj), region);
+    v->paint_clip = ZuneAddClipRegion(muiRenderInfo(obj), region);
     if (v->paint_clip == (APTR)-1)
         return FALSE;
     data->flags |= GROUP_PAINTING;
@@ -2579,10 +2644,10 @@ static __attribute__((noinline)) void group_draw_frame_and_gaps(
     }
     /* In refresh mode each clip costs two refresh cycles */
     if ((r = group_children_clip_region(cl, obj)))
-        c = MUI_AddClipRegion(muiRenderInfo(obj), r);
+        c = ZuneAddClipRegion(muiRenderInfo(obj), r);
     DoSuperMethodA(cl, obj, (Msg) msg);
     if (r)
-        MUI_RemoveClipRegion(muiRenderInfo(obj), c);
+        ZuneRemoveClipRegion(muiRenderInfo(obj), c);
 }
 
 /* Paint the background of an object's box outside its inner box: the
@@ -2787,11 +2852,10 @@ static void group_add_minmax(struct MUI_MinMax *mi, struct MUI_MinMax *t)
  * with the spacing between them; across it the largest minimum and
  * default and the smallest maximum. A child of weight 0 counts its
  * minimum as its maximum along the axis. The weight sum is kept for the
- * layout. The two directions differ where MUI 3.8 does (measured): a
- * horizontal group adds its children's default widths, also of weight 0,
- * and SameWidth raises the minimum it counts; a vertical group adds the
- * minimum height of a child of weight 0, and SameHeight sets the
- * children's minimum heights. */
+ * layout. Both directions add their children's defaults, also of weight
+ * 0 (MUI 3.8, measured). They differ where MUI 3.8 does: SameWidth raises
+ * the minimum a horizontal group counts, SameHeight sets the children's
+ * minimum heights. */
 static void group_minmax_1d(struct MUI_GroupData *data,
     struct MinList *children, struct MUI_MinMax *mi)
 {
@@ -2857,13 +2921,14 @@ static void group_minmax_1d(struct MUI_GroupData *data,
             /* a child whose own children may all disappear has a
              * negative minimum; MUI 3.9 counts it as 0 here */
             t[a] += MAX(min, 0);
-            /* MUI 3.8 counts the default width of a child of horizontal
-             * weight 0 too (measured: a string of weight 0 beside a
-             * button, 112 + 6 + 32), although the child stays at its
-             * minimum in the layout; a vertical group counts the
-             * minimum height of a child of vertical weight 0 */
-            min = (!a || m[AX_WEIGHT]) ? m[AX_DEF] : m[AX_MIN];
-            t[a + 4] += MAX(min, 0);
+            /* MUI 3.8 counts the default of a child of weight 0 too
+             * (a string of weight 0 beside a button: 112 + 6 + 32; a
+             * Listview of vertical weight 0 above an HVSpace: 74 + 1),
+             * although the child stays at its minimum in the layout; the
+             * sum is then clamped to the group's maximum, which is the
+             * minimum when every child has weight 0
+             * (tests/lean/probe/def2d.c) */
+            t[a + 4] += MAX(m[AX_DEF], 0);
         }
         if (t[a + 2] < MUI_MAXMAX)
             t[a + 2] += sp + MIN(m[AX_WEIGHT] ? m[AX_MAX] : m[AX_MIN],
@@ -2923,8 +2988,10 @@ static void minmax_2d_rows_pass(struct GroupExtra *x,
                 _defheight(child) = MIN(maxdef_height, w0max);
             }
             min_h = MAX(min_h, _minheight(child));
-            def_h = MAX(def_h, _vweight(child) ? _defheight(child)
-                : _minheight(child));
+            /* a child of weight 0 counts its default too (MUI 3.8,
+             * def2d.c: ColGroup(2) of a weight-0 Poppen and an HVSpace
+             * defaults to 34x26) */
+            def_h = MAX(def_h, _defheight(child));
             max_h = MIN(max_h, _maxheight(child));
             if (_vweight(child) > 0)
             {
@@ -2985,8 +3052,7 @@ static void minmax_2d_columns_pass(struct GroupExtra *x,
                 _defwidth(child) = MIN(maxdef_width, w0max);
             }
             min_w = MAX(min_w, _minwidth(child));
-            def_w = MAX(def_w, _hweight(child) ? _defwidth(child)
-                : _minwidth(child));
+            def_w = MAX(def_w, _defwidth(child));
             /* null weight children limit the max size if they're
              * alone, but not if they are with non-null weight ones */
             max_w = MIN(max_w, _maxwidth(child));
@@ -3030,14 +3096,6 @@ static void group_minmax_2d(struct MUI_GroupData *data,
     struct MUI_MinMax tmp;
     WORD maxmin_width = 0, maxmin_height = 0;
     WORD maxdef_width = 0, maxdef_height = 0;
-
-    if (!x->columns)
-        x->columns = (data->num_children + x->rows - 1) / x->rows;
-    if (x->columns < 1)
-        x->columns = 1;
-    x->rows = (data->num_children + x->columns - 1) / x->columns;
-    if (x->rows < 1)
-        x->rows = 1;
 
     if (!group_infos(&x->row_infos, &x->row_cap, x->rows)
         || !group_infos(&x->col_infos, &x->col_cap, x->columns))
@@ -3218,7 +3276,7 @@ IPTR Group__MUIM_AskMinMax(struct IClass *cl, Object *obj,
         group_minmax_pagemode(data, &data->childlist, mi);
     else if (data->layout_hook)
         group_minmax_hook(obj, data, mi);
-    else if (!group_grid(data))
+    else if (!group_grid_resolve(data))
         group_minmax_1d(data, &data->childlist, mi);
     else
         group_minmax_2d(data, &data->childlist, mi);

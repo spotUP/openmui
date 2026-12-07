@@ -41,8 +41,18 @@ check-components: prefs plugins catalogs sdk examples
 	$(PYTHON) $(ROOT)/tests/check_bzip2.py
 	$(PYTHON) $(ROOT)/tests/check_pixmap.py $(COMPONENT_BUILD)/Libs/MUI/Pixmap.mui
 	$(PYTHON) $(ROOT)/tests/check_pixmap_render.py $(COMPONENT_BUILD)/Libs/MUI/Pixmap.mui
-# The installer's switch and uninstall tool (dist/Install, SYS:OpenMUI)
-tools: $(BUILD)/Tools/OpenMUISwitch
+# The installer's switch and uninstall tool (dist/Install, SYS:OpenMUI);
+# muiscreen.library and PSI, its public screen inspector (SYS:Prefs/PSI)
+tools: $(BUILD)/Tools/OpenMUISwitch $(BUILD)/Prefs/PSI muiscreen
+.PHONY: muiscreen
+muiscreen:
+	$(MAKE) -C $(ROOT)/workbench/libs/muiscreen BUILD=$(COMPONENT_BUILD)
+$(BUILD)/Prefs/PSI: $(ROOT)/workbench/prefs/PSI/psi.c $(GENERATED)
+	@mkdir -p $(@D)
+	$(CC) $(CPUFLAGS) $(CRTFLAGS) $(CFLAGS) -Wno-pointer-sign -Wno-format-truncation $(PROGRAM_DEPS) \
+	  -I$(BUILD)/include -Iinclude -o $@ $< -lmui
+	cp $(ROOT)/dist/OpenMUI-Prefs.info $(BUILD)/Prefs/PSI.info
+-include $(BUILD)/Prefs/PSI.d
 $(BUILD)/Tools/openmuiswitch_strings.h: $(ROOT)/workbench/tools/openmuiswitch/catalogs/openmuiswitch.cd
 	@mkdir -p $(@D)
 	$(FLEXCAT) $< $@=$(ROOT)/tools/flexcat/CatComp_h.sd

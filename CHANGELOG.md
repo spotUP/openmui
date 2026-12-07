@@ -8,7 +8,49 @@ OpenMUI is not MUI and is not affiliated with MUI's authors.
 
 ## Unreleased
 
+### Changed
+
+- MorphOS (MUI 4) themes now look closer to MorphOS: the settings program
+  keeps the parts of a theme value that OpenMUI now draws instead of cutting
+  them off. Text in a font's colour, tinted and partly transparent frames,
+  a background a few percent brighter or darker than the window's, and a
+  centred picture (the slider track) reach the library; a font's shadow
+  colour and style, and modifiers OpenMUI does not draw, are still left out.
+  Editing such a value in the settings program keeps those parts: a frame
+  keeps its tint and transparency (except "no frame"), a picture keeps its
+  brighter or darker background and centring when another picture is chosen
+  (a pattern, colour, vector image or gradient drops them), and a font
+  chosen in the font requester keeps its colour.
+
+### Fixed
+
+- The picture cache built again: a function with no result returned one.
+
+## 1.1b4 (2026-12-06)
+
+Public screens (muiscreen.library and PSI), themes, MUI 5's Title tabs and
+`MUIA_FrameDynamic`, the middle-button drag, OpenMUI Extras in an archive of
+its own, the second round of the audit's fixes and three window sizes now
+as on MUI 3.8. The library file is 234,088 bytes stripped (1.1b3: 233,372).
+
 ### Added
+
+- Public screens: OpenMUI's own `muiscreen.library` (Libs/, for AmigaOS 3,
+  MUI 3.8's function table and file format) and PSI, the public screen
+  inspector the settings' *Call Inspector* starts (SYS:Prefs/PSI): a list
+  of screen descriptions to make, copy, edit, open, close and jump to, and
+  MUI's PSI's command line (`PSI NAME OPEN|CLOSE`). A public screen named in
+  the settings that is not open is now opened from its description, as on
+  MUI 3.8, and closes again when its last window leaves; *«Frontmost»* is
+  the frontmost public screen. Programs that do not use it pay nothing: the
+  code is in the application module, loaded only when the settings name a
+  screen; the library is 52 bytes larger. The installer keeps a real MUI's
+  own `muiscreen.library`.
+- MUI 5's Title class: white inactive tabs and the frame round the pages
+  (Title.mui only).
+- Translations of the settings program's 21 newer texts in its 18 other
+  languages (written by Claude, not by native speakers: corrections are
+  welcome).
 
 - A background for buttons under the pointer (Buttons page, *Background
   under the pointer*, off by default; setting 0x517; spotUP's idea). The
@@ -35,8 +77,59 @@ OpenMUI is not MUI and is not affiliated with MUI's authors.
   frame and clipped to its inside (the third square). Graphics card screens
   only. The library is unchanged; the picture module is 1500 bytes larger,
   the frame module 330.
+- Two themes, Up Rough Dark and Up Rough Light (spotUP's, from UP-MCC's
+  Dark and Light themes, PR #9), in OpenMUI Extras: its installer puts them
+  into `ENVARC:OpenMUI/Themes` where you have no file of that name, so they
+  show in the Theme cycle. None is chosen. They name the Inter font; without
+  an `Inter.font` the screen font is used.
+
+- MUI 5's `MUIA_FrameDynamic`: an object shows its frame only while the
+  pointer is over it (toolbar buttons). The hover is in the title gadget
+  module with the hover background; a window has it looked for only when
+  an object of it has the attribute. The library is 92 bytes larger.
+- The middle-button drag and the drag look of the Navigation page are
+  honoured: with *Middle button* on (MUI 3.8's default is off), the middle
+  button, with the qualifier if one is set, starts a drag of a draggable
+  object at once and its release drops; a drag image is drawn ghosted
+  (every other pixel) over a box that takes the drop, outside one, always
+  or never, as set (default: over a box). The code is in the drag and drop
+  module; the library is not larger for it.
+
+### Changed
+
+- In a program that gets MUI 3.8, a String no longer keeps the right
+  button from a window's menus: MUI 3.8's String has no menu of its own.
+  OpenMUI's edit menu (Cut, Copy, Paste) opens where the window has no
+  menus, and in programs that get MUI 4 or 5 as before.
+- **OpenMUI Extras**: Spot's UP-MCC (its classes, `up-mcc.library`, the
+  Inter font and its themes, 1.3 MB installed, 42% of OpenMUI's install)
+  and the themes moved out of OpenMUI into an archive of their own,
+  `OpenMUI-Extras-<version>-<date>-amigaos3-m68k.lha`, with its own
+  installer (`dist/Install-Extras`, sharing `dist/Install`'s procedures).
+  It keeps its own record in `SYS:OpenMUI/Extras/Data`: OpenMUI's updates,
+  *Use real MUI* and *Uninstall* leave it alone, and running its installer
+  again removes it. OpenMUI's installer (2.8) no longer installs them; an
+  update from 1.0 takes UP-MCC away with the earlier installation and says
+  that OpenMUI Extras brings it back. The theme support itself stays in the
+  preferences program. The release builds both archives and the Aminet
+  workflow uploads OpenMUI Extras as its own pair.
 
 ### Fixed
+
+- The SDK's `muiscreen.library` headers (fd, sfd, protos, pragmas) listed
+  the functions in AROS's order, not MUI's: a program built with them
+  called the wrong functions on MUI 3.8's library. The settings program's
+  public screen list was one.
+- A group's default size counts a child of weight 0 at its default, as MUI
+  3.8 does, in vertical groups and grids too (TinyMeterPrefs opens at MUI
+  3.8's height, 553x500).
+- A framed list's title is a frame title (the frame line through it,
+  centred over the entries), as on MUI 3.8, not a row above the frame
+  (NFS-GUI's event log).
+- A window with a right border scroller is a pixel wider than its contents
+  and borders, as on MUI 3.8, and a Scrollgroup in the window border that
+  does not scroll horizontally keeps its contents' minimum width (the
+  HTMLtext demo opens at MUI 3.8's size).
 
 - A gradient window background (`MUII_WindowBack`) is drawn as a gradient
   across the window's inside, as MUI 5 draws it; it was the start colour
@@ -59,14 +152,40 @@ OpenMUI is not MUI and is not affiliated with MUI's authors.
   it on, the MUI demos, NList, NListtree, TextEditor, TheBar, UP-Demo and
   YAM 2.5/2.9 look the same as with it off (Amiberry).
 
+- The rest of the 2026-11-27 code audit's bugs (second round, Amiberry
+  checks with `tests/lean/audit2probe.c` against the earlier library):
+  a `RowGroup(1)` given a second child put it below the first; a page
+  group's `MUIA_Group_ActivePage` given before its children was reset to
+  0; Numeric's Increase and Decrease wrapped at the LONG limits (Page Down
+  near the top gave Min); `MUIM_List_Compare` sent to a Listview answered
+  0; a window closed while asleep opened again awake to the eye but deaf;
+  Paste into a String ignored Accept, Reject and Integer; a Slider whose
+  range grew kept its narrow knob; a list row did not get lower again with
+  a smaller font; an application disposed from inside its own input loop
+  wrote into freed memory and lost 8 KB; a Workbench message for a window
+  already disposed went to freed memory; iconifying with no way back (no
+  icon, no menu item, no commodity) made the program invisible; frame
+  pictures on a palette screen showed the file's pen numbers;
+  `MUIM_Menustrip_Popup` polled 50 times a second while open. Several
+  smaller ones and dead code with them (details in
+  docs/lean/audit-2026-11-27.md). A MUI pen on the Special page goes back
+  to the screen's pen from its context menu. The library is 84 bytes
+  smaller; MUI's demos give the same pixels and memory figures as before.
+
 ## 1.1b3 (2026-12-01)
 
 spotUP's pull requests #2-#4, taken where they keep OpenMUI as fast, small
 and compatible as it was; the parts of #4 that would not are left out (see
 below). Checked on Amiberry: the MUI demo windows (all but Layout, which
 places its buttons at random) and an update probe (gauges, a text and a
-list changed, then fully redrawn) pixel-identical to 1.1. The library file
-is 233,372 bytes stripped (1.1: 232,844).
+list changed, then fully redrawn) pixel-identical to 1.1b2. The library file
+is 233,372 bytes stripped (1.1b2: 232,844).
+
+1.1 was set on 2026-11-28 (1.1b1, 1.1b2 and the SDK fix below) but not
+released: bugs found after it went into these betas instead, and the
+release will be 1.1 when they are done. UP-MCC stays at Spot's 1.0 release
+(its page stays hidden in the preferences until a UP-MCC.mcp of version 11
+is released).
 
 ### Added
 
@@ -88,6 +207,10 @@ is 233,372 bytes stripped (1.1: 232,844).
 
 ### Fixed
 
+- SDK: `struct MUIP_Pendisplay_SetRGB` names its fields `red`, `green` and
+  `blue`, as MUI's own SDK does (Zune said `r`, `g`, `b`), so source written
+  for MUI compiles against OpenMUI's `mui.h`. Same layout; the library is
+  unchanged.
 - Balance: in outline mode (no live relayout) the separator is redrawn
   while dragging; it called a method ID of 1 instead (spotUP).
 - The class files are named right when built with BSD/macOS tools (awk
@@ -103,22 +226,6 @@ is 233,372 bytes stripped (1.1: 232,844).
   after every redraw, 960 bytes and larger stack frames in every Prop,
   Boopsi and Area draw even when off, and classes that draw outside
   MUIM_Draw would not show with it on.
-
-## 1.1 (2026-11-28)
-
-The release of 1.1b1 and 1.1b2 below, and one SDK fix. UP-MCC stays at
-Spot's 1.0 release (its page stays hidden in the preferences until a
-UP-MCC.mcp of version 11 is released).
-
-### Fixed
-
-- SDK: `struct MUIP_Pendisplay_SetRGB` names its fields `red`, `green` and
-  `blue`, as MUI's own SDK does (Zune said `r`, `g`, `b`), so source written
-  for MUI compiles against OpenMUI's `mui.h`. Same layout; the library is
-  unchanged.
-
-The library file is 232,844 bytes stripped, 808 more than 1.0's 232,036
-(`m68k-amigaos-strip --strip-all`, every build with the same compiler).
 
 ## 1.1b2 (2026-11-28)
 

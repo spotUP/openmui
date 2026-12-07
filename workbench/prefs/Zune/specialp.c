@@ -37,6 +37,8 @@ struct MUI_SpecialPData
     Object *gauge;
     Object *popimage[NBIMAGES];
     Object *poppen[NBPENS];
+    Object *penmenu[NBPENS];    /* their context menus (not disposed by
+                                 * Area) */
 };
 
 ULONG Imagecfg[NBIMAGES] =
@@ -84,6 +86,36 @@ static Object *MakeSpecialPopimage(CONST_STRPTR title)
             MUIA_Window_Title, (IPTR)title,
             TAG_DONE
             );
+}
+
+/* A MUI pen's gadget. "" is the screen's pen (the default); once another
+ * was chosen, the gadget's context menu (right button) brings it back.
+ * *menu: its menu, for the page to dispose */
+static Object *MakeScreenPoppen(Object **menu)
+{
+    Object *item = NULL, *pen;
+
+    *menu = MenustripObject,
+        Child, (IPTR) MenuObjectT(_(MSG_MUI_PENS)),
+            Child, (IPTR) (item = MenuitemObject,
+                MUIA_Menuitem_Title, (IPTR) _(MSG_SCREEN_PEN),
+            End),
+        End,
+    End;
+    pen = MUI_NewObject(MUIC_Poppen,
+        MUIA_CycleChain, 1,
+        MUIA_Window_Title, (IPTR) _(MSG_ADJUST_PEN),
+        MUIA_ContextMenu, (IPTR) *menu,
+        TAG_DONE);
+    if (pen && item)
+        DoMethod(item, MUIM_Notify, MUIA_Menuitem_Trigger, MUIV_EveryTime,
+            (IPTR) pen, 3, MUIM_Set, MUIA_Pendisplay_Spec, (IPTR) "");
+    else if (!pen && *menu)
+    {
+        MUI_DisposeObject(*menu);
+        *menu = NULL;
+    }
+    return pen;
 }
 
 static IPTR SpecialP_New(struct IClass *cl, Object *obj, struct opSet *msg)
@@ -159,26 +191,35 @@ static IPTR SpecialP_New(struct IClass *cl, Object *obj, struct opSet *msg)
         Child, (IPTR) ColGroup(8),
         GroupFrameT(_(MSG_MUI_PENS)),
         Child, (IPTR) Label(_(MSG_SHINE)),
-        Child, (IPTR) (d.poppen[0] = MakePoppen()),
+        Child, (IPTR) (d.poppen[0] = MakeScreenPoppen(&d.penmenu[0])),
         Child, (IPTR) Label(_(MSG_HALF_SHINE)),
-        Child, (IPTR) (d.poppen[1] = MakePoppen()),
+        Child, (IPTR) (d.poppen[1] = MakeScreenPoppen(&d.penmenu[1])),
         Child, (IPTR) Label(_(MSG_BACKGROUND)),
-        Child, (IPTR) (d.poppen[2] = MakePoppen()),
+        Child, (IPTR) (d.poppen[2] = MakeScreenPoppen(&d.penmenu[2])),
         Child, (IPTR) Label(_(MSG_HALF_SHADOW)),
-        Child, (IPTR) (d.poppen[3] = MakePoppen()),
+        Child, (IPTR) (d.poppen[3] = MakeScreenPoppen(&d.penmenu[3])),
         Child, (IPTR) Label(_(MSG_SHADOW)),
-        Child, (IPTR) (d.poppen[4] = MakePoppen()),
+        Child, (IPTR) (d.poppen[4] = MakeScreenPoppen(&d.penmenu[4])),
         Child, (IPTR) Label(_(MSG_TEXT)),
-        Child, (IPTR) (d.poppen[5] = MakePoppen()),
+        Child, (IPTR) (d.poppen[5] = MakeScreenPoppen(&d.penmenu[5])),
         Child, (IPTR) Label(_(MSG_FILL)),
-        Child, (IPTR) (d.poppen[6] = MakePoppen()),
+        Child, (IPTR) (d.poppen[6] = MakeScreenPoppen(&d.penmenu[6])),
         Child, (IPTR) Label(_(MSG_MARK)),
-        Child, (IPTR) (d.poppen[7] = MakePoppen()),
+        Child, (IPTR) (d.poppen[7] = MakeScreenPoppen(&d.penmenu[7])),
         End, // MUI Pens
         
         TAG_MORE, (IPTR) msg->ops_AttrList);
         
-    if (!obj) return FALSE;
+    if (!obj)
+    {
+        int i;
+
+        /* the pens went with the failed page, their menus did not */
+        for (i = 0; i < NBPENS; i++)
+            if (d.penmenu[i])
+                MUI_DisposeObject(d.penmenu[i]);
+        return FALSE;
+    }
     
     data = INST_DATA(cl, obj);
     *data = d;
@@ -261,11 +302,28 @@ static IPTR SpecialP_GadgetsToConfig(struct IClass *cl, Object *obj,
 }
 
 
+/* The page and its pens' context menus (Area does not dispose them) */
+static IPTR SpecialP_Dispose(struct IClass *cl, Object *obj, Msg msg)
+{
+    struct MUI_SpecialPData *data = INST_DATA(cl, obj);
+    Object *menus[NBPENS];
+    IPTR rc;
+    int i;
+
+    CopyMem(data->penmenu, menus, sizeof(menus));
+    rc = DoSuperMethodA(cl, obj, msg);
+    for (i = 0; i < NBPENS; i++)
+        if (menus[i])
+            MUI_DisposeObject(menus[i]);
+    return rc;
+}
+
 BOOPSI_DISPATCHER(IPTR, SpecialP_Dispatcher, cl, obj, msg)
 {
     switch (msg->MethodID)
     {
         case OM_NEW: return SpecialP_New(cl, obj, (struct opSet *)msg);
+        case OM_DISPOSE: return SpecialP_Dispose(cl, obj, msg);
         case MUIM_Settingsgroup_ConfigToGadgets: return SpecialP_ConfigToGadgets(cl,obj,(APTR)msg);break;
         case MUIM_Settingsgroup_GadgetsToConfig: return SpecialP_GadgetsToConfig(cl,obj,(APTR)msg);break;
     }

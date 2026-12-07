@@ -661,6 +661,34 @@ static int Menuitem_GetTotalChildren(Object *obj)
     return num;
 }
 
+/* What Menuitem_FillNewMenu's children of obj take from above, the same
+ * for each: the strip's Enabled, and whether a menu above asks for case
+ * sensitive shortcuts (Intuition's native accelerator matching folds case
+ * and some OS versions omit qualifiers from MENUPICK: the label is kept
+ * as a command string and the shortcut matched in RAWKEY). Once per
+ * level, not per child; out of line: the recursion's frame */
+#define MENU_IN_DISABLED 1
+#define MENU_IN_SENSITIVE 2
+static __attribute__((noinline)) ULONG menu_inherited(Object *obj)
+{
+    IPTR enabled = TRUE, sensitive = FALSE;
+    ULONG r;
+
+    get(obj, MUIA_Menustrip_Enabled, &enabled);
+    r = enabled ? 0 : MENU_IN_DISABLED;
+    while (obj)
+    {
+        Object *parent = NULL;
+
+        get(obj, MUIA_Menustrip_CaseSensitive, &sensitive);
+        if (sensitive)
+            return r | MENU_IN_SENSITIVE;
+        get(obj, MUIA_Parent, &parent);
+        obj = parent;
+    }
+    return r;
+}
+
 /* Fill caller-owned cleared NewMenu storage from children in depth-first
  * order and return the number emitted. Emit depths zero through two only,
  * borrowing labels, shortcuts and child pointers. The caller supplies
@@ -674,9 +702,11 @@ static int Menuitem_FillNewMenu(Object *obj, struct NewMenu *menu,
     Object *child;
     struct MinList *ChildList = NULL;
     int num = 0;
+    ULONG inherit;
 
     if (depth > 2)
         return 0;
+    inherit = menu_inherited(obj);
 
     get(obj, MUIA_Family_List, &ChildList);
     cstate = (Object *) ChildList->mlh_Head;
@@ -697,11 +727,8 @@ static int Menuitem_FillNewMenu(Object *obj, struct NewMenu *menu,
         get(child, MUIA_Menuitem_Checked, &checked);
         get(child, MUIA_Menuitem_Toggle, &toggle);
         get(child, MUIA_Menuitem_Enabled, &enabled);
-        {
-            IPTR parent_enabled = TRUE;
-            get(obj, MUIA_Menustrip_Enabled, &parent_enabled);
-            if (!parent_enabled) enabled = FALSE;
-        }
+        if (inherit & MENU_IN_DISABLED)
+            enabled = FALSE;
         get(child, MUIA_Menuitem_CommandString, &cmdstring);
         if (checkit)
             menu->nm_Flags |= CHECKIT;
@@ -709,20 +736,7 @@ static int Menuitem_FillNewMenu(Object *obj, struct NewMenu *menu,
             menu->nm_Flags |= CHECKED;
         if (toggle)
             menu->nm_Flags |= MENUTOGGLE;
-        /* Intuition's native accelerator matching folds case and some
-         * OS versions omit qualifiers from MENUPICK. Preserve the label
-         * as a command string and match sensitive shortcuts in RAWKEY. */
-        Object *ancestor = obj;
-        IPTR sensitive = FALSE;
-        while (ancestor)
-        {
-            get(ancestor, MUIA_Menustrip_CaseSensitive, &sensitive);
-            if (sensitive) break;
-            Object *parent = NULL;
-            get(ancestor, MUIA_Parent, &parent);
-            ancestor = parent;
-        }
-        if (cmdstring || sensitive)
+        if (cmdstring || (inherit & MENU_IN_SENSITIVE))
             menu->nm_Flags |= COMMSEQ;
         get(child, MUIA_Menuitem_Exclude, &exclude);
         menu->nm_MutualExclude = exclude;

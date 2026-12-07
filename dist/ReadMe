@@ -58,7 +58,7 @@ S:User-Startup are not changed.
 Every file the installer replaces is kept in SYS:OpenMUI/Data/Backup;
 every file it installs is recorded in SYS:OpenMUI/Data/Manifest.
 
-Bundled MUI classes (NList, TextEditor, TheBar, UP-MCC and others) are
+Bundled MUI classes (NList, TextEditor, TheBar and others) are
 installed only when no same or newer version is in a LIBS:MUI drawer; an
 older one is kept in the backup. Classes of a real MUI (MUI:Libs/mui)
 belong to that MUI and are not used by OpenMUI, which has its own copies.
@@ -127,6 +127,5 @@ Zune68: https://github.com/reinauer/zune68
 AROS:   https://github.com/aros-development-team/AROS
 LICENSE has the AROS Public License; the bundled classes keep their own
 licences and copyright notices, with their sources and under Docs.
-UP-MCC 1.0 is by spotUP, https://github.com/spotUP/selecta: MIT
-(Docs/UP-MCC/LICENSE), its Lucide icons ISC (LICENSE.Lucide), the Inter
-font SIL Open Font License 1.1 (LICENSE.Inter).
+UP-MCC and the Up Rough themes are in OpenMUI Extras, an archive of its
+own with its own installer.

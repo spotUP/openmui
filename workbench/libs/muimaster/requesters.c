@@ -282,20 +282,22 @@ static void SAVEDS requester_process(void)
                 r->owned = TRUE;
                 job->accepted = accepted;
             }
-        }
-        if (r->type == ASL_FileRequest)
-        {
-            r->result.file.fr_LeftEdge = XGET(win, MUIA_Window_LeftEdge);
-            r->result.file.fr_TopEdge = XGET(win, MUIA_Window_TopEdge);
-            r->result.file.fr_Width = XGET(win, MUIA_Window_Width);
-            r->result.file.fr_Height = XGET(win, MUIA_Window_Height);
-        }
-        else
-        {
-            r->result.font.fo_LeftEdge = XGET(win, MUIA_Window_LeftEdge);
-            r->result.font.fo_TopEdge = XGET(win, MUIA_Window_TopEdge);
-            r->result.font.fo_Width = XGET(win, MUIA_Window_Width);
-            r->result.font.fo_Height = XGET(win, MUIA_Window_Height);
+            /* the geometry only from an open window: one that did not
+             * open answers 0,0,0,0, which would overwrite the saved one */
+            if (r->type == ASL_FileRequest)
+            {
+                r->result.file.fr_LeftEdge = XGET(win, MUIA_Window_LeftEdge);
+                r->result.file.fr_TopEdge = XGET(win, MUIA_Window_TopEdge);
+                r->result.file.fr_Width = XGET(win, MUIA_Window_Width);
+                r->result.file.fr_Height = XGET(win, MUIA_Window_Height);
+            }
+            else
+            {
+                r->result.font.fo_LeftEdge = XGET(win, MUIA_Window_LeftEdge);
+                r->result.font.fo_TopEdge = XGET(win, MUIA_Window_TopEdge);
+                r->result.font.fo_Width = XGET(win, MUIA_Window_Width);
+                r->result.font.fo_Height = XGET(win, MUIA_Window_Height);
+            }
         }
         MUI_DisposeObject(app);
     }

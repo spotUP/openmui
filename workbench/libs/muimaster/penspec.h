@@ -39,7 +39,6 @@ BOOL zune_pen_string_to_intern(CONST_STRPTR spec,
 /* From internal representation to ASCII */
 BOOL zune_pen_intern_to_spec(const struct MUI_PenSpec_intern *intern,
     struct MUI_PenSpec *spec);
-void zune_penspec_fill_muipen(struct MUI_PenSpec_intern *psi, LONG muipen);
 /* The graphics pen to draw psi with in mri: a MUI pen is read from mri
  * (shared specs are never set up), the others were found by setup */
 static inline ULONG zune_penspec_pen(const struct MUI_PenSpec_intern *psi,
@@ -54,6 +53,11 @@ void zune_penspec_fill_rgb(struct MUI_PenSpec_intern *psi, ULONG r, ULONG g,
 BOOL zune_penspec_setup(struct MUI_PenSpec_intern *pen,
     struct MUI_RenderInfo *mri);
 BOOL zune_penspec_cleanup(struct MUI_PenSpec_intern *pen);
+/* A pen for 0xRRGGBB through MUI_ObtainPen (exact or nearest on LUT
+ * screens); -1 on failure, else a token for MUI_ReleasePen */
+LONG zune_obtain_rgb_pen(struct MUI_RenderInfo *mri, ULONG rgb);
+/* The 0xRRGGBB of a screen pen */
+ULONG zune_pen_rgb(struct MUI_RenderInfo *mri, ULONG pen);
 
 void zune_penspec_drawdirect(struct MUI_PenSpec_intern *psi,
     struct RastPort *rp, struct MUI_RenderInfo *mri, LONG left, LONG top,

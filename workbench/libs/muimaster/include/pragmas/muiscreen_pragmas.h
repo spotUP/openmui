@@ -15,12 +15,12 @@
 /* "muiscreen.library" */
 #pragma libcall MUIScreenBase MUIS_AllocPubScreenDesc 1E 801
 #pragma libcall MUIScreenBase MUIS_FreePubScreenDesc 24 801
-#pragma libcall MUIScreenBase MUIS_OpenPubScreen 2A 801
-#pragma libcall MUIScreenBase MUIS_ClosePubScreen 30 801
-#pragma libcall MUIScreenBase MUIS_OpenPubFile 36 0802
-#pragma libcall MUIScreenBase MUIS_ClosePubFile 3C 801
-#pragma libcall MUIScreenBase MUIS_ReadPubFile 42 801
-#pragma libcall MUIScreenBase MUIS_WritePubFile 48 9802
+#pragma libcall MUIScreenBase MUIS_OpenPubScreen 42 801
+#pragma libcall MUIScreenBase MUIS_ClosePubScreen 48 801
+#pragma libcall MUIScreenBase MUIS_OpenPubFile 2A 0802
+#pragma libcall MUIScreenBase MUIS_ClosePubFile 30 801
+#pragma libcall MUIScreenBase MUIS_ReadPubFile 36 801
+#pragma libcall MUIScreenBase MUIS_WritePubFile 3C 9802
 #pragma libcall MUIScreenBase MUIS_AddInfoClient 4E 801
 #pragma libcall MUIScreenBase MUIS_RemInfoClient 54 801
 

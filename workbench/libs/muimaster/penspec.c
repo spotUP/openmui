@@ -168,15 +168,8 @@ BOOL zune_pen_intern_to_spec(const struct MUI_PenSpec_intern *intern,
     return TRUE;
 }
 
-void zune_penspec_fill_muipen(struct MUI_PenSpec_intern *psi, LONG muipen)
-{
-    if (psi)
-    {
-        psi->p_type = PST_MUI;
-        psi->p_mui = muipen;
-    }
-}
-
+/* Turn psi into an RGB spec; imspec.c uses it for MUI 4 B= brightened
+ * backgrounds */
 void zune_penspec_fill_rgb(struct MUI_PenSpec_intern *psi, ULONG r, ULONG g,
     ULONG b)
 {
@@ -311,3 +304,22 @@ void zune_penspec_drawdirect(struct MUI_PenSpec_intern *psi,
     RectFill(rp, left, top, right, bottom);
 }
 
+
+LONG zune_obtain_rgb_pen(struct MUI_RenderInfo *mri, ULONG rgb)
+{
+    struct MUI_PenSpec ps;
+
+    snprintf((char *)ps.buf, sizeof(ps.buf), "r%08lx,%08lx,%08lx",
+        (unsigned long)((rgb >> 16) & 0xff) * 0x01010101UL,
+        (unsigned long)((rgb >> 8) & 0xff) * 0x01010101UL,
+        (unsigned long)(rgb & 0xff) * 0x01010101UL);
+    return MUI_ObtainPen(mri, &ps, 0);
+}
+
+ULONG zune_pen_rgb(struct MUI_RenderInfo *mri, ULONG pen)
+{
+    ULONG c[3];
+
+    GetRGB32(mri->mri_Colormap, pen, 1, c);
+    return ((c[0] >> 8) & 0xff0000) | ((c[1] >> 16) & 0xff00) | (c[2] >> 24);
+}

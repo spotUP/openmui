@@ -1,4 +1,4 @@
-; $VER: Install-OpenMUI 2.7 (02.12.2026) OpenMUI [EDITION]
+; $VER: Install-OpenMUI 2.8 (03.12.2026) OpenMUI [EDITION]
 ; Amiga Installer script, Installer 43 or newer (OS 3.1: Installer 43.3
 ; from Aminet; OS 3.2: SYS:System/Installer). tools/release.py fills in the
 ; lines marked COMPONENT_... when it builds the archive.
@@ -16,13 +16,12 @@
 ;   (Tools/OpenMUISwitch);
 ; - installs a bundled MUI class only when the user has no newer one of
 ;   their own (in any LIBS:MUI drawer but MUI's own; classes of a real MUI
-;   are written for that MUI and are not used by OpenMUI); Spot's UP-MCC
-;   comes with them: its up-mcc.library into LIBS: unless the user has the
-;   same or a newer one, its font (FONTS:) and themes (ENVARC:UP-MCC,
-;   ENV:UP-MCC) only where the user has none of that name;
-; - the bundled themes for the preferences program's Theme cycle (Up Rough
-;   Dark and Light) into ENVARC:OpenMUI/Themes, over older copies (kept
-;   in Data/Backup), so that theme fixes reach an update; no theme is chosen;
+;   are written for that MUI and are not used by OpenMUI);
+; - Spot's UP-MCC and the themes are in OpenMUI Extras, an archive with its
+;   own installer (dist/Install-Extras, which shares this script's
+;   procedures); release 1.0 (and builds before 03.12.2026) installed
+;   UP-MCC with OpenMUI, so an update from one of those removes it with
+;   the earlier installation and says that OpenMUI Extras brings it back;
 ; - an earlier OpenMUI installation is removed first (its backups put
 ;   back), so that an update starts from the user's own files; the
 ;   settings (ENVARC:OpenMUI, ENV:OpenMUI) are kept;
@@ -63,6 +62,10 @@
 (set #backup (tackon #data "Backup"))
 (set #manifest (tackon #data "Manifest"))
 (set #manifestnew (tackon #data "Manifest.new"))
+(set #repfile (tackon #data "InstallReport"))
+
+; ==== shared with Install-Extras: begin (release.py copies the lines
+; between these markers into it, where it says COMPONENT_SHARED) ====
 (set #sysdir (expandpath "SYS:"))
 ; The first directory of LIBS: and LOCALE:. Through the assign itself a
 ; drawer that exists only in a later directory (MUI:Libs/mui, MUI:Locale)
@@ -84,7 +87,6 @@
 (set #nrebuilt 0)
 (set #nleft 0)
 (set #nown 0)
-(set #repfile (tackon #data "InstallReport"))
 (set #repbuf "")
 (set #repstarted 0)
 
@@ -296,7 +298,7 @@
         (
             (set #nkept (+ #nkept 1))
             (P_Line (cat #name " " (P_Version #best) ": yours, kept ("
-                "OpenMUI: " (P_Version #bv) ")."))
+                "bundled: " (P_Version #bv) ")."))
         )
         (
             (if (>= #best 0)
@@ -304,7 +306,7 @@
                     (
                         (set #nolder (+ #nolder 1))
                         (P_Line (cat #name " " (P_Version #best)
-                            ": yours, older: in the backup, OpenMUI's "
+                            ": yours, older: in the backup, the bundled "
                             (P_Version #bv) " installed."))
                     )
                     (
@@ -344,7 +346,7 @@
         (
             (set #nkept (+ #nkept 1))
             (P_Line (cat #name " " (P_Version #best) ": yours, kept ("
-                "OpenMUI: " (P_Version #bv) ")."))
+                "bundled: " (P_Version #bv) ")."))
         )
         (P_Put #src #libsdir #name)
     )
@@ -391,6 +393,7 @@
         )
     )
 )
+; ==== shared with Install-Extras: end ====
 
 (onerror
     (P_SaveRecord)
@@ -415,6 +418,7 @@
 ; COMPONENT_PREFLIGHT
 
 ; ---- what is there ----
+; ==== shared with Install-Extras: begin (its COMPONENT_DETECT) ====
 (set #found "")
 (set #muidir "")
 (set #muiname "")
@@ -481,6 +485,7 @@
         (set #i (+ #i 1))
     )
 )
+; ==== shared with Install-Extras: end ====
 (if (= (exists (tackon #libsdir "muimaster.library.zune68-old") (noreq)) 1)
     (set #found (cat #found (tackon #libsdir "muimaster.library.zune68-old")
         ": Zune68's earlier backup, left as it is.\n"))
@@ -561,6 +566,12 @@
 )
 
 ; ---- remove an earlier installation, so that its backups come back ----
+; Release 1.0 (and builds before 03.12.2026) installed UP-MCC and, later,
+; the themes (now OpenMUI Extras): they go with it, and the last message says so
+(set #hadextras 0)
+(if #update
+    (if (= 0 (run (cat "C:Search >NIL: " (P_Quote #manifest) " up-mcc.library QUIET") (safe)))
+        (set #hadextras 1)))
 (if #update
     (if (= @pretend 0)
         (
@@ -634,6 +645,8 @@
 ; ---- the library and its own class files ----
 (working "Installing the library...")
 (P_Put (tackon #package "Libs/muimaster.library") #libsdir "muimaster.library")
+; public screens: a real MUI's own muiscreen.library (19.12) is kept
+(P_Library (tackon #package "Libs/muiscreen.library") "muiscreen.library")
 (P_Retire #libsdir "zunemaster.library")
 (P_MakeDir #zunedir)
 (foreach (tackon #package "Libs/OpenMUI") "#?.mui"
@@ -645,6 +658,13 @@
 ; ---- the preferences program ----
 (P_Put (tackon #package "Prefs/OpenMUI") "SYS:Prefs" "OpenMUI")
 (P_Put (tackon #package "Prefs/OpenMUI.info") "SYS:Prefs" "OpenMUI.info")
+; the public screen inspector the settings' "Call Inspector" starts
+(if (= (exists (tackon #package "Prefs/PSI") (noreq)) 1)
+    (
+        (P_Put (tackon #package "Prefs/PSI") "SYS:Prefs" "PSI")
+        (P_Put (tackon #package "Prefs/PSI.info") "SYS:Prefs" "PSI.info")
+    )
+)
 (P_SaveRecord)
 (complete 50)
 
@@ -656,37 +676,6 @@
 )
 (P_SaveRecord)
 
-; ---- Spot's UP-MCC (its classes came with the MUI classes above): its
-; library, the Inter font (anti-aliased text with ttengine.library) and the
-; themes where UP-MCC's own installer puts them. No "theme" (the one in
-; use) is written: without one the classes use their built-in Dark, the
-; same as Dark.theme, and a theme the user saves later is not the
-; installer's to remove ----
-(working "Installing UP-MCC...")
-(P_Library (tackon #package "Libs/up-mcc.library") "up-mcc.library")
-(P_Keep (tackon #package "Fonts/Inter-Regular.ttf") (expandpath "FONTS:")
-    "Inter-Regular.ttf")
-(P_MakeDir "ENVARC:UP-MCC")
-(P_MakeDir "ENV:UP-MCC")
-(P_Keep (tackon #package "Themes/UP-MCC/Dark.theme") "ENVARC:UP-MCC" "Dark.theme")
-(P_Keep (tackon #package "Themes/UP-MCC/Light.theme") "ENVARC:UP-MCC" "Light.theme")
-(P_Keep (tackon #package "Themes/UP-MCC/Dark.theme") "ENV:UP-MCC" "Dark.theme")
-(P_Keep (tackon #package "Themes/UP-MCC/Light.theme") "ENV:UP-MCC" "Light.theme")
-(P_SaveRecord)
-
-; ---- the themes the preferences program offers (Theme cycle on the
-; System page) where it looks for them; none is chosen ----
-(working "Installing the themes...")
-(P_MakeDir "ENVARC:OpenMUI")
-(P_MakeDir "ENVARC:OpenMUI/Themes")
-(P_Put (tackon #package "Themes/OpenMUI/Up Rough Dark.prefs") "ENVARC:OpenMUI/Themes" "Up Rough Dark.prefs")
-(P_Put (tackon #package "Themes/OpenMUI/Up Rough Light.prefs") "ENVARC:OpenMUI/Themes" "Up Rough Light.prefs")
-; the themes as first released: how the preferences program knows their
-; values in settings saved with that release (themes.h THEMES_OLD)
-(P_MakeDir "ENVARC:OpenMUI/Themes/Old")
-(P_Put (tackon #package "Themes/OpenMUI/Old/Up Rough Dark.prefs") "ENVARC:OpenMUI/Themes/Old" "Up Rough Dark.prefs")
-(P_Put (tackon #package "Themes/OpenMUI/Old/Up Rough Light.prefs") "ENVARC:OpenMUI/Themes/Old" "Up Rough Light.prefs")
-(P_SaveRecord)
 (complete 80)
 
 ; ---- translations ----
@@ -719,6 +708,10 @@
         (if (> #nown 0)
             (cat #nown " classes of " #muiname " stay for it.\n") "")
         "Reboot to use it. Settings: SYS:Prefs/OpenMUI.\n"
+        (if #hadextras
+            (cat "\nUP-MCC and the Up Rough themes are no longer part of "
+                "OpenMUI: the earlier installation's copies went with it. "
+                "Install OpenMUI Extras (its own archive) to get them back.\n") "")
         (if (> #nlines 0)
             (cat "Details follow on " (/ (+ #nlines 7) 8) " page"
                 (if (> #nlines 8) "s" "") ", and in\n" #repfile)

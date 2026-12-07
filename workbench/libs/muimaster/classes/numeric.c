@@ -792,7 +792,8 @@ IPTR Numeric__MUIM_HandleEvent(struct IClass *cl, Object *obj,
 
         result = MUI_EventHandlerRC_Eat;
 
-        if (data->max - data->min < 10)
+        /* the span unsigned: max - min across 0 overflows a LONG */
+        if ((ULONG)data->max - (ULONG)data->min < 10)
             step = 1;
         else
             step = 10;
@@ -864,16 +865,13 @@ IPTR Numeric__MUIM_HandleEvent(struct IClass *cl, Object *obj,
                 || (!is_horizontal && (data->flags & NUMERIC_REVUPDOWN) != 0))
                 step = -step;
 
+            /* Home/End: the limit itself (max - value overflows a LONG
+             * for a range across 0) */
             if (use_absolute)
-            {
-                if (step > 0)
-                    step = data->max;
-                else
-                    step = data->min;
-                step -= data->value;
-            }
-
-            DoMethod(obj, MUIM_Numeric_Increase, step);
+                set(obj, MUIA_Numeric_Value,
+                    step > 0 ? data->max : data->min);
+            else
+                DoMethod(obj, MUIM_Numeric_Increase, step);
         }
     }
     else if (msg->imsg->Class == IDCMP_RAWKEY
@@ -908,6 +906,21 @@ IPTR Numeric__MUIM_HandleEvent(struct IClass *cl, Object *obj,
 /**************************************************************************
  MUIM_Numeric_Decrease
 **************************************************************************/
+/* Value plus (or, down, minus) amount within Min and Max, saturated: Page
+ * Down at 0x7ffffffa stays at Max, not Min (a LONG wrap). Out of line for
+ * both methods' frames */
+static __attribute__((noinline)) LONG numeric_step(
+    struct MUI_NumericData *data __asm("a0"), LONG amount __asm("d0"),
+    BOOL down __asm("d1"))
+{
+    LONG n;
+
+    if (down ? __builtin_sub_overflow(data->value, amount, &n)
+        : __builtin_add_overflow(data->value, amount, &n))
+        n = (amount > 0) != down ? 0x7fffffff : (LONG)0x80000000;
+    return CLAMP(n, data->min, data->max);
+}
+
 /*
  * Implement the public Numeric Decrease contract above with the ABI-defined
  * message. Requires ordered numeric/scale bounds and representable
@@ -919,7 +932,8 @@ IPTR Numeric__MUIM_Decrease(struct IClass *cl, Object *obj,
     struct MUIP_Numeric_Decrease *msg)
 {
     struct MUI_NumericData *data = INST_DATA(cl, obj);
-    LONG newval = CLAMP(data->value - msg->amount, data->min, data->max);
+    LONG newval = numeric_step(data, msg->amount, TRUE);
+
     if (newval != data->value)
         set(obj, MUIA_Numeric_Value, newval);
 
@@ -940,7 +954,7 @@ IPTR Numeric__MUIM_Increase(struct IClass *cl, Object *obj,
     struct MUIP_Numeric_Increase *msg)
 {
     struct MUI_NumericData *data = INST_DATA(cl, obj);
-    LONG newval = CLAMP(data->value + msg->amount, data->min, data->max);
+    LONG newval = numeric_step(data, msg->amount, FALSE);
 
     if (newval != data->value)
         set(obj, MUIA_Numeric_Value, newval);

@@ -112,8 +112,10 @@ def check(path):
                         ('show', h.children[0]), ('show', h.children[1]),
                         ('draw', OBJECT, 1)]
     assert h.hidden_boxes == [(70, 80), (80, 90)]
-    assert h.mem.r32(DATA + G.FLAGS) & G.GROUP_UPDATE_SCROLL
-    assert h.mem.r32(h.virt + OLDX) == 20 and h.mem.r32(h.virt + OLDY) == 30
+    # The redraw (synchronous) consumed the scroll: whatever Draw did, the
+    # raster shows the new offsets and the next scroll starts from them.
+    assert not h.mem.r32(DATA + G.FLAGS) & G.GROUP_UPDATE_SCROLL
+    assert h.mem.r32(h.virt + OLDX) == 50 and h.mem.r32(h.virt + OLDY) == 70
     h.events.clear()
     h.scroll(50, 70)
     assert not h.events  # No geometry or drawing work for unchanged offsets.
@@ -125,6 +127,8 @@ def check(path):
     assert h.boxes() == [(x - 180, y + 30, w, v) for x, y, w, v in initial]
     assert not h.events  # Hidden parent still moves every descendant.
     assert not h.mem.r32(DATA + G.FLAGS) & G.GROUP_UPDATE_SCROLL
+    # Not shown: no draw, and the old offsets follow (no stale delta later).
+    assert h.mem.r32(h.virt + OLDX) == 200 and h.mem.r32(h.virt + OLDY) == 0
     h.mem.w32(h.virt + EXTW, 50)
     h.mem.w32(h.virt + EXTH, 40)
     h.scroll(1, 1)

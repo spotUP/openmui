@@ -202,7 +202,10 @@ def check(path):
     h = ResourceHarness(path)
     h.mem.w32(MRI + 64, 123)  # mri_Colormap, after mri_Fonts (9 pointers at 28)
     pen = h.blob(bytes(32))
-    h.call('zune_penspec_fill_rgb', pen, 0, 0, 0)
+    # an RGB pen spec 0,0,0: p_type PST_RGB ('r', an enum: 32 bits) first,
+    # the colour after it zero (zune_penspec_fill_rgb was never called by
+    # the library and is gone)
+    h.mem.w32(pen, ord('r'))
     assert h.call('zune_penspec_setup', pen, MRI) & 0xffff  # BOOL: d0's low word
     h.call('zune_penspec_cleanup', pen)
     h.call('zune_penspec_cleanup', pen)

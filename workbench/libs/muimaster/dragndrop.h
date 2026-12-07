@@ -27,6 +27,7 @@ BOOL PrepareDragNDrop(struct DragNDrop *dnd,struct Screen *scr);
 VOID FinishDragNDrop(struct DragNDrop *dnd);
 
 VOID DrawDragNDrop(struct DragNDrop *dnd, LONG x, LONG y);
+VOID SetDragGhost(struct DragNDrop *dnd, BOOL ghost);
 VOID UndrawDragNDrop(struct DragNDrop *dnd);
 
 struct BitMapNode *CreateBitMapNodeA( struct TagItem *tagList );

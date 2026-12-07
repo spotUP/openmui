@@ -15,7 +15,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / 'tools'))
 from release import (component_files, builtin_class_files, install_script,
-                     package_path, HOME_PROJECTS)
+                     package_path, HOME_PROJECTS, extras_files, extras_install_script)
 
 # Installer 43.3's functions and statements used by the script (from the
 # Installer 43 documentation; anything else is a typo or needs 44+)
@@ -121,6 +121,7 @@ def main():
     problems = check(script)
     # the files the script installs from the package by name
     known = {package_path(n) for n in files} | {'Libs/muimaster.library',
+                          'Libs/muiscreen.library',
                           'Tools/OpenMUISwitch', 'ReadMe', 'ReadMe.info',
                           'Home/OpenMUI.info', 'Home/ReadMe.info'}
     known |= {'Home/' + n for n in HOME_PROJECTS} | {'Home/' + n + '.info' for n in HOME_PROJECTS}
@@ -142,11 +143,41 @@ def main():
         problems.append('the script does not move an earlier edition\'s settings (MIGRATE)')
     if '"Libs/Zune"' in script:
         problems.append('the script still installs from the package\'s old drawer Libs/Zune')
+    # UP-MCC and the themes are OpenMUI Extras' (2026-12-03), not OpenMUI's
+    for name in ('up-mcc', 'UP-MCC', 'Themes/'):
+        if re.search(r'\(tackon #package "[^"]*' + re.escape(name), script):
+            problems.append(f'the script installs {name} files, which are OpenMUI Extras\'')
+    if 'up-mcc.library QUIET' not in script:
+        problems.append('an update from 1.0 does not say that UP-MCC went with it')
+    problems = ['Install: ' + p for p in problems]
+
+    # OpenMUI Extras' installer: the shared procedures and look, its own
+    # record, every package file it names in its package
+    efiles = extras_files(build)
+    extras = extras_install_script(efiles)
+    eproblems = check(extras)
+    eknown = set(efiles) | {'Tools/OpenMUISwitch', 'Libs/MUI', 'Libs/up-mcc.library'}
+    for name in set(re.findall(r'\(tackon #package "([^"]+)"\)', extras)):
+        if name not in eknown:
+            eproblems.append(f'the script names {name}, which the package does not have')
+    # what is installed by name (Libs/MUI's classes by the foreach)
+    for name in efiles:
+        if name.startswith(('Themes/', 'Fonts/')) or name == 'Libs/up-mcc.library':
+            if f'"{name.rsplit("/", 1)[1]}")' not in extras:
+                eproblems.append(f'{name} is in the package but never installed')
+    if '(set #home (tackon #omhome "Extras"))' not in extras:
+        eproblems.append('the record is not SYS:OpenMUI/Extras\' own')
+    if '" UNINSTALL QUIET HOME="' not in extras:
+        eproblems.append('the script cannot remove an earlier installation')
+    if '(procedure P_Class' not in extras or '(set #other1 "")' not in extras:
+        eproblems.append('the shared procedures or look at LIBS: are missing')
+    problems += ['Install-Extras: ' + p for p in eproblems]
     for problem in problems:
         print('check_installer:', problem)
     if problems:
         sys.exit(1)
-    print(f'check_installer: Install OK ({len(script.splitlines())} lines)')
+    print(f'check_installer: Install OK ({len(script.splitlines())} lines), '
+          f'Install-Extras OK ({len(extras.splitlines())} lines)')
 
 
 if __name__ == '__main__':

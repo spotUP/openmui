@@ -1,0 +1,202 @@
+; $VER: Install-OpenMUI-Extras 1.0 (03.12.2026) OpenMUI [EDITION]
+; Amiga Installer script for OpenMUI Extras, Installer 43 or newer (OS 3.1:
+; Installer 43.3 from Aminet; OS 3.2: SYS:System/Installer).
+; tools/release.py fills in the lines marked COMPONENT_... when it builds
+; the archive: COMPONENT_SHARED and COMPONENT_DETECT are copied from
+; dist/Install (its procedures and its look at LIBS: and MUI), so both
+; installers treat files the same way.
+;
+; What it does:
+; - Spot's UP-MCC: its classes into LIBS:MUI of the first LIBS: directory
+;   unless the user has the same or a newer one in a LIBS:MUI drawer (as
+;   OpenMUI's installer does for its bundled classes; MUI's own drawer is
+;   not looked at), its up-mcc.library into LIBS: unless the user has the
+;   same or a newer one, its font (FONTS:) and themes (ENVARC:UP-MCC,
+;   ENV:UP-MCC) only where the user has none of that name;
+; - the themes for OpenMUI's preferences program (Theme cycle on the
+;   System page: Up Rough Dark and Light) into ENVARC:OpenMUI/Themes, over
+;   older copies (kept in Data/Backup), so that theme fixes reach an update;
+;   no theme is chosen;
+; - writes down every file it puts on the system and keeps every file it
+;   replaces, in SYS:OpenMUI/Extras/Data, its own record: OpenMUI's updates
+;   and Uninstall leave these files alone, and running this script again
+;   offers to remove them (Tools/OpenMUISwitch UNINSTALL with that home);
+; - UP-MCC works with OpenMUI and with a real MUI, so OpenMUI is not
+;   needed; but its release 1.0 (and builds before 03.12.2026) installed
+;   UP-MCC itself, in OpenMUI's record: with one of those installed, it asks
+;   for the new OpenMUI first (whose update takes them out of that record).
+
+(set @app-name "OpenMUI-Extras")
+(set @default-dest "")
+(if (< @installer-version (* 43 65536))
+    (abort "This installation needs Amiga Installer 43 or newer.\n\n"
+           "The Installer on the OS 3.1 Install disk is older: use\n"
+           "Installer 43.3 (on Aminet in util/misc) or the one of\n"
+           "OS 3.2 (SYS:System/Installer).")
+)
+
+(set #package (pathonly @icon))
+(set #tool (tackon #package "Tools/OpenMUISwitch"))
+(set #omhome "SYS:OpenMUI")
+(set #ommanifest (tackon (tackon #omhome "Data") "Manifest"))
+(set #home (tackon #omhome "Extras"))
+(set #data (tackon #home "Data"))
+(set #backup (tackon #data "Backup"))
+(set #manifest (tackon #data "Manifest"))
+(set #manifestnew (tackon #data "Manifest.new"))
+(set #repfile (tackon #data "InstallReport"))
+
+; COMPONENT_SHARED
+
+(onerror
+    (P_SaveRecord)
+    (if (and (> #done 0) (= @pretend 0))
+        (message "The installation stopped. What was installed so far is "
+            "written down: run Install again and choose Remove to put "
+            "your system back as it was." (all))
+    )
+)
+
+(welcome "OpenMUI Extras [EDITION]: Spot's UP-MCC classes (with "
+    "up-mcc.library, the Inter font and its themes) and the Up Rough "
+    "themes for OpenMUI's preferences program. UP-MCC also works with a "
+    "real MUI.")
+
+; ---- check the package ----
+(if (or
+        (<> (exists (tackon #package "Libs/up-mcc.library")) 1)
+        (<> (exists #tool) 1)
+    )
+    (abort "The package is incomplete. Extract the complete archive again.")
+)
+; COMPONENT_PREFLIGHT
+
+; ---- an earlier OpenMUI that installed these itself ----
+(if (= (exists #ommanifest (noreq)) 1)
+    (if (= 0 (run (cat "C:Search >NIL: " (P_Quote #ommanifest) " up-mcc.library QUIET") (safe)))
+        (abort "Your OpenMUI (in " #omhome ") is an earlier version "
+            "that installed UP-MCC itself.\n\nInstall OpenMUI "
+            "[EDITION] first, then OpenMUI Extras.")
+    )
+)
+
+; ---- what is there (LIBS: directories, a real MUI) ----
+; COMPONENT_DETECT
+
+(set #update (= (exists #manifest (noreq)) 1))
+
+; ---- installed already: update or remove ----
+(if #update
+    (if (= 1 (askchoice
+            (prompt "OpenMUI Extras is installed (its record is in " #data ").")
+            (help "Install: the earlier installation is removed first (every "
+                "file of yours it had replaced is put back), then this one is "
+                "installed.\n\nRemove: OpenMUI Extras is removed and your "
+                "files are put back. OpenMUI itself is not touched.")
+            (choices "Install this version over it" "Remove OpenMUI Extras")
+            (default 0)))
+        (
+            (if (= @pretend 0)
+                (if (<> 0 (run (cat (P_Quote #tool) " UNINSTALL QUIET HOME="
+                        (P_Quote #home))))
+                    (abort "OpenMUI Extras could not be removed completely (a "
+                        "file in use or protected?). Its record is kept in "
+                        #data ": try again after a reboot.")
+                )
+            )
+            (message "OpenMUI Extras is removed and your own files are back. "
+                "Reboot so that no program still uses its classes." (all))
+            (exit (quiet))
+        )
+    )
+)
+(if #update
+    (if (= @pretend 0)
+        (
+            (working "Removing the earlier OpenMUI Extras installation...")
+            (if (<> 0 (run (cat (P_Quote #tool) " UNINSTALL QUIET HOME=" (P_Quote #home))))
+                (abort "The earlier OpenMUI Extras installation could not be "
+                    "removed completely (a file in use or protected?). Nothing "
+                    "new was installed.")
+            )
+        )
+    )
+)
+(complete 10)
+
+; ---- the record ----
+(P_MakeDir #omhome)
+(P_OwnDir #home)
+(P_OwnDir #data)
+(P_OwnDir #backup)
+(P_SaveRecord)
+(complete 20)
+
+; ---- UP-MCC's classes, with the same care as OpenMUI's bundled ones ----
+(working "Installing UP-MCC...")
+(P_MakeDir #libsmui)
+(foreach (tackon #package "Libs/MUI") "#?.mc(c|p)"
+    (P_Class @each-name)
+)
+(P_SaveRecord)
+(complete 50)
+
+; ---- its library, font and themes, where UP-MCC's own installer puts
+; them. No "theme" (the one in use) is chosen: UP-MCC starts with its
+; default look ----
+(P_Library (tackon #package "Libs/up-mcc.library") "up-mcc.library")
+(P_Keep (tackon #package "Fonts/Inter-Regular.ttf") (expandpath "FONTS:")
+    "Inter-Regular.ttf")
+(P_MakeDir "ENVARC:UP-MCC")
+(P_MakeDir "ENV:UP-MCC")
+(P_Keep (tackon #package "Themes/UP-MCC/Dark.theme") "ENVARC:UP-MCC" "Dark.theme")
+(P_Keep (tackon #package "Themes/UP-MCC/Light.theme") "ENVARC:UP-MCC" "Light.theme")
+(P_Keep (tackon #package "Themes/UP-MCC/Dark.theme") "ENV:UP-MCC" "Dark.theme")
+(P_Keep (tackon #package "Themes/UP-MCC/Light.theme") "ENV:UP-MCC" "Light.theme")
+(P_SaveRecord)
+(complete 70)
+
+; ---- the themes OpenMUI's preferences program offers (Theme cycle on
+; the System page) where it looks for them; none is chosen ----
+(working "Installing the themes...")
+(P_MakeDir "ENVARC:OpenMUI")
+(P_MakeDir "ENVARC:OpenMUI/Themes")
+(P_Put (tackon #package "Themes/OpenMUI/Up Rough Dark.prefs") "ENVARC:OpenMUI/Themes" "Up Rough Dark.prefs")
+(P_Put (tackon #package "Themes/OpenMUI/Up Rough Light.prefs") "ENVARC:OpenMUI/Themes" "Up Rough Light.prefs")
+; the themes as first released: how the preferences program knows their
+; values in settings saved with that release (themes.h THEMES_OLD)
+(P_MakeDir "ENVARC:OpenMUI/Themes/Old")
+(P_Put (tackon #package "Themes/OpenMUI/Old/Up Rough Dark.prefs") "ENVARC:OpenMUI/Themes/Old" "Up Rough Dark.prefs")
+(P_Put (tackon #package "Themes/OpenMUI/Old/Up Rough Light.prefs") "ENVARC:OpenMUI/Themes/Old" "Up Rough Light.prefs")
+(P_SaveRecord)
+(complete 100)
+
+(P_FlushReport)
+(if @pretend
+    (message "Pretend mode: nothing was changed.\n\n"
+        "Your classes that would be kept: " #nkept "." (all))
+    (message "OpenMUI Extras [EDITION] is installed: " #done " files.\n"
+        (if (> #nb 0)
+            (cat #nb " files it replaced are kept in\n" #backup ".\n") "")
+        (if (> #nkept 0)
+            (cat #nkept " of your own files were the same or newer\n"
+                "and were kept.\n") "")
+        (if (> #nolder 0)
+            (cat #nolder " older classes of yours are in the backup.\n") "")
+        (if (> #nrebuilt 0)
+            (cat #nrebuilt " classes from an earlier build\n"
+                "were updated (the old ones are in the backup).\n") "")
+        (if (> #nleft 0)
+            (cat #nleft " older classes of yours are left where they are.\n") "")
+        (if (> #nown 0)
+            (cat #nown " classes of " #muiname " stay for it.\n") "")
+        "Reboot to use them. To remove OpenMUI Extras, run this "
+        "Install again and choose Remove.\n"
+        (if (> #nlines 0)
+            (cat "Details follow on " (/ (+ #nlines 7) 8) " page"
+                (if (> #nlines 8) "s" "") ", and in\n" #repfile)
+            "")
+        (all))
+)
+(if (> #nlines 0) (P_Pages))
+(exit (quiet))
