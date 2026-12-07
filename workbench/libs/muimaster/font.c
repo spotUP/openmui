@@ -124,8 +124,10 @@ struct TextFont *zune_font_get(Object *obj, IPTR font)
         if (!name)
             name = mgi->mgi_Prefs->fonts[-preset];
         D(bug("zune_font_get : preset=%d, name=%s\n", preset, name));
-        /* the MUI 4 text colour, also for a colour-only spec "/c88b2d3" */
-        if (!(mri->mri_Tail->FontPenDone & (1UL << -preset)))
+        /* the MUI 4 text colour, also for a colour-only spec "/c88b2d3";
+         * no tail (not set up): no pen cache, zune_font_pen gives -1 */
+        if (mri->mri_Tail
+            && !(mri->mri_Tail->FontPenDone & (1UL << -preset)))
         {
             long rgb = name ? mui4_font_color(name) : -1;
 
