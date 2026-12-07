@@ -18,6 +18,7 @@
 
 #include "../datatypescache.h"
 #include "../imspec_intern.h"
+#include "imspec.h"
 
 #include "mui.h"
 #include "muimaster_intern.h"
@@ -314,9 +315,43 @@ struct Prop_DATA
 
     Object *prop_object;
     struct MUI_EventHandlerNode ehn;
+    /* Custom scrollbar type (prefs): MUI draws the knob, no propgclass */
+    UBYTE custom;
+    LONG drag_click;            /* pointer offset in the knob, -1 idle */
+    struct MUI_ImageSpec_intern *knob_img;
     /* (Zune's custom scrollbar buffers and display hook, 48 bytes, were
      * AROS-only: never set on AmigaOS 3, gone in trim1) */
 };
+
+/* Custom knob position and length along a track of the inner size,
+ * in pixels, from the downscaled Entries/Visible/First. */
+#define PROP_KNOB_MIN 8
+static ULONG downscale(struct Prop_DATA *data, ULONG val);
+static ULONG upscale(struct Prop_DATA *data, ULONG val);
+static void prop_knob(Object *obj, struct Prop_DATA *data, LONG *pos,
+    LONG *len, LONG *track)
+{
+    ULONG t = data->horiz ? _mwidth(obj) : _mheight(obj);
+    ULONG total = downscale(data, data->entries);
+    ULONG vis = downscale(data, data->visible);
+    ULONG top = downscale(data, data->first);
+    ULONG l = t, p = 0;
+
+    if (total > vis)
+    {
+        l = t * vis / total;
+        if (l < PROP_KNOB_MIN)
+            l = PROP_KNOB_MIN;
+        if (l > t)
+            l = t;
+        if (top > total - vis)
+            top = total - vis;
+        p = (t - l) * top / (total - vis);
+    }
+    *pos = p;
+    *len = l;
+    *track = t;
+}
 
 #if SCALE16_METHOD == 1
 /*
@@ -570,6 +605,9 @@ IPTR Prop__OM_SET(struct IClass *cl, Object *obj, struct opSet *msg)
     if (data->first < 0)
         data->first = 0;
 
+    if (data->custom && refresh)
+        MUI_Redraw(obj, MADF_DRAWUPDATE);
+
     if (data->prop_object && refresh && !only_trigger)
     {
         calcscale16(data);
@@ -684,6 +722,17 @@ IPTR Prop__MUIM_Setup(struct IClass *cl, Object *obj,
     if (!rc)
         return 0;
 
+    data->custom = !data->usewinborder &&
+        muiGlobalInfo(obj)->mgi_Prefs->scrollbar_type ==
+        SCROLLBAR_TYPE_CUSTOM;
+    if (data->custom)
+    {
+        data->knob_img = zune_imspec_setup(MUII_PropKnob,
+            muiRenderInfo(obj));
+        data->drag_click = -1;
+        data->ehn.ehn_Events |= IDCMP_MOUSEBUTTONS;
+    }
+
     DoMethod(_win(obj), MUIM_Window_AddEventHandler, (IPTR) & data->ehn);
 
     if (!data->usewinborder)
@@ -765,6 +814,13 @@ IPTR Prop__MUIM_Cleanup(struct IClass *cl, Object *obj,
     }
 
     DoMethod(_win(obj), MUIM_Window_RemEventHandler, (IPTR) & data->ehn);
+    if (data->custom)
+    {
+        zune_imspec_cleanup(data->knob_img);
+        data->knob_img = NULL;
+        data->ehn.ehn_Events = IDCMP_IDCMPUPDATE;
+        data->custom = 0;
+    }
     return DoSuperMethodA(cl, obj, (Msg) msg);
 }
 
@@ -816,7 +872,7 @@ IPTR Prop__MUIM_Show(struct IClass *cl, Object *obj, struct MUIP_Show *msg)
             }
         }
 
-        if (completely_visible)
+        if (completely_visible && !data->custom)
         {
             if (muiGlobalInfo(obj)->mgi_Prefs->scrollbar_type ==
                 SCROLLBAR_TYPE_NEWLOOK)
@@ -922,6 +978,32 @@ IPTR Prop__MUIM_Draw(struct IClass *cl, Object *obj,
 
     DoSuperMethodA(cl, obj, (Msg) msg);
 
+    if (data->custom)
+    {
+        /* As Slider draws its knob: MUII_PropKnob inside Frame_Knob */
+        const struct ZuneFrameGfx *kf;
+        UWORD state = muiGlobalInfo(obj)->mgi_Prefs->frames[MUIV_Frame_Knob].state;
+        LONG pos, len, track, x = _mleft(obj), y = _mtop(obj);
+        LONG w = _mwidth(obj), h = _mheight(obj);
+
+        if (!(msg->flags & (MADF_DRAWOBJECT | MADF_DRAWUPDATE)))
+            return 1;
+        prop_knob(obj, data, &pos, &len, &track);
+        DoMethod(obj, MUIM_DrawBackground, x, y, w, h, 0, 0, 0);
+        if (data->horiz)
+            x += pos, w = len;
+        else
+            y += pos, h = len;
+        zune_imspec_draw(data->knob_img, muiRenderInfo(obj), x, y, w, h,
+            0, 0, 0);
+        if (data->drag_click >= 0)
+            state ^= 1;
+        kf = zune_zframe_get_with_state(obj,
+            &muiGlobalInfo(obj)->mgi_Prefs->frames[MUIV_Frame_Knob], state);
+        ZFRAME_DRAW(kf, NULL, muiRenderInfo(obj), x, y, w, h);
+        return 1;
+    }
+
     if (!(msg->flags & MADF_DRAWOBJECT))
         return 1;
 
@@ -966,6 +1048,81 @@ IPTR Prop__MUIM_HandleEvent(struct IClass *cl, Object *obj,
     struct MUIP_HandleEvent *msg)
 {
     struct Prop_DATA *data = INST_DATA(cl, obj);
+
+    if (msg->imsg && data->custom)
+    {
+        struct IntuiMessage *im = msg->imsg;
+        LONG pos, len, track, at;
+
+        prop_knob(obj, data, &pos, &len, &track);
+        at = data->horiz ? im->MouseX - _mleft(obj) : im->MouseY - _mtop(obj);
+
+        if (im->Class == IDCMP_MOUSEBUTTONS && im->Code == SELECTDOWN)
+        {
+            LONG first;
+
+            if (!_isinobject(obj, im->MouseX, im->MouseY))
+                return 0;
+            if (at >= pos && at < pos + len)
+            {
+                /* Knob: drag, as Slider */
+                data->drag_click = at - pos;
+                DoMethod(_win(obj), MUIM_Window_RemEventHandler,
+                    (IPTR) & data->ehn);
+                data->ehn.ehn_Events |= IDCMP_MOUSEMOVE;
+                DoMethod(_win(obj), MUIM_Window_AddEventHandler,
+                    (IPTR) & data->ehn);
+                MUI_Redraw(obj, MADF_DRAWUPDATE);
+                return MUI_EventHandlerRC_Eat;
+            }
+            /* Track: one page towards the pointer, as propgclass */
+            first = data->first + (at < pos ? -(LONG) data->visible :
+                (LONG) data->visible);
+            if (first + (LONG) data->visible > (LONG) data->entries)
+                first = data->entries - data->visible;
+            if (first < 0)
+                first = 0;
+            SetAttrs(obj, MUIA_Prop_First, first, MUIA_Prop_Release, TRUE,
+                TAG_DONE);
+            return MUI_EventHandlerRC_Eat;
+        }
+        if (data->drag_click < 0)
+            return 0;
+        if (im->Class == IDCMP_MOUSEMOVE)
+        {
+            ULONG total = downscale(data, data->entries);
+            ULONG vis = downscale(data, data->visible);
+            LONG p = at - data->drag_click;
+
+            if (track <= len || total <= vis)
+                return MUI_EventHandlerRC_Eat;
+            if (p < 0)
+                p = 0;
+            if (p > track - len)
+                p = track - len;
+            p = upscale(data, ((ULONG) p * (total - vis) +
+                (track - len) / 2) / (track - len));
+            if (p != data->first)
+                SetAttrs(obj, MUIA_Prop_First, p, MUIA_Prop_Release, FALSE,
+                    TAG_DONE);
+            return MUI_EventHandlerRC_Eat;
+        }
+        if (im->Class == IDCMP_MOUSEBUTTONS)
+        {
+            /* Button up ends the drag; listeners get the release */
+            data->drag_click = -1;
+            DoMethod(_win(obj), MUIM_Window_RemEventHandler,
+                (IPTR) & data->ehn);
+            data->ehn.ehn_Events &= ~IDCMP_MOUSEMOVE;
+            DoMethod(_win(obj), MUIM_Window_AddEventHandler,
+                (IPTR) & data->ehn);
+            SetAttrs(obj, MUIA_Prop_First, data->first, MUIA_Prop_Release,
+                TRUE, TAG_DONE);
+            MUI_Redraw(obj, MADF_DRAWUPDATE);
+            return MUI_EventHandlerRC_Eat;
+        }
+        return 0;
+    }
 
     if (msg->imsg)
     {
