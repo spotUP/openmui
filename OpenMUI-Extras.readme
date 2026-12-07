@@ -15,7 +15,8 @@ own with its own installer:
   with a real MUI.
 - Up Rough Dark and Up Rough Light, themes for OpenMUI's preferences
   program (Theme cycle on the System page), made by Spot from UP-MCC's
-  themes. No theme is chosen for you.
+  themes, plus Up Rough Dark Lowres and Up Rough Light Lowres (topaz 8,
+  tighter spacing) for non-RTG screens such as 640x256. No theme is chosen for you.
 - UP-MCC's documents, licences and headers (Docs, SDK).
 
 Released with [STAGE] ([RELEASE]).

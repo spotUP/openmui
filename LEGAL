@@ -79,7 +79,7 @@ that package); they are UP-MCC 1.0 by Spot (spotUP), shipped as released
 
 + Libs/MUI/UP-#?.mc? Libs/up-mcc.library [vendor/upmcc]
 
-The themes Up Rough Dark and Light, made by Spot from UP-MCC's Dark.theme and
+The themes Up Rough Dark and Light and their Lowres variants, made by Spot from UP-MCC's Dark.theme and
 Light.theme (theme2prefs.py, https://github.com/spotUP/makerelease), also in
 OpenMUI Extras, are distributed under the same MIT License:
 

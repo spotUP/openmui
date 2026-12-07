@@ -126,7 +126,8 @@ keep their own licences and copyright notices, included with the source.
 OpenMUI Extras
 --------------
 Spot's UP-MCC 1.0 (flat-look classes, up-mcc.library, the Inter font and
-its themes) and the Up Rough Dark and Light themes for the preferences
+its themes) and the Up Rough Dark and Light themes (and their Lowres
+variants: topaz 8, tighter spacing, for 640x256 screens) for the preferences
 program are in their own archive with their own installer, OpenMUI-Extras
 (util/libs). Release 1.0 installed UP-MCC itself; updating from it
 removes UP-MCC, and OpenMUI Extras brings it back.
