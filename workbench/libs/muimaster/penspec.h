@@ -47,6 +47,8 @@ static inline ULONG zune_penspec_pen(const struct MUI_PenSpec_intern *psi,
     return psi->p_type == PST_MUI && (ULONG)psi->p_mui < MPEN_COUNT
         ? mri->mri_Pens[psi->p_mui] : psi->p_pen;
 }
+void zune_penspec_fill_rgb(struct MUI_PenSpec_intern *psi, ULONG r, ULONG g,
+    ULONG b);
 
 BOOL zune_penspec_setup(struct MUI_PenSpec_intern *pen,
     struct MUI_RenderInfo *mri);

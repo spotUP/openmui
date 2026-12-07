@@ -168,6 +168,20 @@ BOOL zune_pen_intern_to_spec(const struct MUI_PenSpec_intern *intern,
     return TRUE;
 }
 
+/* Turn psi into an RGB spec; imspec.c uses it for MUI 4 B= brightened
+ * backgrounds */
+void zune_penspec_fill_rgb(struct MUI_PenSpec_intern *psi, ULONG r, ULONG g,
+    ULONG b)
+{
+    if (psi)
+    {
+        psi->p_type = PST_RGB;
+        psi->p_rgb.red = r;
+        psi->p_rgb.green = g;
+        psi->p_rgb.blue = b;
+    }
+}
+
 static void set_pen_from_rgb(struct MUI_PenSpec_intern *psi,
     struct ColorMap *cm, ULONG r, ULONG g, ULONG b)
 {
