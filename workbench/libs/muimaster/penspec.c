@@ -7,6 +7,7 @@
 #include <string.h>
 #include <proto/dos.h>
 #include <proto/graphics.h>
+#include <proto/cybergraphics.h>
 
 /*  #define MYDEBUG 1 */
 #include "debug.h"
