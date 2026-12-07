@@ -549,7 +549,7 @@ static void png_screen_copy(struct png_pic *pic, ULONG w, ULONG h, struct Screen
         FreeVec(pic->mask);
         pic->mask = NULL;
     }
-    if (!scr) return pic;
+    if (!scr) return;
 
     depth = GetBitMapAttr(scr->RastPort.BitMap, BMA_DEPTH);
     InitRastPort(&trp);
@@ -592,7 +592,6 @@ static void png_screen_copy(struct png_pic *pic, ULONG w, ULONG h, struct Screen
             pic->nvar = 1, pic->nextvar = 1;
         }
     }
-    return pic;
 }
 
 /* the copy of a planar picture for drawing at x, y of rp: soft pixels
