@@ -10,3 +10,11 @@ shipped as released (not rebuilt, not stripped).
 Licences: Docs/LICENSE (MIT, the package code), Docs/LICENSE.Lucide (ISC,
 the Lucide icons baked into up-mcc.library), Docs/LICENSE.Inter (SIL Open
 Font License 1.1, Fonts/Inter-Regular.ttf).
+
+Exception, 2026-12-07 (owner's choice): Libs/mui/UP-Cycle.mcc (13168 bytes) and
+Libs/up-mcc.library (107768 bytes, $VER 3.0 26.11.2026) are the makerelease
+build (amiga/build/upmcc, built 2026-12-07), not the 1.0 release files. This
+UP-Cycle answers the stock MUIA_Cycle_Entries/Active tags (Patina flat passes
+those) and works only with up-mcc.library 3.0. Both UP-Cycle builds carry
+$VER 1.0 (07.11.2026), so Version cannot tell them apart; tell them by size.
+The other classes are still the 1.0 release files.
