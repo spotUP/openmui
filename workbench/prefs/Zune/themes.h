@@ -14,15 +14,20 @@
 #include <intuition/classusr.h>
 
 #define THEMES_DIR "ENVARC:OpenMUI/Themes"
+/* a theme's file as first released (6c1492d2), before MUICFG_ThemeIds:
+ * how strip knows its values in settings saved then */
+#define THEMES_OLD "/Old"
 #define THEME_NAME_SIZE 64
 
-/* Take the values of the theme cfg names (MUICFG_Theme) out of cfg where
- * cfg has exactly the theme's value, so the pages show the user's own
- * settings and the next save can lay another theme under them */
+/* Take the theme's values out of cfg, so the pages show the user's own
+ * settings and the next save can lay the theme (another, or a newer
+ * version of it) under them: the ids MUICFG_ThemeIds lists, whatever
+ * their values; in settings saved without the list, the values equal to
+ * the theme file's (MUICFG_Theme) or its THEMES_OLD file's */
 void theme_strip(Object *cfg);
 
 /* Lay the values of the theme cfg names under cfg's: each record of the
- * theme whose setting cfg has none of */
+ * theme whose setting cfg has none of; MUICFG_ThemeIds lists them */
 void theme_underlay(Object *cfg);
 
 /* The themes' names (files *.prefs in THEMES_DIR without the suffix),

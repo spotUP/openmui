@@ -83,6 +83,7 @@ Light.theme (theme2prefs.py, https://github.com/spotUP/makerelease), are
 distributed under the same MIT License:
 
 + Themes/OpenMUI/Up#?.prefs [dist/Themes]
++ Themes/OpenMUI/Old/Up#?.prefs [dist/Themes/Old]
 
 The Lucide icons baked into up-mcc.library are distributed under the terms of
 the ISC License ("vendor/upmcc/Docs/LICENSE.Lucide"). The Inter font is
