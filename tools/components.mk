@@ -37,6 +37,7 @@ check-components: prefs plugins catalogs sdk examples
 	$(PYTHON) $(ROOT)/tests/check_prefs_cancel.py $(COMPONENT_BUILD)/Prefs/OpenMUI
 	$(PYTHON) $(ROOT)/tests/check_theme_update.py $(COMPONENT_BUILD)/Prefs/OpenMUI
 	$(PYTHON) $(ROOT)/tests/check_mui4_specs.py
+	$(PYTHON) $(ROOT)/tests/check_theme_panels.py
 	$(PYTHON) $(ROOT)/tests/check_thebar.py $(COMPONENT_BUILD)
 	$(PYTHON) $(ROOT)/tests/check_bzip2.py
 	$(PYTHON) $(ROOT)/tests/check_pixmap.py $(COMPONENT_BUILD)/Libs/MUI/Pixmap.mui
