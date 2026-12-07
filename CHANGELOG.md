@@ -6,6 +6,17 @@ real Amiga. A1200 = 68EC020 14 MHz, A600 = 68000 7 MHz, OS 3.1, 4 MB fast RAM.
 
 OpenMUI is not MUI and is not affiliated with MUI's authors.
 
+## Unreleased
+
+### Changed
+
+- MorphOS (MUI 4) themes now look closer to MorphOS: the settings program
+  keeps the parts of a theme value that OpenMUI now draws instead of cutting
+  them off. Text in a font's colour, tinted and partly transparent frames,
+  a background a few percent brighter or darker than the window's, and a
+  centred picture (the slider track) reach the library; a font's shadow
+  colour and style, and modifiers OpenMUI does not draw, are still left out.
+
 ## 1.1b4 (2026-12-06)
 
 Public screens (muiscreen.library and PSI), themes, MUI 5's Title tabs and

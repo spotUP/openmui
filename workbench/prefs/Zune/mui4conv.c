@@ -163,14 +163,50 @@ static int is_mod_field(const char *f)
     return f[0] >= 'a' && f[0] <= 'z' && (f[1] == 0 || f[1] == '/');
 }
 
+/* The MUI 4 modifiers after the 0xa7 byte at mods that the library
+ * draws (frames: tint TI, opacity VIS; backgrounds: a bare BR, C=1 for a
+ * centred picture), appended to out as "\xa7TI=1fa6ff VIS=50"; others
+ * (SC, ...) are dropped. 0 if out has no room. */
+static int keep_mods(const char *mods, char *out, int outsize)
+{
+    static const char *const keys[] = { "TI=", "VIS=", "BR=", "C=" };
+    int o = (int)strlen(out), first = 1, n, k;
+
+    while (*mods && *mods != '\n')
+    {
+        if (*mods == ' ' || (unsigned char)*mods == MUI4_MOD)
+        {
+            mods++;
+            continue;
+        }
+        for (n = 0; mods[n] && mods[n] != ' ' && mods[n] != '\n'
+            && (unsigned char)mods[n] != MUI4_MOD; n++)
+            ;
+        for (k = 0; k < 4 && strncmp(mods, keys[k], strlen(keys[k])); k++)
+            ;
+        if (k < 4)
+        {
+            if (o + 1 + n >= outsize)
+                return 0;
+            out[o++] = first ? (char)MUI4_MOD : ' ';
+            memcpy(out + o, mods, n);
+            o += n;
+            out[o] = 0;
+            first = 0;
+        }
+        mods += n;
+    }
+    return 1;
+}
+
 int mui4_convert(const char *s, int font, char *out, int outsize)
 {
     int n = 0;
-    char *slash;
+    char *slash, colour[9] = "";
 
     while (s[n] && (unsigned char)s[n] != MUI4_MOD)
         n++;
-    if (!n || n >= outsize)
+    if (n >= outsize)
         return 0;
     memcpy(out, s, n);
     out[n] = 0;
@@ -186,11 +222,28 @@ int mui4_convert(const char *s, int font, char *out, int outsize)
     }
     if (font)
     {
-        while ((slash = strrchr(out, '/')) && is_mod_field(slash + 1))
-            *slash = 0;
-        /* no font name ("/-2": the screen font two smaller): unset */
-        if (!out[0] || out[0] == '/')
+        if (!n)
             return 0;
+        /* the text colour "/cRRGGBB" stays (the library draws it); the
+         * shadow colour and styles go */
+        while ((slash = strrchr(out, '/')) && is_mod_field(slash + 1))
+        {
+            if (slash[1] == 'c' && !colour[0])
+                memcpy(colour, slash, 8);
+            *slash = 0;
+        }
+        /* no font name ("/-2": the screen font two smaller) and no
+         * colour: unset */
+        if ((!out[0] || out[0] == '/') && !colour[0])
+            return 0;
+        strcat(out, colour);
+        return (int)strlen(out) + 1;
     }
+    if (s[n] && !keep_mods(s + n, out, outsize))
+        return 0;
+    /* nothing kept, or a bare modifier other than BR (the library draws
+     * that as the default): the setting's default applies */
+    if (!out[0] || (!n && !strstr(out, "BR=")))
+        return 0;
     return (int)strlen(out) + 1;
 }
