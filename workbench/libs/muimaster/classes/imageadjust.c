@@ -26,6 +26,7 @@
 #include "debug.h"
 
 #include "imspec_intern.h"
+#include "mui4spec.h"
 #include "mui.h"
 #include "muimaster_intern.h"
 #include "support.h"
@@ -834,6 +835,9 @@ static void Imageadjust_External_DoubleClick(struct Hook *h, Object *obj,
  * not retained; no success result.
  */
 STATIC VOID Imageadjust_SetImagespec(Object *obj,
+    struct Imageadjust_DATA *data, char *spec);
+
+STATIC VOID Imageadjust_SetControls(Object *obj,
     struct Imageadjust_DATA *data, char *spec)
 {
     char *s;
@@ -910,7 +914,17 @@ STATIC VOID Imageadjust_SetImagespec(Object *obj,
         break;
 
     case '5':
-        set(data->bitmap_string, MUIA_String_Contents, (IPTR) s + 2);
+        {
+            /* the file name alone: Get puts the modifiers back */
+            char name[256];
+            int n = mui4_spec_len(s + 2);
+
+            if (n > 255)
+                n = 255;
+            memcpy(name, s + 2, n);
+            name[n] = 0;
+            set(data->bitmap_string, MUIA_String_Contents, (IPTR) name);
+        }
         Bitmap_Function(NULL, obj, &data);
         if (data->adjust_type == MUIV_Imageadjust_Type_All)
             set(obj, MUIA_Group_ActivePage, 4);
@@ -1392,6 +1406,26 @@ IPTR Imageadjust__OM_NEW(struct IClass *cl, Object *obj, struct opSet *msg)
 }
 
 /*
+ * Show spec in the controls and remember it with what Get gives for it
+ * untouched, so that Get returns it as it came, MUI 4 modifiers and all,
+ * until the user changes something (then mui4_image_mods decides).
+ */
+STATIC VOID Imageadjust_SetImagespec(Object *obj,
+    struct Imageadjust_DATA *data, char *spec)
+{
+    char *keep = StrDup(spec ? spec : "0:128");
+    char *got = NULL;
+
+    FreeVec(data->old_spec);
+    FreeVec(data->set_spec);
+    data->old_spec = data->set_spec = NULL;
+    Imageadjust_SetControls(obj, data, spec);
+    get(obj, MUIA_Imageadjust_Spec, &got);
+    data->set_spec = got ? StrDup(got) : NULL;
+    data->old_spec = keep;
+}
+
+/*
  * Free last generated getter string, delegate child disposal to Register
  * and return zero. Requires completed child requester/popup callbacks and
  * queued originator work. Does not dispose borrowed Originator or
@@ -1403,6 +1437,8 @@ IPTR Imageadjust__OM_DISPOSE(struct IClass *cl, Object *obj, Msg msg)
 
     if (data->imagespec)
         FreeVec(data->imagespec);
+    FreeVec(data->old_spec);
+    FreeVec(data->set_spec);
 
     DoSuperMethodA(cl, obj, msg);
     return 0;
@@ -1571,6 +1607,30 @@ IPTR Imageadjust__OM_GET(struct IClass *cl, Object *obj,
                 case 5:            /* Gradient */
                     data->imagespec = StrDup(data->gradient_imagespec);
                     break;
+                }
+            }
+            if (data->imagespec && data->old_spec)
+            {
+                STRPTR out = NULL;
+                LONG len;
+
+                if (data->set_spec && !strcmp(data->imagespec, data->set_spec))
+                    out = StrDup(data->old_spec);
+                else if (data->old_spec[mui4_spec_len(data->old_spec)])
+                {
+                    len = strlen(data->imagespec) + strlen(data->old_spec) + 1;
+                    if ((out = AllocVec(len, MEMF_ANY))
+                        && !mui4_image_mods(out, len, data->imagespec,
+                            data->old_spec))
+                    {
+                        FreeVec(out);
+                        out = NULL;
+                    }
+                }
+                if (out)
+                {
+                    FreeVec(data->imagespec);
+                    data->imagespec = out;
                 }
             }
             if (data->imagespec)

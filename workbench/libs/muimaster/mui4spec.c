@@ -225,3 +225,48 @@ unsigned long mui4_brighten(unsigned long rgb, long n)
     return n >= 0 ? mui4_blend(0xffffff, rgb, n > 100 ? 100 : (int)n)
                   : mui4_blend(0x000000, rgb, n < -100 ? 100 : (int)-n);
 }
+
+void mui4_frame_mods(char *spec, unsigned long tint, int fade)
+{
+    static const char hex[] = "0123456789abcdef";
+    char *p = spec + strlen(spec), sep = (char)MUI4_MOD;
+    int i, v;
+
+    if (tint)
+    {
+        *p++ = sep;
+        sep = ' ';
+        memcpy(p, "TI=", 3);
+        p += 3;
+        for (i = 20; i >= 0; i -= 4)
+            *p++ = hex[(tint >> i) & 15];
+    }
+    if (fade > 0 && fade <= 100)
+    {
+        *p++ = sep;
+        memcpy(p, "VIS=", 4);
+        p += 4;
+        v = 100 - fade;
+        if (v >= 10)
+            *p++ = '0' + v / 10;
+        *p++ = '0' + v % 10;
+    }
+    *p = 0;
+}
+
+int mui4_image_mods(char *out, int size, const char *spec, const char *old)
+{
+    const char *mods = old + mui4_spec_len(old);
+    int n = mui4_spec_len(spec), m = 0;
+
+    if (spec[n])
+        n = (int)strlen(spec);
+    else if (spec[0] == '5' && spec[1] == ':')
+        m = (int)strlen(mods);
+    if (n + m >= size)
+        return 0;
+    memcpy(out, spec, n);
+    memcpy(out + n, mods, m);
+    out[n + m] = 0;
+    return 1;
+}

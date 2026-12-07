@@ -153,7 +153,7 @@ static void SliderFunc(struct Hook *hook, Object *obj,
     struct Frameadjust_DATA *data = msg->data;
     Object *slider = msg->slider;
     ULONG val = 0;
-    char fs[10];
+    char fs[ZUNE_FRAME_SPEC_SIZE];
 
     get(slider, MUIA_Numeric_Value, &val);
 
@@ -192,7 +192,7 @@ static void RoundedFunc(struct Hook *hook, Object *obj,
     struct Frameadjust_DATA *data = msg->data;
     IPTR use_rounded;
     ULONG radius, width;
-    char fs[16];
+    char fs[ZUNE_FRAME_SPEC_SIZE];
 
     if (!get(data->rounded_check, MUIA_Selected, &use_rounded)
         || !get(data->radius_slider, MUIA_Numeric_Value, &radius)
@@ -234,7 +234,7 @@ static void FramesFunc(struct Hook *hook, Object *obj,
                        struct FramesFuncMsg *msg)
 {
     struct Frameadjust_DATA *data = msg->data;
-    char fs[10];
+    char fs[ZUNE_FRAME_SPEC_SIZE];
 
     data->fs_intern.type = msg->type;
     data->fs_intern.state = msg->state;
@@ -251,7 +251,7 @@ static void FramesFunc(struct Hook *hook, Object *obj,
 static Object *MakeFrameDisplay(int i, int state)
 {
     struct MUI_FrameSpec_intern fsi;
-    char fs[10];
+    char fs[ZUNE_FRAME_SPEC_SIZE];
     Object *obj;
 
     if (i < 0 || i > (10 + 16))
@@ -260,6 +260,7 @@ static Object *MakeFrameDisplay(int i, int state)
     fsi.innerTop = fsi.innerLeft = fsi.innerBottom = fsi.innerRight = 9;
     fsi.border_radius = 0;
     fsi.border_width = 0;
+    fsi.tint = fsi.fade = 0;
     fsi.type = i;
     fsi.state = state;
     zune_frame_intern_to_spec(&fsi, fs);

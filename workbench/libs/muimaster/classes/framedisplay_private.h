@@ -5,7 +5,7 @@
 struct Framedisplay_DATA
 {
     struct MUI_FrameSpec_intern fs_intern;
-    char spec[10];
+    char spec[ZUNE_FRAME_SPEC_SIZE];
 };
 
 #endif /* _FRAMEDISPLAY_PRIVATE_H_ */

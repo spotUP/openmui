@@ -16,6 +16,15 @@ OpenMUI is not MUI and is not affiliated with MUI's authors.
   a background a few percent brighter or darker than the window's, and a
   centred picture (the slider track) reach the library; a font's shadow
   colour and style, and modifiers OpenMUI does not draw, are still left out.
+  Editing such a value in the settings program keeps those parts: a frame
+  keeps its tint and transparency (except "no frame"), a picture keeps its
+  brighter or darker background and centring when another picture is chosen
+  (a pattern, colour, vector image or gradient drops them), and a font
+  chosen in the font requester keeps its colour.
+
+### Fixed
+
+- The picture cache built again: a function with no result returned one.
 
 ## 1.1b4 (2026-12-06)
 

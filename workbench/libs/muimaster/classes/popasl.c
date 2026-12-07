@@ -25,6 +25,7 @@
 #include "support.h"
 #include "support_classes.h"
 #include "popasl_private.h"
+#include "mui4spec.h"
 
 /****** Popasl.mui/MUIC_Popasl ************
 *
@@ -417,7 +418,13 @@ static ULONG Popasl_Close_Function(struct Hook *hook, Object *obj,
                 if (name)
                 {
                     LONG size = font_req->fo_Attr.ta_YSize;
-                    int len = strlen(name) + 20;
+                    int len = strlen(name) + 30;
+                    IPTR old = 0;
+                    long colour;
+
+                    /* a MUI 4 text colour ("/cRRGGBB") stays with any font */
+                    get(string, MUIA_String_Contents, &old);
+                    colour = old ? mui4_font_color((const char *)old) : -1;
 
                     buf = AllocVec(len, MEMF_CLEAR);
                     if (buf)
@@ -433,6 +440,9 @@ static ULONG Popasl_Close_Function(struct Hook *hook, Object *obj,
 
                         snprintf(num_buf, 20, "%ld", (long)size);
                         AddPart(buf, num_buf, len);
+                        if (colour >= 0)
+                            snprintf(buf + strlen(buf), 10, "/c%06lx",
+                                (unsigned long)colour);
                     }
                 }
             }

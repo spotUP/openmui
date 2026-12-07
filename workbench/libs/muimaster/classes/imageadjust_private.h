@@ -39,6 +39,8 @@ struct Imageadjust_DATA
     LONG external_center;   /* entry to centre at the next Show, or -1 */
 
     char *imagespec;
+    char *old_spec;     /* the Spec set last, its MUI 4 modifiers kept */
+    char *set_spec;     /* what Get gave for it before any edit */
     LONG adjust_type;
     Object *originator;
 };

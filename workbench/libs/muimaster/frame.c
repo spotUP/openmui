@@ -421,7 +421,9 @@ zune_zframe_get(Object *obj, const struct MUI_FrameSpec_intern *frameSpec)
 
 /* A frame spec string: the type and the state, the four spacings and, when
  * either is set, the radius and the width, one hexadecimal digit each
- * (the first digit of a value above 15, as lean's "%lx" gave) */
+ * (the first digit of a value above 15, as lean's "%lx" gave), then the
+ * MUI 4 tint and opacity it was read with: an edit keeps them. No frame
+ * (FST_NONE) drops them. spec holds 9 + MUI4_FRAME_MODS_LEN bytes. */
 BOOL zune_frame_intern_to_spec(const struct MUI_FrameSpec_intern *intern,
     STRPTR spec)
 {
@@ -436,6 +438,8 @@ BOOL zune_frame_intern_to_spec(const struct MUI_FrameSpec_intern *intern,
     for (v = &intern->state, i = 0; i < n; i++, v++)
         spec[i + 1] = hex[*v >= 16 ? *v >> 4 : *v];
     spec[n + 1] = 0;
+    if (intern->type != FST_NONE)
+        mui4_frame_mods(spec, intern->tint, intern->fade);
     return TRUE;
 }
 

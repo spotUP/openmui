@@ -71,6 +71,26 @@ MODS = [
     (b"", b"C", -1),
 ]
 
+# an edited frame keeps its tint and VIS: (spec, tint, fade, result)
+FRAME_MODS = [
+    (b"102211", 0x011fa6ff, 50, b"102211\xa7TI=1fa6ff VIS=50"),
+    (b"102211", 0x011fa6ff, 0, b"102211\xa7TI=1fa6ff"),
+    (b"102211", 0, 75, b"102211\xa7VIS=25"),
+    (b"102211", 0, 100, b"102211\xa7VIS=0"),
+    (b"102211", 0, 0, b"102211"),
+]
+
+# an edited image keeps the old value's modifiers only on a "5:" picture:
+# (new spec, old spec, size, result or None when it does not fit)
+IMAGE_MODS = [
+    (b"5:Pic/a.png", b"5:Pic/b.png\xa7BR=4 C=1", 64, b"5:Pic/a.png\xa7BR=4 C=1"),
+    (b"0:128", b"5:Pic/b.png\xa7BR=4 C=1", 64, b"0:128"),
+    (b"2:ff,0,0", b"\xa7BR=11", 64, b"2:ff,0,0"),
+    (b"5:Pic/a.png\xa7C=1", b"5:Pic/b.png\xa7BR=4", 64, b"5:Pic/a.png\xa7C=1"),
+    (b"5:Pic/a.png", b"5:Pic/b.png", 64, b"5:Pic/a.png"),
+    (b"5:Pic/a.png", b"5:Pic/b.png\xa7BR=4 C=1", 16, None),
+]
+
 
 def main():
     with tempfile.TemporaryDirectory() as tmp:
@@ -113,7 +133,22 @@ def main():
                 print("[ERROR] font", value, buf.value, "want", want)
                 fails += 1
 
-    total = len(GRADIENTS) + len(BAD_GRADIENTS) + len(SPECS) + len(FONTS) + len(MODS)
+        for spec, tint, fade, want in FRAME_MODS:
+            buf = ctypes.create_string_buffer(spec, 32)
+            so.mui4_frame_mods(buf, ctypes.c_ulong(tint), fade)
+            if buf.value != want:
+                print("[ERROR] frame modifiers", spec, buf.value, "want", want)
+                fails += 1
+
+        for spec, old, size, want in IMAGE_MODS:
+            buf = ctypes.create_string_buffer(size)
+            ok = so.mui4_image_mods(buf, size, spec, old)
+            if (buf.value if ok else None) != want:
+                print("[ERROR] image modifiers", spec, old, ok, buf.value, "want", want)
+                fails += 1
+
+    total = len(GRADIENTS) + len(BAD_GRADIENTS) + len(SPECS) + len(FONTS) + len(MODS) \
+        + len(FRAME_MODS) + len(IMAGE_MODS)
     print(("[OK]" if not fails else "[ERROR]"), f"{total - fails}/{total} MUI 4 values")
     return 1 if fails else 0
 

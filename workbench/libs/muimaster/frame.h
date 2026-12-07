@@ -115,6 +115,10 @@ const struct ZuneFrameGfx *zune_zframe_get_with_state(Object *obj,
 /* the thin entry of a built-in type, for its sizes (no module loaded) */
 const struct ZuneFrameGfx *zune_zframe_get_sizes(UWORD type);
 
+/* room for a spec written by zune_frame_intern_to_spec: 8 digits, the
+ * MUI 4 modifiers (MUI4_FRAME_MODS_LEN) and the 0 */
+#define ZUNE_FRAME_SPEC_SIZE 26
+
 BOOL zune_frame_intern_to_spec(const struct MUI_FrameSpec_intern *intern,
     STRPTR spec);
 
