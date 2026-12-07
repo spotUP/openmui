@@ -36,6 +36,14 @@ static ULONG be32(const UBYTE *p)
     return (ULONG)p[0] << 24 | (ULONG)p[1] << 16 | (ULONG)p[2] << 8 | p[3];
 }
 
+static void put32(UBYTE *p, ULONG v)
+{
+    p[0] = v >> 24;
+    p[1] = v >> 16;
+    p[2] = v >> 8;
+    p[3] = v;
+}
+
 /* A string value: NUL-terminated at its end and nowhere before */
 static BOOL is_string(const UBYTE *d, LONG len)
 {
@@ -55,16 +63,16 @@ static BOOL is_font(ULONG id)
         || id == MUICFG_Font_Button;
 }
 
-/* Read THEMES_DIR/<name>.prefs; NULL without it */
-static struct theme *theme_read(CONST_STRPTR name)
+/* Read THEMES_DIR<sub>/<name>.prefs; NULL without it */
+static struct theme *theme_read(CONST_STRPTR sub, CONST_STRPTR name)
 {
-    char path[sizeof(THEMES_DIR) + THEME_NAME_SIZE + 8];
+    char path[sizeof(THEMES_DIR) + 8 + THEME_NAME_SIZE + 8];
     struct theme *t = NULL;
     UBYTE *file = NULL, *p, *end, *muic = NULL;
     LONG size, muiclen = 0, count = 0;
     BPTR fh;
 
-    snprintf(path, sizeof(path), "%s/%s.prefs", THEMES_DIR, name);
+    snprintf(path, sizeof(path), "%s%s/%s.prefs", THEMES_DIR, sub, name);
     if (!(fh = Open(path, MODE_OLDFILE)))
         return NULL;
     Seek(fh, 0, OFFSET_END);
@@ -177,8 +185,9 @@ static struct theme *theme_read(CONST_STRPTR name)
     return t;
 }
 
-/* The theme cfg names, or NULL */
-static struct theme *cfg_theme(Object *cfg)
+/* The theme cfg names, or NULL; sub "" its file, THEMES_OLD its file
+ * of before MUICFG_ThemeIds */
+static struct theme *cfg_theme(Object *cfg, CONST_STRPTR sub)
 {
     char name[THEME_NAME_SIZE];
     CONST_STRPTR s = (CONST_STRPTR)DoMethod(cfg, MUIM_Dataspace_Find,
@@ -187,12 +196,13 @@ static struct theme *cfg_theme(Object *cfg)
     if (!s || !*s || strlen(s) >= sizeof(name))
         return NULL;
     strcpy(name, s);
-    return theme_read(name);
+    return theme_read(sub, name);
 }
 
-void theme_strip(Object *cfg)
+/* Take out of cfg the values equal to t's (the theme's of before
+ * MUICFG_ThemeIds); free t */
+static void strip_equal(Object *cfg, struct theme *t)
 {
-    struct theme *t = cfg_theme(cfg);
     LONG i;
 
     if (!t)
@@ -207,17 +217,51 @@ void theme_strip(Object *cfg)
     FreeVec(t);
 }
 
+void theme_strip(Object *cfg)
+{
+    const UBYTE *ids = (const UBYTE *)DoMethod(cfg, MUIM_Dataspace_Find,
+        MUICFG_ThemeIds);
+    ULONG id;
+
+    /* the values the last save laid under, whatever the theme file holds
+     * now: an updated theme's new values take their place */
+    if (ids)
+    {
+        for (; (id = be32(ids)); ids += 4)
+            DoMethod(cfg, MUIM_Dataspace_Remove, id);
+        DoMethod(cfg, MUIM_Dataspace_Remove, MUICFG_ThemeIds);
+        return;
+    }
+    /* saved before the list: the values equal to the theme file's, or
+     * to its first release's (THEMES_OLD), which it may have replaced */
+    strip_equal(cfg, cfg_theme(cfg, ""));
+    strip_equal(cfg, cfg_theme(cfg, THEMES_OLD));
+}
+
 void theme_underlay(Object *cfg)
 {
-    struct theme *t = cfg_theme(cfg);
-    LONG i;
+    struct theme *t = cfg_theme(cfg, "");
+    UBYTE *ids;
+    LONG i, n = 0;
 
+    DoMethod(cfg, MUIM_Dataspace_Remove, MUICFG_ThemeIds);
     if (!t)
         return;
-    for (i = 0; i < t->count; i++)
-        if (!DoMethod(cfg, MUIM_Dataspace_Find, t->rec[i].id))
-            DoMethod(cfg, MUIM_Dataspace_Add, (IPTR)t->rec[i].data,
-                t->rec[i].len, t->rec[i].id);
+    /* the ids laid under, 0-ended, so the next strip takes exactly these
+     * out (themes.h) */
+    if ((ids = AllocVec((t->count + 1) * 4, MEMF_ANY)))
+    {
+        for (i = 0; i < t->count; i++)
+            if (!DoMethod(cfg, MUIM_Dataspace_Find, t->rec[i].id)
+                && DoMethod(cfg, MUIM_Dataspace_Add, (IPTR)t->rec[i].data,
+                    t->rec[i].len, t->rec[i].id))
+                put32(ids + 4 * n++, t->rec[i].id);
+        put32(ids + 4 * n, 0);
+        if (n)
+            DoMethod(cfg, MUIM_Dataspace_Add, (IPTR)ids, (n + 1) * 4,
+                MUICFG_ThemeIds);
+        FreeVec(ids);
+    }
     FreeVec(t);
 }
 
