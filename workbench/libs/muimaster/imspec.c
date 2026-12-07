@@ -469,7 +469,10 @@ BOOL zune_imspec_is_position_free(const struct MUI_ImageSpec_intern *spec)
 BOOL zune_imspec_fill_pen(const struct MUI_ImageSpec_intern *spec,
     struct MUI_RenderInfo *mri, LONG *pen)
 {
-    if (!spec || spec->type != IST_COLOR)
+    /* a direct-colour fill has no pen to RectFill with: the callers'
+     * general path draws it through zune_penspec_drawdirect */
+    if (!spec || spec->type != IST_COLOR
+        || zune_penspec_is_direct(&spec->u.penspec, mri))
         return FALSE;
     *pen = zune_penspec_pen(&spec->u.penspec, mri);
     return TRUE;

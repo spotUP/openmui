@@ -283,6 +283,17 @@ BOOL zune_penspec_cleanup(struct MUI_PenSpec_intern *psi)
     return TRUE;
 }
 
+/* An RGB spec on a 15+ bit screen fills in its exact colour
+ * (FillPixelArray) instead of with its pen: with no free palette entry
+ * ObtainBestPen shares the nearest one, which flattened distinct light
+ * backgrounds into one colour. Palette screens keep the pen. */
+BOOL zune_penspec_is_direct(const struct MUI_PenSpec_intern *psi,
+    const struct MUI_RenderInfo *mri)
+{
+    return psi && mri && psi->p_type == PST_RGB && CyberGfxBase
+        && (mri->mri_Flags & MUIMRI_TRUECOLOR);
+}
+
 void zune_penspec_drawdirect(struct MUI_PenSpec_intern *psi,
     struct RastPort *rp, struct MUI_RenderInfo *mri, LONG left, LONG top,
     LONG right, LONG bottom)
@@ -294,6 +305,15 @@ void zune_penspec_drawdirect(struct MUI_PenSpec_intern *psi,
     {
         D(bug("drawing with 0x%p, pen=%ld, at %ld, %ld => %ld, %ld\n",
                 psi, psi->p_pen, left, top, right, bottom));
+    }
+    if (zune_penspec_is_direct(psi, mri))
+    {
+        if (right >= left && bottom >= top)
+            FillPixelArray(rp, left, top, right - left + 1, bottom - top + 1,
+                ((psi->p_rgb.red >> 8) & 0xff0000)
+                | ((psi->p_rgb.green >> 16) & 0xff00)
+                | (psi->p_rgb.blue >> 24));
+        return;
     }
     {
         ULONG pen = zune_penspec_pen(psi, mri);

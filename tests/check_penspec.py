@@ -74,6 +74,59 @@ def check(path):
     print(f'{path.name}: {cases} bounded compact/expanded RGB parser cases passed')
 
 
+# Truecolor fill: render info and RGB background layouts (m68k, 2-byte
+# alignment). mri_Flags follows six pointers; MUIMRI_TRUECOLOR is bit 1.
+MRI, RP, SPEC, GFX, CGX = 0x71000, 0x72000, 0x73000, 0x74000, 0x75000
+MRI_FLAGS, TRUECOLOR = 24, 1 << 1
+IST_COLOR, SPEC_PEN = 2, 6       # ImageSpec: type LONG, bright BYTE, union
+PEN, RGB_AT, SHARED_PEN = 8, 14, 5
+
+
+def check_truecolor_fill(path):
+    """Light theme backgrounds on a 24-bit screen without free pens drew
+    in the one shared nearest pen: an RGB fill must use its exact colour
+    there, and keep its pen on palette screens."""
+    h = Harness(path)
+    calls = []
+    try:
+        h.mem.w32(h.symbols['_GfxBase'], GFX)
+        h.mem.w32(h.symbols['_CyberGfxBase'], CGX)
+        h.trap(GFX - 342, lambda: calls.append(('SetAPen', h.cpu.r_reg(0))))
+        h.trap(GFX - 306, lambda: calls.append(('RectFill',) + tuple(
+            h.cpu.r_reg(i) & 0xffff for i in range(4))))
+        h.trap(CGX - 150, lambda: calls.append(('FillPixelArray',) + tuple(
+            h.cpu.r_reg(i) & 0xffff for i in range(4)) + (h.cpu.r_reg(4),)))
+        h.mem.w32(SPEC, IST_COLOR)
+        psi = SPEC + SPEC_PEN
+        h.mem.w32(psi, RGB)
+        h.mem.w32(psi + PEN, SHARED_PEN)
+        for i, c in enumerate((0xf4f4f4f4, 0xf4f4f4f4, 0xf6f6f6f6)):
+            h.mem.w32(psi + RGB_AT + 4 * i, c)
+        out = 0x76000
+        for flags, expected in (
+                (TRUECOLOR, [('FillPixelArray', 10, 20, 31, 11, 0xf4f4f6)]),
+                (0, [('SetAPen', SHARED_PEN), ('RectFill', 10, 20, 40, 30)])):
+            h.mem.w32(MRI + MRI_FLAGS, flags)
+            calls.clear()
+            h.call('zune_penspec_drawdirect', psi, RP, MRI, 10, 20, 40, 30)
+            assert calls == expected, (flags, calls)
+            # the RectFill fast paths take no pen for a direct fill
+            h.mem.w32(out, 0xdeadbeef)
+            got = h.call('zune_imspec_fill_pen', SPEC, MRI, out) & 0xffff
+            assert bool(got) == (not flags), (flags, got)
+            assert h.mem.r32(out) == (0xdeadbeef if flags else SHARED_PEN)
+        # no cybergraphics.library: the pen, as before
+        h.mem.w32(h.symbols['_CyberGfxBase'], 0)
+        h.mem.w32(MRI + MRI_FLAGS, TRUECOLOR)
+        calls.clear()
+        h.call('zune_penspec_drawdirect', psi, RP, MRI, 10, 20, 40, 30)
+        assert calls[-1] == ('RectFill', 10, 20, 40, 30), calls
+    finally:
+        h.machine.cleanup()
+    print(f'{path.name}: truecolor RGB fill draws exact colour, palette keeps pen')
+
+
 if __name__ == '__main__':
     for name in sys.argv[1:]:
         check(Path(name))
+        check_truecolor_fill(Path(name))

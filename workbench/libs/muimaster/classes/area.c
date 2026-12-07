@@ -2755,9 +2755,7 @@ static __attribute__((noinline)) void area_draw_plain(Object *obj,
         bg = AREA_SELBACK(data);
     pen = -1;
     if (bg) {
-        if (bg->type == IST_COLOR)
-            pen = zune_penspec_pen(&bg->u.penspec, mri);
-        else
+        if (!zune_imspec_fill_pen(bg, mri, &pen))
             zune_imspec_draw_at(bg, mri, x, y, w, h, x, y, 0,
                 PATTERN_ORIGIN_X(obj), PATTERN_ORIGIN_Y(obj));
     } else if (mri->mri_BgFresh && area_on_fresh_window(obj, data)) {

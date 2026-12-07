@@ -59,6 +59,10 @@ LONG zune_obtain_rgb_pen(struct MUI_RenderInfo *mri, ULONG rgb);
 /* The 0xRRGGBB of a screen pen */
 ULONG zune_pen_rgb(struct MUI_RenderInfo *mri, ULONG pen);
 
+/* TRUE when zune_penspec_drawdirect fills psi in its exact RGB colour,
+ * not with its pen (an RGB spec on a truecolor screen) */
+BOOL zune_penspec_is_direct(const struct MUI_PenSpec_intern *psi,
+    const struct MUI_RenderInfo *mri);
 void zune_penspec_drawdirect(struct MUI_PenSpec_intern *psi,
     struct RastPort *rp, struct MUI_RenderInfo *mri, LONG left, LONG top,
     LONG right, LONG bottom);
