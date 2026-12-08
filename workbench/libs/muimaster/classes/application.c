@@ -1234,7 +1234,19 @@ static __attribute__((noinline)) void Application_SetupConfigNotify(
         data->app_CfgNotifyName = NULL;
         ZuneDeleteSharedPort(data->app_CfgNotifyPort);
         data->app_CfgNotifyPort = NULL;
+        return;
     }
+
+    /* The global settings (the settings program's Use or Save, a theme
+     * picked) reach a running application the same way; settings of its
+     * own still win, as at start. A NULL nr_Name marks no notification. */
+    memset(&data->app_GlobalNotifyRequest, 0, sizeof(struct NotifyRequest));
+    data->app_GlobalNotifyRequest.nr_Name = (STRPTR)"ENV:OpenMUI/global.prefs";
+    data->app_GlobalNotifyRequest.nr_Flags = NRF_SEND_MESSAGE;
+    data->app_GlobalNotifyRequest.nr_stuff.nr_Msg.nr_Port =
+        data->app_CfgNotifyPort;
+    if (!StartNotify(&data->app_GlobalNotifyRequest))
+        data->app_GlobalNotifyRequest.nr_Name = NULL;
 }
 
 /* The prefs file notification and the Configdata's public screen file
@@ -1854,6 +1866,8 @@ static IPTR Application__OM_DISPOSE(struct IClass *cl, Object *obj,
     if (data->app_CfgNotifyPort)
     {
         EndNotify(&data->app_CfgNotifyRequest);
+        if (data->app_GlobalNotifyRequest.nr_Name)
+            EndNotify(&data->app_GlobalNotifyRequest);
         ZuneDeleteSharedPort(data->app_CfgNotifyPort);
     }
     FreeVec(data->app_CfgNotifyName);
@@ -2513,8 +2527,8 @@ static __attribute__((noinline)) void app_other_ports(struct IClass *cl,
             ReplyMsg(m);
         }
 
-    /* the settings file was written (the settings program): a new
-     * Configdata from it */
+    /* the settings file or global.prefs was written (the settings
+     * program): a new Configdata from them */
     if (APP_PORT_SIGNALLED(data->app_CfgNotifyPort, signal)
         && app_drain(data->app_CfgNotifyPort))
         Application_ReloadConfigdata(cl, obj);
@@ -3577,23 +3591,58 @@ static struct List *Application__CloseWindows(struct IClass *cl, Object *obj)
     if (windows)
         NewList(windows);
 
-    cstate = (Object *) children->mlh_Head;
-    while ((child = NextObject(&cstate)))
+    /* Closing a window can take other windows out of the application and
+     * dispose them (a Popobject removes its popup window when the window
+     * holding it closes), among them the node NextObject() already stepped
+     * to. So each close ends the walk and the next one starts at the head
+     * again; closed windows are skipped, so this ends. */
+    for (;;)
     {
-        if (XGET(child, MUIA_Window_Open))
+        children = app_windows(data);
+        if (!children)
+            break;
+        cstate = (Object *) children->mlh_Head;
+        while ((child = NextObject(&cstate)))
         {
-            if (windows)
-            {
-                struct Node *n = AllocVec(sizeof(struct Node), MEMF_CLEAR);
+            if (XGET(child, MUIA_Window_Open))
+                break;
+        }
+        if (!child)
+            break;
 
-                if (n)
+        if (windows)
+        {
+            struct Node *n = AllocVec(sizeof(struct Node), MEMF_CLEAR);
+
+            if (n)
+            {
+                n->ln_Name = (STRPTR)child;
+                AddTail(windows, n);
+            }
+        }
+        D(bug("[MUI:App] %s: closing window %p\n", __func__, child));
+        set(child, MUIA_Window_Open, FALSE);
+
+        /* a window that refuses to close would be found again forever;
+         * it is still a member if it is still the one found */
+        children = app_windows(data);
+        if (!children)
+            break;
+        cstate = (Object *) children->mlh_Head;
+        {
+            Object *again;
+            BOOL stuck = FALSE;
+
+            while ((again = NextObject(&cstate)))
+            {
+                if (again == child)
                 {
-                    n->ln_Name = (STRPTR)child;
-                    AddTail(windows, n);
+                    stuck = XGET(child, MUIA_Window_Open) ? TRUE : FALSE;
+                    break;
                 }
             }
-            D(bug("[MUI:App] %s: closing window %p\n", __func__, child));
-            set(child, MUIA_Window_Open, FALSE);
+            if (stuck)
+                break;
         }
     }
     return windows;
