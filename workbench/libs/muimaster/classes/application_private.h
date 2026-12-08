@@ -87,6 +87,7 @@ struct MUI_ApplicationData
     struct MsgPort          *app_CfgNotifyPort;   /* notification of changes to the prefs file */
     struct NotifyRequest    app_CfgNotifyRequest;
     STRPTR                  app_CfgNotifyName;
+    struct NotifyRequest    app_GlobalNotifyRequest; /* ENV:OpenMUI/global.prefs, same port */
     BOOL                    app_NotifyStarted;  /* file notifications set up */
     struct DateStamp        app_Created;        /* prefs older than this were read */
     APTR                    app_SpareStack;     /* see zune_deep_call() */
