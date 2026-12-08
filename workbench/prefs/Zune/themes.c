@@ -230,10 +230,12 @@ void theme_strip(Object *cfg)
         for (; (id = be32(ids)); ids += 4)
             DoMethod(cfg, MUIM_Dataspace_Remove, id);
         DoMethod(cfg, MUIM_Dataspace_Remove, MUICFG_ThemeIds);
-        return;
     }
-    /* saved before the list: the values equal to the theme file's, or
-     * to its first release's (THEMES_OLD), which it may have replaced */
+    /* and, list or not, the values equal to the theme file's, or to its
+     * first release's (THEMES_OLD), which it may have replaced: a theme
+     * value the pages hold (settings saved before the list, or a copy of
+     * the theme file) is the theme's, not the user's. Kept, the pages
+     * would save it under the next theme, or under none */
     strip_equal(cfg, cfg_theme(cfg, ""));
     strip_equal(cfg, cfg_theme(cfg, THEMES_OLD));
 }
