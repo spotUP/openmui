@@ -27,6 +27,7 @@
 #include "prefs.h"
 #include "imspec.h"
 #include "modules.h"
+#include "mui4spec.h"
 #include "classes/configdata_private.h"
 
 extern struct Library *MUIMasterBase;
@@ -63,6 +64,8 @@ struct MUI_ConfigdataData
     struct ZunePrefsNew        *prefs;     /* own, cfg_shared or glob's */
     struct cfg_global          *glob;      /* the shared global settings */
     UBYTE                       loaded;    /* a settings file read at creation */
+    UBYTE                       cd_Mui4Draw; /* a MUI 4 item (0x519-0x533) is set:
+                                            * the draw sites call the module */
     UBYTE                       direct;    /* OM_NEW's reads: the lock is held */
     UBYTE                       unshared;  /* glob's records are not looked at
                                             * (CFG_LOADING: being read) */
@@ -183,6 +186,17 @@ static void init_imspecs(struct IClass *cl, Object *obj,
             imspec = img->defspec;
 /*          D(bug("init_imspecs: %ld %lx %s ...\n", img->muiv, img->cfgid, imspec)); */
         data->prefs->imagespecs[img->muiv] = imspec;
+        /* the MUI 4 brightness replaces the default background only, the
+         * centring (bit 7) goes with any picture */
+        if (img->muiv <= MUII_ListBack)
+        {
+            ULONG *mod = cfg_get(cl, obj,
+                MUICFG_BackgroundMod_Window + img->muiv);
+
+            if (mod)
+                data->prefs->background_mod[img->muiv] = AROS_BE2LONG(*mod)
+                    & (imspec == img->defspec ? 0xff : 0x80);
+        }
         if (!data->prefs->imagespecs[img->muiv])
         {
 /*              D(bug("*** init_imspecs: null imagespec %ld\n", img->muiv)); */
@@ -230,15 +244,30 @@ static void init_framespecs(struct IClass *cl, Object *obj,
     {
         CONST_STRPTR framespec;
         const struct spec_cfg *fcfg = DefFramespecValues + i;
+        struct MUI_FrameSpec_intern *frame =
+            &data->prefs->frames[fcfg->muiv];
 
         framespec = cfg_get(cl, obj, fcfg->cfgid);
         /* A spec this parser rejects (a MUI 4 picture frame
          * ":02264:x/Button.png") would leave the cleared prefs at type 0,
          * no frame at all: draw the default frame instead. */
-        if (!framespec || !zune_frame_spec_to_intern(framespec,
-            &data->prefs->frames[fcfg->muiv]))
-            zune_frame_spec_to_intern(fcfg->defspec,
-                &data->prefs->frames[fcfg->muiv]);
+        if (!framespec || !zune_frame_spec_to_intern(framespec, frame))
+            zune_frame_spec_to_intern(fcfg->defspec, frame);
+        /* the MUI 4 tint as its own item; settings of before the items
+         * have it in the frame spec itself */
+        if (fcfg->cfgid >= MUICFG_Frame_Button
+            && fcfg->cfgid <= MUICFG_Frame_Slider
+            && !frame->tint && !frame->fade
+            && (framespec = cfg_get(cl, obj, MUICFG_FrameTint_Button
+                + fcfg->cfgid - MUICFG_Frame_Button)))
+        {
+            unsigned long tint = 0;
+            int fade = 0;
+
+            mui4_frame_item(framespec, &tint, &fade);
+            frame->tint = tint;
+            frame->fade = fade;
+        }
     }
 }
 
@@ -570,6 +599,9 @@ static void Configdata_StoreString(struct MUI_ConfigdataData *data,
 
     if (!cfg_own(data))
         return;
+    if (id >= MUICFG_FontPen_Normal && id <= MUICFG_FrameTint_Slider
+        && val && *val)
+        data->cd_Mui4Draw = data->prefs->mui4_draw = TRUE;
 
     /* the 16 custom frames: consecutive ids and fields */
     if (id >= MUICFG_CustomFrame_1 && id <= MUICFG_CustomFrame_16)
@@ -803,6 +835,27 @@ static __attribute__((noinline)) BOOL cfg_load(struct IClass *cl,
     return data->loaded = loaded;
 }
 
+/* A MUI 4 item (0x519-0x533) with a value other than its default ("",
+ * 0); the gaps between the three blocks are not looked up */
+static __attribute__((noinline)) BOOL cfg_mui4(struct IClass *cl,
+    Object *obj)
+{
+    ULONG id;
+    APTR v;
+
+    for (id = MUICFG_FontPen_Normal; id <= MUICFG_BackgroundMod_List; id++)
+    {
+        if (id == MUICFG_FrameTint_Slider + 1)
+            id = MUICFG_BackgroundMod_Window;
+        else if (id == MUICFG_FontPen_Big + 1)
+            id = MUICFG_FrameTint_Button;
+        if ((v = cfg_get(cl, obj, id)) && (id >= MUICFG_BackgroundMod_Window
+            ? *(ULONG *)v != 0 : *(UBYTE *)v != 0))
+            return TRUE;
+    }
+    return FALSE;
+}
+
 /* data->prefs from the dataspace and the defaults; without a file read,
  * the shared defaults from then on. Out of line: OM_NEW's frame. */
 static __attribute__((noinline)) void cfg_build(struct IClass *cl,
@@ -847,6 +900,11 @@ static __attribute__((noinline)) void cfg_build(struct IClass *cl,
             *(ULONG *)target = value;
     }
     data->prefs->register_look = REGISTER_LOOK_TRADITIONAL;
+
+    /* any MUI 4 item set (only themes converted by the preferences
+     * program have them): one miss per id for MUI 3 settings */
+    data->cd_Mui4Draw = cfg_mui4(cl, obj);
+    data->prefs->mui4_draw = data->cd_Mui4Draw;
 
     /*---------- CustomFrames ----------*/
     /* consecutive ids and fields */
@@ -932,7 +990,10 @@ IPTR Configdata__OM_NEW(struct IClass *cl, Object *obj, struct opSet *msg)
     if (!cfg_load(cl, obj, data) && (data->prefs = cfg_shared))
         return (IPTR) obj;
     if (data->prefs)    /* the shared global settings', or over them */
+    {
+        data->cd_Mui4Draw = data->prefs->mui4_draw;
         return (IPTR) obj;
+    }
     if (!(data->prefs = AllocMem(sizeof(*data->prefs), MEMF_CLEAR)))
     {
         CoerceMethod(cl, obj, OM_DISPOSE);

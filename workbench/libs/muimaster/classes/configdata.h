@@ -169,6 +169,28 @@
 #define MUICFG_Theme                    0x516   /* string, "" (def): the theme the preferences program laid under the global settings; the library never reads it; OpenMUI's own id */
 #define MUICFG_Background_Hover         0x517   /* imspec, "" (def): no hover; buttons under the pointer (window title module); OpenMUI's own id */
 #define MUICFG_ThemeIds                 0x518   /* ULONGs, 0-ended: the ids of the values the preferences program laid under from MUICFG_Theme; the library never reads it; OpenMUI's own id */
+#define MUICFG_FontPen_Normal           0x519   /* penspec, "" (def) = none: MUI 4 text colour of MUICFG_Font_Normal (mui4conv.c); OpenMUI's own id */
+#define MUICFG_FontPen_List             0x51a   /* penspec, "" (def) = none: MUI 4 text colour of MUICFG_Font_List (mui4conv.c); OpenMUI's own id */
+#define MUICFG_FontPen_Tiny             0x51b   /* penspec, "" (def) = none: MUI 4 text colour of MUICFG_Font_Tiny (mui4conv.c); OpenMUI's own id */
+#define MUICFG_FontPen_Fixed            0x51c   /* penspec, "" (def) = none: MUI 4 text colour of MUICFG_Font_Fixed (mui4conv.c); OpenMUI's own id */
+#define MUICFG_FontPen_Title            0x51d   /* penspec, "" (def) = none: MUI 4 text colour of MUICFG_Font_Title (mui4conv.c); OpenMUI's own id */
+#define MUICFG_FontPen_Big              0x51e   /* penspec, "" (def) = none: MUI 4 text colour of MUICFG_Font_Big (mui4conv.c); OpenMUI's own id */
+#define MUICFG_FrameTint_Button         0x520   /* string "<penspec>[/<opacity 0-100>]", "" (def) = none: MUI 4 tint of MUICFG_Frame_Button; OpenMUI's own id */
+#define MUICFG_FrameTint_ImageButton    0x521   /* string "<penspec>[/<opacity 0-100>]", "" (def) = none: MUI 4 tint of MUICFG_Frame_ImageButton; OpenMUI's own id */
+#define MUICFG_FrameTint_Text           0x522   /* string "<penspec>[/<opacity 0-100>]", "" (def) = none: MUI 4 tint of MUICFG_Frame_Text; OpenMUI's own id */
+#define MUICFG_FrameTint_String         0x523   /* string "<penspec>[/<opacity 0-100>]", "" (def) = none: MUI 4 tint of MUICFG_Frame_String; OpenMUI's own id */
+#define MUICFG_FrameTint_ReadList       0x524   /* string "<penspec>[/<opacity 0-100>]", "" (def) = none: MUI 4 tint of MUICFG_Frame_ReadList; OpenMUI's own id */
+#define MUICFG_FrameTint_InputList      0x525   /* string "<penspec>[/<opacity 0-100>]", "" (def) = none: MUI 4 tint of MUICFG_Frame_InputList; OpenMUI's own id */
+#define MUICFG_FrameTint_Prop           0x526   /* string "<penspec>[/<opacity 0-100>]", "" (def) = none: MUI 4 tint of MUICFG_Frame_Prop; OpenMUI's own id */
+#define MUICFG_FrameTint_Gauge          0x527   /* string "<penspec>[/<opacity 0-100>]", "" (def) = none: MUI 4 tint of MUICFG_Frame_Gauge; OpenMUI's own id */
+#define MUICFG_FrameTint_Group          0x528   /* string "<penspec>[/<opacity 0-100>]", "" (def) = none: MUI 4 tint of MUICFG_Frame_Group; OpenMUI's own id */
+#define MUICFG_FrameTint_PopUp          0x529   /* string "<penspec>[/<opacity 0-100>]", "" (def) = none: MUI 4 tint of MUICFG_Frame_PopUp; OpenMUI's own id */
+#define MUICFG_FrameTint_Virtual        0x52a   /* string "<penspec>[/<opacity 0-100>]", "" (def) = none: MUI 4 tint of MUICFG_Frame_Virtual; OpenMUI's own id */
+#define MUICFG_FrameTint_Slider         0x52b   /* string "<penspec>[/<opacity 0-100>]", "" (def) = none: MUI 4 tint of MUICFG_Frame_Slider; OpenMUI's own id */
+#define MUICFG_BackgroundMod_Window     0x530   /* ULONG, bits 0-6 brightness, bit 7 centred picture, 0 (def) = none: MUI 4 modifiers of MUICFG_Background_Window; OpenMUI's own id */
+#define MUICFG_BackgroundMod_Requester  0x531   /* ULONG, bits 0-6 brightness, bit 7 centred picture, 0 (def) = none: MUI 4 modifiers of MUICFG_Background_Requester; OpenMUI's own id */
+#define MUICFG_BackgroundMod_Button     0x532   /* ULONG, bits 0-6 brightness, bit 7 centred picture, 0 (def) = none: MUI 4 modifiers of MUICFG_Background_Button; OpenMUI's own id */
+#define MUICFG_BackgroundMod_List       0x533   /* ULONG, bits 0-6 brightness, bit 7 centred picture, 0 (def) = none: MUI 4 modifiers of MUICFG_Background_List; OpenMUI's own id */
 
 #define MUICFG_CustomFrame_1            0x600
 #define MUICFG_CustomFrame_2            0x601

@@ -12,7 +12,7 @@ use follow MUI 3.8.
 > 4 and 5 were studied black-box only: their behaviour was measured and their
 > public documentation read; their code was never read, disassembled or copied.
 
-**Version 1.1b4.** All figures in this document come from
+**Version 1.1b5.** All figures in this document come from
 cycle-exact emulation (FS-UAE) of an A1200 and an A600. They have not been
 measured on a real Amiga.
 
@@ -140,7 +140,7 @@ behaviour):
 - **Bundled MUI classes** with their preference pages: NList, NListtree,
   TextEditor, BetterString, TheBar, Busy, Listtree and others.
 - **OpenMUI Extras**, a separate archive with its own installer: Spot's
-  [UP-MCC](https://github.com/spotUP/selecta) 1.0 (eleven flat-look classes,
+  [UP-MCC](https://github.com/spotUP/up-mcc) 4.0 (eleven flat-look classes,
   `up-mcc.library`, the Inter font, Dark and Light themes; MIT) and the Up
   Rough Dark and Light themes for the preferences program.
 - **Installer** that leaves a real MUI alone, keeps every file it replaces and

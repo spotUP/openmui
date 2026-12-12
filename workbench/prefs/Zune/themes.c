@@ -63,6 +63,42 @@ static BOOL is_font(ULONG id)
         || id == MUICFG_Font_Button;
 }
 
+/* The MUI 4 modifiers of a font, frame or background value s (id) as
+ * their own record (configdata.h 0x519-0x533) in t, its data at d; the
+ * data's next free byte. Picture frames keep theirs in the custom frame
+ * (mui4_frame). */
+static UBYTE *theme_mods(struct theme *t, ULONG id, const char *s, UBYTE *d)
+{
+    struct theme_rec *r = &t->rec[t->count];
+    ULONG m;
+
+    if (id >= MUICFG_Font_Normal && id <= MUICFG_Font_Big)
+    {
+        r->id = MUICFG_FontPen_Normal + id - MUICFG_Font_Normal;
+        r->len = mui4_mod_string(s, 1, (char *)d, 256);
+    }
+    else if (id >= MUICFG_Frame_Button && id <= MUICFG_Frame_Slider)
+    {
+        r->id = MUICFG_FrameTint_Button + id - MUICFG_Frame_Button;
+        r->len = mui4_mod_string(s, 0, (char *)d, 256);
+    }
+    else if (id >= MUICFG_Background_Window && id <= MUICFG_Background_List
+        && (m = mui4_background_mod(s)))
+    {
+        r->id = MUICFG_BackgroundMod_Window + id - MUICFG_Background_Window;
+        r->len = 4;
+        d[0] = d[1] = d[2] = 0;     /* ULONG, big-endian as in the file */
+        d[3] = m;
+    }
+    else
+        return d;
+    if (!r->len)
+        return d;
+    r->data = d;
+    t->count++;
+    return d + ((r->len + 3) & ~3);
+}
+
 /* Read THEMES_DIR<sub>/<name>.prefs; NULL without it */
 static struct theme *theme_read(CONST_STRPTR sub, CONST_STRPTR name)
 {
@@ -106,15 +142,16 @@ static struct theme *theme_read(CONST_STRPTR sub, CONST_STRPTR name)
         }
 
     /* records: id, length, data; at most 256 bytes more each converted,
-     * and up to 16 more: the custom frames of its picture frames */
+     * up to 16 more: the custom frames of its picture frames, and one
+     * more per record: its MUI 4 modifiers as an item (theme_mods) */
     end = muic + muiclen;
     for (p = muic; muic && p + 8 <= end && p + 8 + (LONG)be32(p + 4) <= end;
         p += 8 + be32(p + 4))
         count++;
-    if (count && (t = AllocVec(sizeof(*t) + (count + 16)
+    if (count && (t = AllocVec(sizeof(*t) + (2 * count + 16)
         * (sizeof(t->rec[0]) + 4 + 256) + muiclen, MEMF_ANY)))
     {
-        UBYTE *d = (UBYTE *)&t->rec[count + 16];
+        UBYTE *d = (UBYTE *)&t->rec[2 * count + 16];
         /* the pictures of its picture frames, each a custom frame from
          * the last (16) down: a user's own custom frames, if any, are
          * likely the first ones */
@@ -162,9 +199,22 @@ static struct theme *theme_read(CONST_STRPTR sub, CONST_STRPTR name)
             }
             else if (is_string(p + 8, len))
             {
+                d = theme_mods(t, id, (char *)p + 8, d);
+                r = &t->rec[t->count];
+                r->id = id;
+                r->data = d;
                 if (!(r->len = mui4_convert((char *)p + 8, is_font(id),
                     (char *)d, 256 + len)))
                     continue;
+                /* a picture of a background without a modifier item (the
+                 * slider track) keeps them in the value, where the library
+                 * reads the centring */
+                if (d[0] == '5' && d[1] == ':' && !is_font(id)
+                    && (id < MUICFG_Background_Window
+                        || id > MUICFG_Background_List)
+                    && strchr((char *)p + 8, (char)MUI4_MOD))
+                    r->len = strlen(strcat((char *)d,
+                        strchr((char *)p + 8, (char)MUI4_MOD))) + 1;
             }
             else
             {

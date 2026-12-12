@@ -199,6 +199,23 @@ int mui4_mod_value(const char *s, const char *key, long *val, int hex)
     return 0;
 }
 
+/* A frame tint item of the settings, "rRRGGBB[/VIS]" or "/VIS": sets
+ * *tint to 0x1RRGGBB and *fade to 100 - VIS, each only when it is there */
+void mui4_frame_item(const char *s, unsigned long *tint, int *fade)
+{
+    const char *p = strchr(s, '/');
+    int v = 0;
+
+    if (s[0] == 'r' && is_hex6(s + 1))
+        *tint = 0x1000000 | hex6val(s + 1);
+    if (p && p[1])
+    {
+        while (*++p >= '0' && *p <= '9' && v < 100)
+            v = v * 10 + (*p - '0');
+        *fade = v >= 100 ? 0 : 100 - v;
+    }
+}
+
 /* pct percent of colour a over colour b, both 0xRRGGBB */
 unsigned long mui4_blend(unsigned long a, unsigned long b, int pct)
 {

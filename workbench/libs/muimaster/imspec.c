@@ -351,6 +351,7 @@ struct MUI_ImageSpec_intern *zune_imspec_setup(IPTR s,
 {
     struct MUI_ImageSpec_intern *spec;
     LONG img = -1;
+    UBYTE mod = 0;
 
     if (!mri)
         return NULL;
@@ -372,9 +373,20 @@ struct MUI_ImageSpec_intern *zune_imspec_setup(IPTR s,
         if (!desc || desc[0] == '6')
             return NULL;
         s = (IPTR)desc;
+        if (img <= (LONG)MUII_ListBack)
+            mod = prefs->background_mod[img];
     }
-    if (!(spec = zune_image_spec_to_structure(s)))
+    if (mod & 0x7f)
+    {
+        if ((spec = spec_new(IST_COLOR, NULL)))
+            spec->bright = mod & 0x7f;
+    }
+    else
+        spec = zune_image_spec_to_structure(s);
+    if (!spec)
         return NULL;
+    if ((mod & 0x80) && spec->type == IST_BITMAP)
+        spec->u.bitmap.centre = TRUE;
     switch (spec->type)
     {
     case IST_COLOR:

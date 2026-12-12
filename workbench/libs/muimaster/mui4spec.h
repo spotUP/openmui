@@ -26,6 +26,10 @@ int mui4_gradient(const char *s, unsigned long *angle,
  * name ("/-2/cace6e6", "/c88b2d3") becomes "" (unset). */
 void mui4_font_cut(char *name);
 
+/* a frame tint item, "rRRGGBB[/VIS]" or "/VIS", to tint and fade as
+ * struct MUI_FrameSpec_intern holds them (configdata.h, 0x520-0x52b) */
+void mui4_frame_item(const char *s, unsigned long *tint, int *fade);
+
 /* Value of the MUI 4 modifier key ("C" in "\xa7BR=4 C=1") in the modifier
  * text mods (from the first \xa7 on); -1 when the key is absent. */
 int mui4_mod_int(const char *mods, const char *key);

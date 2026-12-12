@@ -7,8 +7,8 @@ This software is based in part on the work of the FreeType Team.
 
 This software is based in part on the work of Catharon Productions, Inc.
 
-UP-MCC 1.0 (the UP- MUI classes, up-mcc.library and its themes) is the work
-of Spot (spotUP), https://github.com/spotUP/selecta, MIT License. It includes
+UP-MCC 4.0 (the UP- MUI classes, up-mcc.library and its themes) is the work
+of Spot (spotUP), https://github.com/spotUP/up-mcc, MIT License. It includes
 the Lucide icons (ISC License, Copyright (c) 2026 Lucide Icons and
 Contributors) and the Inter font (SIL Open Font License 1.1, Copyright (c)
 2016 The Inter Project Authors, https://github.com/rsms/inter).

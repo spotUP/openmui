@@ -5,6 +5,7 @@
 
 #include <string.h>
 #include <stdio.h>
+#include <stdlib.h>
 
 #include "mui4conv.h"
 
@@ -163,50 +164,14 @@ static int is_mod_field(const char *f)
     return f[0] >= 'a' && f[0] <= 'z' && (f[1] == 0 || f[1] == '/');
 }
 
-/* The MUI 4 modifiers after the 0xa7 byte at mods that the library
- * draws (frames: tint TI, opacity VIS; backgrounds: a bare BR, C=1 for a
- * centred picture), appended to out as "\xa7TI=1fa6ff VIS=50"; others
- * (SC, ...) are dropped. 0 if out has no room. */
-static int keep_mods(const char *mods, char *out, int outsize)
-{
-    static const char *const keys[] = { "TI=", "VIS=", "BR=", "C=" };
-    int o = (int)strlen(out), first = 1, n, k;
-
-    while (*mods && *mods != '\n')
-    {
-        if (*mods == ' ' || (unsigned char)*mods == MUI4_MOD)
-        {
-            mods++;
-            continue;
-        }
-        for (n = 0; mods[n] && mods[n] != ' ' && mods[n] != '\n'
-            && (unsigned char)mods[n] != MUI4_MOD; n++)
-            ;
-        for (k = 0; k < 4 && strncmp(mods, keys[k], strlen(keys[k])); k++)
-            ;
-        if (k < 4)
-        {
-            if (o + 1 + n >= outsize)
-                return 0;
-            out[o++] = first ? (char)MUI4_MOD : ' ';
-            memcpy(out + o, mods, n);
-            o += n;
-            out[o] = 0;
-            first = 0;
-        }
-        mods += n;
-    }
-    return 1;
-}
-
 int mui4_convert(const char *s, int font, char *out, int outsize)
 {
     int n = 0;
-    char *slash, colour[9] = "";
+    char *slash;
 
     while (s[n] && (unsigned char)s[n] != MUI4_MOD)
         n++;
-    if (n >= outsize)
+    if (!n || n >= outsize)
         return 0;
     memcpy(out, s, n);
     out[n] = 0;
@@ -222,28 +187,82 @@ int mui4_convert(const char *s, int font, char *out, int outsize)
     }
     if (font)
     {
-        if (!n)
-            return 0;
-        /* the text colour "/cRRGGBB" stays (the library draws it); the
-         * shadow colour and styles go */
         while ((slash = strrchr(out, '/')) && is_mod_field(slash + 1))
-        {
-            if (slash[1] == 'c' && !colour[0])
-                memcpy(colour, slash, 8);
             *slash = 0;
-        }
-        /* no font name ("/-2": the screen font two smaller) and no
-         * colour: unset */
-        if ((!out[0] || out[0] == '/') && !colour[0])
+        /* no font name ("/-2": the screen font two smaller): unset */
+        if (!out[0] || out[0] == '/')
             return 0;
-        strcat(out, colour);
-        return (int)strlen(out) + 1;
     }
-    if (s[n] && !keep_mods(s + n, out, outsize))
-        return 0;
-    /* nothing kept, or a bare modifier other than BR (the library draws
-     * that as the default): the setting's default applies */
-    if (!out[0] || (!n && !strstr(out, "BR=")))
-        return 0;
     return (int)strlen(out) + 1;
+}
+
+/* The value of modifier key ("TI=") after the 0xa7 byte in s, or NULL */
+static const char *mod(const char *s, const char *key)
+{
+    int n = (int)strlen(key);
+
+    if (!(s = strchr(s, MUI4_MOD)))
+        return NULL;
+    while (*s && *s != '\n')
+    {
+        if (!strncmp(++s, key, n))
+            return s + n;
+        while (*s && *s != ' ' && *s != '\n' && (unsigned char)*s != MUI4_MOD)
+            s++;
+    }
+    return NULL;
+}
+
+/* six hex digits at s, as a compact penspec "rRRGGBB" into out */
+static int rgb_pen(const char *s, char *out)
+{
+    int i;
+
+    for (i = 0; i < 6; i++)
+        if (hexval(s[i]) < 0)
+            return 0;
+    out[0] = 'r';
+    memcpy(out + 1, s, 6);
+    out[7] = 0;
+    return 1;
+}
+
+int mui4_mod_string(const char *s, int font, char *out, int outsize)
+{
+    const char *v, *slash;
+    int vis;
+
+    if (outsize < 16)
+        return 0;
+    out[0] = 0;
+    if (font)
+    {
+        /* the colour field "/cRRGGBB" among the fields after the size */
+        for (slash = strchr(s, '/'); slash; slash = strchr(slash + 1, '/'))
+            if (slash[1] == 'c' && is_mod_field(slash + 1)
+                && rgb_pen(slash + 2, out))
+                break;
+    }
+    else
+    {
+        if ((v = mod(s, "TI=")))
+            rgb_pen(v, out);
+        if ((v = mod(s, "VIS=")) && (vis = atoi(v)) >= 0 && vis < 100)
+            sprintf(out + strlen(out), "/%d", vis);
+    }
+    return out[0] ? (int)strlen(out) + 1 : 0;
+}
+
+unsigned long mui4_background_mod(const char *s)
+{
+    const char *v;
+    unsigned long m = 0;
+    int br;
+
+    /* shortcut: MUI 4 also has a darkening BR (negative); not kept */
+    if ((v = mod(s, "BR=")) && (br = atoi(v)) > 0)
+        m = br > 100 ? 100 : br;
+    if ((v = mod(s, "C=")) && atoi(v))
+        m |= 0x80;
+    return m;
 }

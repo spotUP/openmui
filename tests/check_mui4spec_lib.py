@@ -80,6 +80,17 @@ FRAME_MODS = [
     (b"102211", 0, 0, b"102211"),
 ]
 
+# a frame tint item of the settings: (item, tint, fade)
+FRAME_ITEMS = [
+    (b"r1fa6ff", 0x011fa6ff, 0),
+    (b"r1fa6ff/50", 0x011fa6ff, 50),
+    (b"/25", 0, 75),
+    (b"/0", 0, 100),
+    (b"r1fa6ff/100", 0x011fa6ff, 0),
+    (b"", 0, 0),
+    (b"bad", 0, 0),
+]
+
 # an edited image keeps the old value's modifiers only on a "5:" picture:
 # (new spec, old spec, size, result or None when it does not fit)
 IMAGE_MODS = [
@@ -140,6 +151,13 @@ def main():
                 print("[ERROR] frame modifiers", spec, buf.value, "want", want)
                 fails += 1
 
+        for item, tint, fade in FRAME_ITEMS:
+            t, f = ctypes.c_ulong(), ctypes.c_int()
+            so.mui4_frame_item(item, ctypes.byref(t), ctypes.byref(f))
+            if (t.value, f.value) != (tint, fade):
+                print("[ERROR] frame item", item, hex(t.value), f.value)
+                fails += 1
+
         for spec, old, size, want in IMAGE_MODS:
             buf = ctypes.create_string_buffer(size)
             ok = so.mui4_image_mods(buf, size, spec, old)
@@ -148,7 +166,7 @@ def main():
                 fails += 1
 
     total = len(GRADIENTS) + len(BAD_GRADIENTS) + len(SPECS) + len(FONTS) + len(MODS) \
-        + len(FRAME_MODS) + len(IMAGE_MODS)
+        + len(FRAME_MODS) + len(FRAME_ITEMS) + len(IMAGE_MODS)
     print(("[OK]" if not fails else "[ERROR]"), f"{total - fails}/{total} MUI 4 values")
     return 1 if fails else 0
 

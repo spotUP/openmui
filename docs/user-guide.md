@@ -11,7 +11,7 @@ MUI 5. Its look and memory use follow MUI 3.8.
 > Zune, the MUI-compatible toolkit of AROS (The AROS Development Team), as
 > ported to AmigaOS 3 by Stefan Reinauer (Zune68).
 
-**Version 1.1b4.** Problem reports: see
+**Version 1.1b5.** Problem reports: see
 [Reporting a problem](#reporting-a-problem).
 
 ## Memory and speed
@@ -115,7 +115,7 @@ ask whether to install the translations. Pretend mode changes nothing.
 What OpenMUI itself does not need comes in an archive of its own,
 `OpenMUI-Extras-<version>-<date>-amigaos3-m68k.lha`, with its own *Install*:
 
-- Spot's [UP-MCC](https://github.com/spotUP/selecta) 1.0: eleven flat-look
+- Spot's [UP-MCC](https://github.com/spotUP/up-mcc) 4.0: eleven flat-look
   classes and their preference page (`LIBS:MUI`), `up-mcc.library` (`LIBS:`),
   the Inter font (`FONTS:`) and UP-MCC's Dark and Light themes
   (`ENVARC:UP-MCC`). UP-MCC also works with a real MUI.

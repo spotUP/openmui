@@ -6,36 +6,72 @@ real Amiga. A1200 = 68EC020 14 MHz, A600 = 68000 7 MHz, OS 3.1, 4 MB fast RAM.
 
 OpenMUI is not MUI and is not affiliated with MUI's authors.
 
-## Unreleased
+## Fork (spotUP), beyond 1.1b5
+
+What spotUP/openmui has on top of the 1.1b5 below.
+
+### Added
+
+- MorphOS (MUI 4) themes look closer to MorphOS: the library draws the
+  modifiers that the preferences program saves as items of their own: tinted
+  and partly transparent frames, a window, requester, button or list
+  background a few percent brighter, and a centred picture. Settings saved by
+  an older version of this fork, with the modifiers inside the values, still
+  work.
+- Pictures for parts MUI 4 skins and MUI 3 does not: menus and the selected
+  menu item, the list cursor, and a register's container and tabs. MUI 4's
+  gradient form is read too.
 
 ### Changed
 
-- Extras: UP-Cycle.mcc and up-mcc.library are now the 13168-byte UP-Cycle and
-  up-mcc.library 3.0 (vendor/upmcc/ORIGIN), so cycles keep the UP look and can
-  select with the stock MUIA_Cycle_Entries and MUIA_Cycle_Active tags.
+- Extras: all of UP-MCC is 4.0 (vendor/upmcc/ORIGIN), not only UP-Cycle,
+  UP-List, UP-Scroller and up-mcc.library.
 
-- MorphOS (MUI 4) themes now look closer to MorphOS: the settings program
-  keeps the parts of a theme value that OpenMUI now draws instead of cutting
-  them off. Text in a font's colour, tinted and partly transparent frames,
-  a background a few percent brighter or darker than the window's, and a
-  centred picture (the slider track) reach the library; a font's shadow
-  colour and style, and modifiers OpenMUI does not draw, are still left out.
-  Editing such a value in the settings program keeps those parts: a frame
-  keeps its tint and transparency (except "no frame"), a picture keeps its
-  brighter or darker background and centring when another picture is chosen
-  (a pattern, colour, vector image or gradient drops them), and a font
-  chosen in the font requester keeps its colour.
+## 1.1b5 (not released yet)
+
+### Added
+
+- Up Rough Dark Lowres and Up Rough Light Lowres: the Up Rough themes in
+  topaz 8 with tighter spacing, for native AGA and ECS screens (spotUP, #16).
+- Settings items for MUI 4's modifiers (font colours, frame tints,
+  background brightness): the preferences program keeps them when it
+  converts a MorphOS theme instead of dropping them. Nothing draws them yet.
+  The library notes, per program, whether its settings have any; MUI 3
+  settings files cost one lookup per item when the settings are built. The
+  library is 180 bytes larger (spotUP, #21).
+
+### Changed
+
+- Up Rough themes: readable group titles, visible field edges, framed
+  groups, register and pages in the paper colour (Dark no longer shows empty
+  outlines), button faces a visible step apart, roomier groups (spotUP, #16).
+- The Extras installer replaces the bundled themes on an update (the older
+  copy goes to Data/Backup, Uninstall puts it back) and installs the themes
+  as first released in `ENVARC:OpenMUI/Themes/Old` (spotUP, #17).
+- Preferences: an updated theme reaches settings saved with an older version
+  of it. Save remembers which values it laid under (setting 0x518), so they
+  are replaced, not kept as if you had set them; older settings are matched
+  against the first-release themes in Themes/Old (spotUP, #18).
+- Preferences: the category icons follow a dark theme instead of showing as
+  light blocks (spotUP, #19).
+- Extras: UP-Cycle, UP-List, UP-Scroller and up-mcc.library are up-mcc 4.0:
+  cycles keep the UP look with the stock `MUIA_Cycle_Entries` and
+  `MUIA_Cycle_Active`, and the UP look is no longer forced after a Stock save
+  (spotUP, #20).
 
 ### Fixed
 
-- The picture cache built again: a function with no result returned one.
+- RGB backgrounds on true-colour screens are filled in their exact colour.
+  With no free pens left they came out in the nearest shared pen's colour
+  (`#123456` as `#31354d`); MUI 3.8 draws them exact. Palette screens are
+  unchanged. The library is 156 bytes larger (spotUP, #22).
 
-## 1.1b4 (2026-12-06)
+## 1.1b4 (2026-12-08)
 
 Public screens (muiscreen.library and PSI), themes, MUI 5's Title tabs and
 `MUIA_FrameDynamic`, the middle-button drag, OpenMUI Extras in an archive of
 its own, the second round of the audit's fixes and three window sizes now
-as on MUI 3.8. The library file is 234,088 bytes stripped (1.1b3: 233,372).
+as on MUI 3.8. The library file is 234,348 bytes stripped (1.1b3: 233,372).
 
 ### Added
 
@@ -101,6 +137,9 @@ as on MUI 3.8. The library file is 234,088 bytes stripped (1.1b3: 233,372).
 
 ### Changed
 
+- A running program follows the global settings when they change (*Use*
+  or *Save* in the settings program, a theme picked), as it already did for
+  its own settings; its own settings still lie over them (spotUP, #11).
 - In a program that gets MUI 3.8, a String no longer keeps the right
   button from a window's menus: MUI 3.8's String has no menu of its own.
   OpenMUI's edit menu (Cut, Copy, Paste) opens where the window has no
@@ -120,6 +159,13 @@ as on MUI 3.8. The library file is 234,088 bytes stripped (1.1b3: 233,372).
 
 ### Fixed
 
+- A program whose settings changed while a window with a popup (Popobject,
+  Poppen, Popimage, Popframe) was open could crash the machine: closing
+  that window disposed the popup's window, which the close loop was about
+  to step to (spotUP, #12).
+- A frame setting the library cannot read (a MUI 4 picture frame in
+  imported settings) gave buttons, lists and strings no frame at all; they
+  get the default frame (spotUP, #10).
 - The SDK's `muiscreen.library` headers (fd, sfd, protos, pragmas) listed
   the functions in AROS's order, not MUI's: a program built with them
   called the wrong functions on MUI 3.8's library. The settings program's

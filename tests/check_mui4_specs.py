@@ -5,7 +5,7 @@ Compiles workbench/prefs/Zune/mui4conv.c on the host with cc and feeds it
 every MUI 4 string the Simply Black prefs file holds (spotUP's list, PR #7):
 gradients, frame and background modifiers after the 0xa7 byte, font colour
 fields. The preferences program converts a theme's values with it once,
-when it applies the theme, keeping the modifiers the library draws.
+when it applies the theme; the library never sees these forms.
 """
 import ctypes
 import subprocess
@@ -49,32 +49,23 @@ CASES = [
     # OpenMUI's own gradient stays
     (b"7:H,01010101,01010101,02020202-2c2c2c2c,30303030,31313131", 0,
      b"7:H,01010101,01010101,02020202-2c2c2c2c,30303030,31313131"),
-    # modifiers the library draws kept (TI, VIS, BR, C), others cut
-    (b"102211" + MOD + b"TI=1fa6ff", 0, b"102211" + MOD + b"TI=1fa6ff"),
-    (b"002222" + MOD + b"VIS=50", 0, b"002222" + MOD + b"VIS=50"),
-    (b"603322" + MOD + b"TI=38a0f3 VIS=25", 0, b"603322" + MOD + b"TI=38a0f3 VIS=25"),
-    (b"603322" + MOD + b"SC=2 VIS=25\n", 0, b"603322" + MOD + b"VIS=25"),
-    (b"102211" + MOD + b"SC=3", 0, b"102211"),
+    # modifiers cut off
+    (b"102211" + MOD + b"TI=1fa6ff", 0, b"102211"),
+    (b"002222" + MOD + b"VIS=50", 0, b"002222"),
+    (b"603322" + MOD + b"TI=38a0f3 VIS=25", 0, b"603322"),
     (b"006644", 0, b"006644"),
-    (MOD + b"BR=11", 0, MOD + b"BR=11"),
-    (MOD + b"C=1", 0, None),
-    (MOD, 0, None),
+    (MOD + b"BR=11", 0, None),
     (b"5:SYS:Prefs/Skins/SimplyBlack/BigBackground.png" + MOD + b"BR=4 C=2", 0,
-     b"5:SYS:Prefs/Skins/SimplyBlack/BigBackground.png" + MOD + b"BR=4 C=2"),
-    (b"5:SYS:Prefs/Skins/SimplyBlack/Slider.png" + MOD + b"C=1", 0,
-     b"5:SYS:Prefs/Skins/SimplyBlack/Slider.png" + MOD + b"C=1"),
+     b"5:SYS:Prefs/Skins/SimplyBlack/BigBackground.png"),
     (b"2:r374e4f", 0, b"2:r374e4f"),
     # fonts
-    # the text colour kept (the library draws it), shadow and style cut
-    (b"Verdana/15/g/cb7ffff/C234d4d", 1, b"Verdana/15/cb7ffff"),
-    (b"Verdana/16/cb3f3f3", 1, b"Verdana/16/cb3f3f3"),
-    (b"Verdana/14/cace6e6/C355656", 1, b"Verdana/14/cace6e6"),
-    (b"Verdana/14/C355656", 1, b"Verdana/14"),
-    (b"/-2/cace6e6", 1, b"/-2/cace6e6"),
-    (b"/-1/c9fcdf1/C326fa5", 1, b"/-1/c9fcdf1"),
-    (b"/c88b2d3", 1, b"/c88b2d3"),
-    (b"/s/cd6eef6/C15344d", 1, b"/cd6eef6"),
-    (b"/-2/s", 1, None),
+    (b"Verdana/15/g/cb7ffff/C234d4d", 1, b"Verdana/15"),
+    (b"Verdana/16/cb3f3f3", 1, b"Verdana/16"),
+    (b"Verdana/14/cace6e6/C355656", 1, b"Verdana/14"),
+    (b"/-2/cace6e6", 1, None),
+    (b"/-1/c9fcdf1/C326fa5", 1, None),
+    (b"/c88b2d3", 1, None),
+    (b"/s/cd6eef6/C15344d", 1, None),
     (b"topaz/8", 1, b"topaz/8"),
     (b"XHelvetica/11", 1, b"XHelvetica/11"),
     (b"fonts:cafe/12", 1, b"fonts:cafe/12"),
@@ -104,6 +95,29 @@ FRAMES = [
 ]
 
 
+# modifiers kept as items: (value, font, expected string item; None: none)
+MODS = [
+    (b"Verdana/15/g/cb7ffff/C234d4d", 1, b"rb7ffff"),
+    (b"/-2/cace6e6", 1, b"race6e6"),
+    (b"/s/C15344d", 1, None),
+    (b"topaz/8", 1, None),
+    (b"102211" + MOD + b"TI=1fa6ff VIS=50", 0, b"r1fa6ff/50"),
+    (b"102211" + MOD + b"VIS=0", 0, b"/0"),
+    (b"102211" + MOD + b"SC=3 TI=ffffff", 0, b"rffffff"),
+    (b"102211" + MOD + b"VIS=100", 0, None),
+    (b"102211", 0, None),
+]
+
+# background modifiers: (value, expected ULONG)
+BGMODS = [
+    (MOD + b"BR=11", 11),
+    (b"5:x.png" + MOD + b"BR=4 C=1", 0x84),
+    (b"5:x.png" + MOD + b"C=1", 0x80),
+    (b"5:x.png" + MOD + b"BR=-20", 0),
+    (b"2:r374e4f", 0),
+]
+
+
 def main():
     with tempfile.TemporaryDirectory() as tmp:
         lib = Path(tmp) / "mui4conv.so"
@@ -125,7 +139,20 @@ def main():
             if got != (spec, path):
                 print("[ERROR] frame", value, "->", got, "want", (spec, path))
                 fails += 1
-    total = len(CASES) + len(FRAMES)
+        so.mui4_background_mod.restype = ctypes.c_ulong
+        for value, font, want in MODS:
+            out = ctypes.create_string_buffer(256)
+            n = so.mui4_mod_string(value, font, out, 256)
+            got = out.raw[:n - 1] if n else None
+            if got != want:
+                print("[ERROR] mods", value, "->", got, "want", want)
+                fails += 1
+        for value, want in BGMODS:
+            got = so.mui4_background_mod(value)
+            if got != want:
+                print("[ERROR] background", value, "->", hex(got), "want", hex(want))
+                fails += 1
+    total = len(CASES) + len(FRAMES) + len(MODS) + len(BGMODS)
     print(("[OK]" if not fails else "[ERROR]"), f"{total - fails}/{total} MUI 4 values")
     return 1 if fails else 0
 
