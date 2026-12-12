@@ -312,11 +312,11 @@ the library, and the memory a program takes, small. Class files are named
 `<Name>.mui` (for example `Register.mui`, `Gauge.mui`, `Popasl.mui`). Parts of
 the library that are not classes are `Z<name>.mui` (for example `Zmenu.mui`
 for context menus, `Zrequest.mui` for requesters, `Zpicture.mui` for pictures
-from datatypes).
+from datatypes, `Zmui4draw.mui` for MUI 4 font colours).
 
 - Do not delete or rename files there. If one is missing, only the feature
-  that needs it fails (no context menu, no requester, no picture); the
-  program goes on.
+  that needs it fails (no context menu, no requester, no picture, text in
+  the normal colour); the program goes on.
 - A program that does not need a class never loads it, so you do not pay
   for it.
 - The installer, `Use real MUI` and `Uninstall` look after these files.

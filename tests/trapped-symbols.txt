@@ -267,6 +267,7 @@ __MUI_Zgradient_desc
 __MUI_Zlist_desc
 __MUI_Zmenu_desc
 __MUI_Zmui45_desc
+__MUI_Zmui4draw_desc
 __MUI_Zpicture_desc
 __MUI_Zprefs_desc
 __MUI_Zpropknob_desc
@@ -292,6 +293,7 @@ _main_save_pressed
 _main_test_pressed
 _main_use_pressed
 _metaDispatcher
+_mui4draw_module
 _restore_env
 _snprintf
 _theme_strip
@@ -324,5 +326,7 @@ _zune_penspec_drawdirect
 _zune_penspec_setup
 _zune_text_compact
 _zune_text_destroy
+_zune_text_draw
+_zune_text_draw_plain
 _zune_text_init_plain
 _zune_text_new

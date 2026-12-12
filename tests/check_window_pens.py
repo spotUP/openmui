@@ -139,6 +139,124 @@ def check(path):
           'across repeated setup and cleanup; public pen ABI stays UWORD')
 
 
+def check_font_pens(path):
+    """MUI 4 font colours (mui4draw.c): the module obtains the pens at each
+    window setup and gives them back at each cleanup; without the module or
+    without memory the window opens and text keeps the text pen."""
+    from check_window_lifecycle import WindowHarness
+    FLAGS, TAIL, TAIL_SIZE, FONTPENS = DATA + 24, DATA + 88, 348, 1 << 31
+    MUI4_DRAW, FONT_PEN_NORMAL, TEXT_PEN = PREFS + 1278, 1305, 5
+    GET_STRING = 0x90420900
+    AREA, FLAGS2, RENDERINFO = 0x7d800, 104, 28
+    SPEC = 0x7a100
+    COLOURS = {1: 0xffff0010, 6: 0xffff0015}  # Normal and Big have one
+
+    class FontHarness(WindowHarness):
+        def __init__(self, module):
+            super().__init__(path)
+            self.module, self.lookups = module, 0
+            self.font_pens, self.drawn = [], []
+            self.mem.w32(TAIL, self.alloc(TAIL_SIZE))
+            self.mem.w16(MUI4_DRAW, 1)
+            self.trap(self.symbols['_zune_module_get'], self.module_get)
+            self.trap(self.symbols['_zune_text_draw_plain'], lambda:
+                      self.drawn.append(self.mem.r8(self.rastport() + 25)))
+            self.trap(GFX - 342, lambda: self.mem.w8(
+                self.cpu.r_reg(9) + 25, self.cpu.r_reg(0) & 0xff))
+
+        def rastport(self):
+            return self.mem.r32(DATA + 20)
+
+        def module_get(self):
+            self.lookups += 1
+            self.mem.w32(self.mem.r32(self.cpu.r_sp() + 8), 0)
+            self.cpu.w_reg(0, self.symbols['_mui4draw_module']
+                           if self.module else 0)
+
+        def method(self):
+            sp = self.cpu.r_sp()
+            method, item = self.mem.r32(sp + 8), self.mem.r32(sp + 12)
+            super().method()
+            if method == GET_STRING:
+                preset = item - FONT_PEN_NORMAL + 1
+                self.mem.w_block(SPEC, (f'f{preset}' if preset in COLOURS
+                                        else '').encode() + b'\0')
+                self.cpu.w_reg(0, SPEC)
+
+        def obtain_pen(self):
+            spec = self.mem.r_cstr(self.mem.r32(self.cpu.r_sp() + 8))
+            if not spec.startswith('f'):
+                return super().obtain_pen()
+            self.font_pens.append(COLOURS[int(spec[1:])])
+            self.cpu.w_reg(0, self.font_pens[-1])
+
+        def cycle(self, preset=1):
+            """Open, draw a text in the text pen and one in another, close."""
+            self.requests.clear()
+            self.released.clear()
+            self.font_pens.clear()
+            self.drawn.clear()
+            self.opened(1)
+            self.mem.w32(AREA + RENDERINFO, DATA)
+            self.mem.w32(AREA + FLAGS2, preset << 12
+                         if self.mem.r32(FLAGS) & FONTPENS else 0)
+            rp = self.rastport()
+            for pen in (TEXT_PEN, 3):
+                self.mem.w8(rp + 25, pen)
+                self.call('zune_text_draw', 0x7da00, AREA, 0, 9, 0)
+                assert self.mem.r8(rp + 25) == pen, 'the pen is put back'
+            self.opened(0)
+            owned = [0xffff0000 | i for i in range(8)] + self.font_pens
+            assert Counter(self.released) == Counter(p & 0xffff for p in owned)
+            assert len(self.allocations) == 1, 'only the tail stays'
+
+    def run(module, steps):
+        h = FontHarness(module)
+        try:
+            steps(h)
+        finally:
+            h.machine.cleanup()
+
+    def loaded(h):
+        for _ in range(3):
+            h.cycle()
+            assert h.font_pens == list(COLOURS.values())
+            assert h.drawn == [0x10, 3]
+            assert h.mem.r32(FLAGS) & FONTPENS
+        assert h.lookups == 1, 'the table is kept'
+        h.cycle(2)  # a preset without a colour
+        assert h.drawn == [TEXT_PEN, 3]
+        h.mem.w16(MUI4_DRAW, 0)  # the settings changed to MUI 3's
+        h.cycle()
+        assert not h.font_pens and h.drawn == [TEXT_PEN, 3]
+
+    def plain(h):
+        h.cycle()
+        assert not h.font_pens and h.drawn == [TEXT_PEN, 3]
+        assert not h.mem.r32(FLAGS) & FONTPENS
+        assert h.mem.r32(TAIL) in h.allocations
+
+    def no_memory(h):
+        h.fail_alloc = True
+        plain(h)
+        assert not h.fail_alloc, 'the longer tail was asked for'
+        h.cycle()  # memory is back
+        assert h.drawn == [0x10, 3]
+
+    def mui3(h):
+        h.mem.w16(MUI4_DRAW, 0)
+        plain(h)
+        assert not h.lookups, 'MUI 3 settings do not ask for the module'
+
+    run(True, loaded)
+    run(False, plain)
+    run(True, no_memory)
+    run(True, mui3)
+    print(f'{path.name}: MUI 4 font pens balance with the module, without '
+          'it and without memory')
+
+
 if __name__ == '__main__':
     for name in sys.argv[1:]:
         check(Path(name))
+        check_font_pens(Path(name))

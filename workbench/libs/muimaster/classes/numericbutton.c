@@ -380,7 +380,9 @@ static void DrawKnob(Object *obj, struct Numericbutton_DATA *data,
     textlen = strlen(text);
     pixellen = TextLength(_rp(obj), text, textlen);
 
-    SetAPen(rp, _pens(obj)[MPEN_TEXT]);
+    /* MADF2_FONTPEN: a MUI 4 font colour, as Text objects (textengine.c) */
+    SetAPen(rp, muiAreaData(obj)->mad_Flags2 & MADF2_FONTPEN
+        ? zune_font_pen(obj) : _pens(obj)[MPEN_TEXT]);
     Move(rp, data->knob_left + 2 + (data->knob_width - 4 - pixellen) / 2,
         data->knob_top + 1 + rp->TxBaseline);
     Text(rp, text, textlen);
@@ -584,7 +586,8 @@ IPTR Numericbutton__MUIM_Draw(struct IClass *cl, Object *obj,
         _mwidth(obj), _mheight(obj), _mleft(obj), _mtop(obj), 0);
 
     SetFont(_rp(obj), _font(obj));
-    SetABPenDrMd(_rp(obj), _pens(obj)[MPEN_TEXT],
+    SetABPenDrMd(_rp(obj), muiAreaData(obj)->mad_Flags2 & MADF2_FONTPEN
+        ? zune_font_pen(obj) : _pens(obj)[MPEN_TEXT],
         _pens(obj)[MPEN_BACKGROUND], JAM1);
 
     get(obj, MUIA_Numeric_Value, &val);

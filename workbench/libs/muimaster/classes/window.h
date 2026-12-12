@@ -372,17 +372,18 @@ struct MUI_RenderInfoTail
     struct Region *rArray[MRI_RARRAY_SIZE]; /* AddClipping/AddClipRegion */
     struct RastPort BufferRP;               /* with mri_BufferBM */
     struct dt_frame_image *FrameImage[16];
-    /* MUI 4 font text colours ("/cRRGGBB"), per font preset: looked up
-     * by zune_font_get when bit -preset of FontPenDone is clear, -1 when
-     * the font names none; released with the window's pens */
-    LONG FontPen[-MUIV_Font_NegCount];
-    ULONG FontPenDone;
     /* MUI 4 frame tints (TI=, VIS=) per configured frame, -1 untinted */
     LONG FramePen[24];  /* MUIV_Frame_Count, asserted in area.c */
     LONG ActivePen;     /* the settings' colour of the active object
                          * (Navigation page), a MUI_ObtainPen token or -1 */
     LONG OutlinePen;    /* the settings' rounded frame outline colour, a
                          * MUI_ObtainPen token or -1 (Halfshadow) */
+    /* MUI 4 settings only (mui4draw.c): the tail has FontPen[0..6] when
+     * mri_Flags has MRIF_FONTPENS (a MUI 3 program's tail keeps its size).
+     * FontPen[i], i 1 Normal .. 6 Big: the MUI 4 text colour of that font
+     * preset (MUICFG_FontPen_*), a MUI_ObtainPen token, obtained when bit
+     * i of FontPen[0] is set */
+    LONG FontPen[];
 };
 
 struct MUI_RenderInfo
@@ -455,6 +456,7 @@ struct MUI_RenderInfo
 #define MUIMRI_TRUECOLOR (1<<1)
 #define MUIMRI_THINFRAMES (1<<2)
 #define MUIMRI_REFRESHMODE (1<<3)
+#define MRIF_FONTPENS (1UL<<31) /* PRIV: mri_Tail has FontPen[] (window.c) */
 
 /**************************************************************************
  MUI_EventHandlerNode as used by

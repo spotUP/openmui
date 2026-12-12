@@ -32,7 +32,7 @@ extern struct Library *MUIMasterBase;
 static CONST_STRPTR const module_names[ZMOD_COUNT] = {
     MUIC_Zmenu, MUIC_Zpicture, MUIC_Zdragdrop, MUIC_Zrequest, MUIC_Zgradient,
     MUIC_Zwintitle, MUIC_Zframes, MUIC_Zlist, MUIC_Zmui45,
-    MUIC_Zprefs, MUIC_Zapp, MUIC_Zstring, MUIC_Zpropknob
+    MUIC_Zprefs, MUIC_Zapp, MUIC_Zstring, MUIC_Zpropknob, MUIC_Zmui4draw
 };
 
 /* Modules a process could not load: not tried again while the library
@@ -538,6 +538,23 @@ const struct ZuneFrameGfx *zune_round_frames_get(void)
     const struct ZuneFramesModule *m = zune_frames_module();
 
     return m ? m->frames : NULL;
+}
+
+/* MUI 4 settings' drawing (mui4draw.c): the table is kept, as zune_frames
+ * is, so a window's pens can be given back and its texts drawn without a
+ * lookup that could fail. */
+const struct ZuneMui4drawModule *zune_mui4draw;
+
+void zune_mui4draw_open(Object *obj, struct MUI_RenderInfo *mri)
+{
+    if (!zune_mui4draw)
+    {
+        MODULE(ZuneMui4drawModule, ZMOD_MUI4DRAW);
+        zune_mui4draw = m;
+        zune_module_put(cl);
+    }
+    if (zune_mui4draw)
+        zune_mui4draw->open_pens(obj, mri);
 }
 
 /* List's in-place editing (MUI 5) and drag and drop (listx.c). Without

@@ -691,6 +691,8 @@ _Static_assert(sizeof(struct MUI_AreaData) == 108, "Area data size");
 #define MADF2_PLAINGROUP       (1UL << 9) /* PRIV: of the Group class itself, not virtual */
 #define MADF2_HOVERED          (1UL << 10) /* PRIV: under the pointer, its background swapped (window title module) */
 #define MADF2_FRAMEOFF         (1UL << 11) /* PRIV: MUIA_FrameVisible FALSE asked (FRAMEHIDDEN: drawn so) */
+#define MADF2_FONTPEN_SHIFT    12 /* PRIV: MADF2_FONTPEN's lowest bit */
+#define MADF2_FONTPEN          (7UL << MADF2_FONTPEN_SHIFT) /* PRIV: MUI 4 font colour preset 1-6, 0 none (mui4draw.c) */
 /* mad_DisableCount's MUIA_Disabled bit (the field is a UWORD: (1 << 31)
  * fell off it, so no object was ever disabled by MUIA_Disabled) */
 #define AREA_DISABLED_SELF     0x8000

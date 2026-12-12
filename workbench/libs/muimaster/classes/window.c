@@ -1449,6 +1449,8 @@ static __attribute__((noinline)) void InitRenderInfoPens(Object *obj, struct MUI
                 100 - fs->fade))
             : -1;
     }
+    if (muiGlobalInfo(obj)->mgi_Prefs->mui4_draw)
+        zune_mui4draw_open(obj, mri);
 }
 
 /* Unlock the render info's public screen if it was locked, forget the
@@ -1616,11 +1618,8 @@ static void CleanupRenderInfoPens(struct MUI_RenderInfo *mri,
             MUI_ReleasePen(mri, mri->mri_Tail->FramePen[i]);
         mri->mri_Tail->FramePen[i] = -1;
     }
-    for (i = 0; i < -MUIV_Font_NegCount; i++)
-        if ((mri->mri_Tail->FontPenDone & (1UL << i))
-            && mri->mri_Tail->FontPen[i] != -1)
-            MUI_ReleasePen(mri, mri->mri_Tail->FontPen[i]);
-    mri->mri_Tail->FontPenDone = 0;
+    if (mri->mri_Flags & MRIF_FONTPENS)
+        zune_mui4draw->close_pens(mri);
 }
 
 static void CloseRenderInfoFonts(struct MUI_RenderInfo *mri)

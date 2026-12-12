@@ -3457,6 +3457,8 @@ static IPTR Area__MUIM_Setup(struct IClass *cl, Object *obj,
     } else {
         data->mad_Font = zune_font_get(obj, data->mad_FontPreset);
     }
+    if (muiRenderInfo(obj)->mri_Flags & MRIF_FONTPENS)  /* MUI 4 settings */
+        zune_mui4draw->area_setup(obj);
 
     _flags(obj) |= MADF_SETUP;
 

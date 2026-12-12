@@ -21,6 +21,12 @@ What spotUP/openmui has on top of the 1.1b5 below.
 - Pictures for parts MUI 4 skins and MUI 3 does not: menus and the selected
   menu item, the list cursor, and a register's container and tabs. MUI 4's
   gradient form is read too.
+- MUI 4 font colours: the text of the six font presets that can have a
+  colour (Normal, List, Tiny, Fixed, Title, Big) is drawn in it, saved as an
+  item of its own or, by an older version of this fork, inside the font. The
+  Button font's colour is not drawn yet. The code is in a module of its own
+  (`Zmui4draw.mui`), loaded only by a program whose settings have such a
+  colour (creep-ltx/openmui #24).
 
 ### Changed
 

@@ -64,8 +64,6 @@ struct MUI_ConfigdataData
     struct ZunePrefsNew        *prefs;     /* own, cfg_shared or glob's */
     struct cfg_global          *glob;      /* the shared global settings */
     UBYTE                       loaded;    /* a settings file read at creation */
-    UBYTE                       cd_Mui4Draw; /* a MUI 4 item (0x519-0x533) is set:
-                                            * the draw sites call the module */
     UBYTE                       direct;    /* OM_NEW's reads: the lock is held */
     UBYTE                       unshared;  /* glob's records are not looked at
                                             * (CFG_LOADING: being read) */
@@ -599,9 +597,9 @@ static void Configdata_StoreString(struct MUI_ConfigdataData *data,
 
     if (!cfg_own(data))
         return;
-    if (id >= MUICFG_FontPen_Normal && id <= MUICFG_FrameTint_Slider
+    if (id >= MUICFG_FontPen_Normal && id <= MUICFG_FontPen_Big
         && val && *val)
-        data->cd_Mui4Draw = data->prefs->mui4_draw = TRUE;
+        data->prefs->mui4_draw = TRUE;
 
     /* the 16 custom frames: consecutive ids and fields */
     if (id >= MUICFG_CustomFrame_1 && id <= MUICFG_CustomFrame_16)
@@ -835,24 +833,21 @@ static __attribute__((noinline)) BOOL cfg_load(struct IClass *cl,
     return data->loaded = loaded;
 }
 
-/* A MUI 4 item (0x519-0x533) with a value other than its default ("",
- * 0); the gaps between the three blocks are not looked up */
+/* A MUI 4 font colour: an item 0x519-0x51e other than its default "", or
+ * one in the font itself ("XEN/8/cb7ffff", earlier versions of this fork).
+ * Only these need the module: frame tints and background modifiers are in
+ * the prefs' frames and background_mod. */
 static __attribute__((noinline)) BOOL cfg_mui4(struct IClass *cl,
     Object *obj)
 {
     ULONG id;
-    APTR v;
+    UBYTE *v;
 
-    for (id = MUICFG_FontPen_Normal; id <= MUICFG_BackgroundMod_List; id++)
-    {
-        if (id == MUICFG_FrameTint_Slider + 1)
-            id = MUICFG_BackgroundMod_Window;
-        else if (id == MUICFG_FontPen_Big + 1)
-            id = MUICFG_FrameTint_Button;
-        if ((v = cfg_get(cl, obj, id)) && (id >= MUICFG_BackgroundMod_Window
-            ? *(ULONG *)v != 0 : *(UBYTE *)v != 0))
+    for (id = MUICFG_FontPen_Normal; id <= MUICFG_FontPen_Big; id++)
+        if (((v = cfg_get(cl, obj, id)) && *v)
+            || ((v = cfg_get(cl, obj, id - MUICFG_FontPen_Normal
+                + MUICFG_Font_Normal)) && mui4_font_color((char *)v) >= 0))
             return TRUE;
-    }
     return FALSE;
 }
 
@@ -903,8 +898,7 @@ static __attribute__((noinline)) void cfg_build(struct IClass *cl,
 
     /* any MUI 4 item set (only themes converted by the preferences
      * program have them): one miss per id for MUI 3 settings */
-    data->cd_Mui4Draw = cfg_mui4(cl, obj);
-    data->prefs->mui4_draw = data->cd_Mui4Draw;
+    data->prefs->mui4_draw = cfg_mui4(cl, obj);
 
     /*---------- CustomFrames ----------*/
     /* consecutive ids and fields */
@@ -990,10 +984,7 @@ IPTR Configdata__OM_NEW(struct IClass *cl, Object *obj, struct opSet *msg)
     if (!cfg_load(cl, obj, data) && (data->prefs = cfg_shared))
         return (IPTR) obj;
     if (data->prefs)    /* the shared global settings', or over them */
-    {
-        data->cd_Mui4Draw = data->prefs->mui4_draw;
         return (IPTR) obj;
-    }
     if (!(data->prefs = AllocMem(sizeof(*data->prefs), MEMF_CLEAR)))
     {
         CoerceMethod(cl, obj, OM_DISPOSE);

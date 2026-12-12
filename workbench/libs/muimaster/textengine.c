@@ -22,7 +22,6 @@
 
 #include "mui.h"
 #include "textengine.h"
-#include "font.h"
 #include "imspec.h"
 #include "support.h"
 #include "listimage.h"
@@ -950,29 +949,43 @@ static LONG chunk_fit(ZText *text, struct RastPort *rp, ZTextChunk *chunk,
         right + 1 - x, 32767) : 0;
 }
 
-static void text_draw(ZText *text, Object *obj, WORD left, WORD right,
-    WORD top);
-
-/* Text the caller draws in the text pen takes the MUI 4 colour of its
- * font, if the theme gives one; highlight pens are left alone. */
-void zune_text_draw(ZText *text, Object *obj, WORD left, WORD right,
-    WORD top)
+/* The pen for text in the text pen, for class files that draw with Text()
+ * (numericbutton.c), behind their MADF2_FONTPEN test: the MUI 4 colour of
+ * the object's font preset (mui4draw.c) */
+ULONG zune_font_pen(Object *obj)
 {
-    LONG pen;
-
-    if (text && obj && (pen = zune_font_pen(obj)) != -1
-        && _rp(obj)->FgPen == _pens(obj)[MPEN_TEXT])
-    {
-        SetAPen(_rp(obj), MUIPEN(pen));
-        text_draw(text, obj, left, right, top);
-        SetAPen(_rp(obj), _pens(obj)[MPEN_TEXT]);
-        return;
-    }
-    text_draw(text, obj, left, right, top);
+    return zune_mui4draw->font_pen(obj);
 }
 
-static void text_draw(ZText *text, Object *obj, WORD left, WORD right,
-    WORD top)
+/* zune_text_draw: MUI 3 settings cost one MADF2_FONTPEN test, then a jump
+ * to zune_text_draw_plain with the caller's stack arguments untouched, so
+ * the deepest stack is that function's frame, as before the MUI 4 colours;
+ * with the flag the jump goes to the module's text_draw (mui4draw.c). In
+ * asm because a C wrapper reloads and re-stores the 5 stack arguments
+ * before its sibling call (gcc m68k), and a test inside the function grows
+ * its frame. */
+_Static_assert(MADF2_FONTPEN <= 0xFFFF,
+    "zune_text_draw tests only the low word of mad_Flags2");
+asm(
+    "\t.text\n\t.even\n\t.globl _zune_text_draw\n"
+    "_zune_text_draw:\n"
+    "\tmove.l 8(%%sp),%%d0\n"            /* obj */
+    "\tjeq %a0\n"
+    "\tmove.l %%d0,%%a0\n"
+    "\tmove.w %c2(%%a0),%%d0\n"         /* low word of mad_Flags2 */
+    "\tand.w %3,%%d0\n"
+    "\tjeq %a0\n"
+    "\tmove.l %a1,%%a0\n"
+    "\tmove.l %c4(%%a0),%%a0\n"
+    "\tjmp (%%a0)\n"
+    :
+    : "s"(zune_text_draw_plain), "s"(&zune_mui4draw),
+      "i"(offsetof(struct __dummyAreaData__, mad.mad_Flags2) + 2),
+      "i"(MADF2_FONTPEN),
+      "i"(offsetof(struct ZuneMui4drawModule, text_draw)));
+
+__attribute__((noinline)) void zune_text_draw_plain(ZText *text,
+    Object *obj, WORD left, WORD right, WORD top)
 {
     struct RastPort *rp;
     ULONG pensave, style = FS_NORMAL;

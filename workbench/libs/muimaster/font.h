@@ -11,6 +11,5 @@
  * Must be called after Area's MUIM_Setup.
  */
 struct TextFont *zune_font_get(Object *obj, IPTR preset);
-LONG zune_font_pen(Object *obj);
 
 #endif /* _ZUNE_FONT_H */
