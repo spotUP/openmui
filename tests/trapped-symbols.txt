@@ -269,6 +269,7 @@ __MUI_Zmenu_desc
 __MUI_Zmui45_desc
 __MUI_Zpicture_desc
 __MUI_Zprefs_desc
+__MUI_Zpropknob_desc
 __MUI_Zrequest_desc
 __MUI_Zstring_desc
 __MUI_Zwintitle_desc

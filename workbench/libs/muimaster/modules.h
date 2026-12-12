@@ -33,6 +33,7 @@
 #define MUIC_Zprefs     "Zprefs.zmod"       /* Zprefs.mui: configset.c */
 #define MUIC_Zapp       "Zapp.zmod"         /* Zapp.mui: appx.c */
 #define MUIC_Zstring    "Zstring.zmod"      /* Zstring.mui: stringx.c */
+#define MUIC_Zpropknob  "Zpropknob.zmod"    /* Zpropknob.mui: propknob.c */
 
 /* Numbers, not an enum: modules.c's call stubs give them to the
  * assembler */
@@ -48,7 +49,8 @@
 #define ZMOD_PREFS 9
 #define ZMOD_APP 10
 #define ZMOD_STRING 11
-#define ZMOD_COUNT 12
+#define ZMOD_PROPKNOB 12
+#define ZMOD_COUNT 13
 
 /* The only method of a module class; answered with no object */
 #define MUIM_ZuneModule_Get 0xDA4D0001
@@ -449,6 +451,28 @@ IPTR zune_string_method(struct IClass *cl, Object *obj, Msg msg,
 /* text to the clipboard (classes/text.c, the Textinput methods); nothing
  * without the module */
 void clipboard_write_text(STRPTR text, LONG textlen);
+
+/* Prop's knob with the Custom scrollbar type, which only themes use
+ * (propknob.c): the theme's knob image in Frame_Knob, drawn and dragged
+ * by MUI with no propgclass gadget (classes/prop_private.h) */
+struct Prop_DATA;
+struct ZunePropKnobModule
+{
+    BOOL (*setup)(Object *, struct Prop_DATA *);
+    void (*cleanup)(Object *, struct Prop_DATA *);
+    void (*draw)(Object *, struct Prop_DATA *, ULONG);
+    IPTR (*event)(Object *, struct Prop_DATA *, struct IntuiMessage *);
+};
+/* setup: MUIM_Setup of a scrollbar in the window; FALSE without the
+ * module: the stock propgclass knob */
+BOOL zune_propknob_setup(Object *obj, struct Prop_DATA *data);
+/* cleanup: MUIM_Cleanup of a scrollbar setup made custom */
+void zune_propknob_cleanup(Object *obj, struct Prop_DATA *data);
+/* draw: MUIM_Draw with the MADF_ flags, after Area's */
+void zune_propknob_draw(Object *obj, struct Prop_DATA *data, ULONG flags);
+/* event: MUIM_HandleEvent's IntuiMessage (MUI_EventHandlerRC_Eat or 0) */
+IPTR zune_propknob_event(Object *obj, struct Prop_DATA *data,
+    struct IntuiMessage *imsg);
 
 /* In a module built as a file: take the library bases over again before
  * code that reads CyberGfxBase, which the library opens at the first

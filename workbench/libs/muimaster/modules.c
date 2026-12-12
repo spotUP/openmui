@@ -32,7 +32,7 @@ extern struct Library *MUIMasterBase;
 static CONST_STRPTR const module_names[ZMOD_COUNT] = {
     MUIC_Zmenu, MUIC_Zpicture, MUIC_Zdragdrop, MUIC_Zrequest, MUIC_Zgradient,
     MUIC_Zwintitle, MUIC_Zframes, MUIC_Zlist, MUIC_Zmui45,
-    MUIC_Zprefs, MUIC_Zapp, MUIC_Zstring
+    MUIC_Zprefs, MUIC_Zapp, MUIC_Zstring, MUIC_Zpropknob
 };
 
 /* Modules a process could not load: not tried again while the library
@@ -634,3 +634,14 @@ ZMC(zune_app_pubscreen, ZMOD_APP, ZuneAppModule, pubscreen, 1, 0);
 ZMC(zune_string_clip, ZMOD_STRING, ZuneStringModule, clip, 5, 0);
 ZMC(zune_string_method, ZMOD_STRING, ZuneStringModule, method, 4, 0);
 ZMC(clipboard_write_text, ZMOD_STRING, ZuneStringModule, clip_write, 2, 0);
+
+/* Prop's custom knob (propknob.c): only reached when setup found the
+ * module, so the others never fail for its absence */
+#define ZMC_OFS_ZunePropKnobModule_setup 0
+#define ZMC_OFS_ZunePropKnobModule_cleanup 4
+#define ZMC_OFS_ZunePropKnobModule_draw 8
+#define ZMC_OFS_ZunePropKnobModule_event 12
+ZMC(zune_propknob_setup, ZMOD_PROPKNOB, ZunePropKnobModule, setup, 2, 0);
+ZMC(zune_propknob_cleanup, ZMOD_PROPKNOB, ZunePropKnobModule, cleanup, 2, 0);
+ZMC(zune_propknob_draw, ZMOD_PROPKNOB, ZunePropKnobModule, draw, 3, 0);
+ZMC(zune_propknob_event, ZMOD_PROPKNOB, ZunePropKnobModule, event, 3, 0);
