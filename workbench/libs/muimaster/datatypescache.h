@@ -22,6 +22,7 @@ struct NewImage
     Object *o;
     struct BitMap *bitmap;
     APTR mask;
+    struct png_pic *png;    /* a PNG's planar copy: bitmap and mask are its */
 };
 
 #define MODE_DEFAULT    0
@@ -122,6 +123,10 @@ struct NewImage *NewImageContainer(UWORD w, UWORD h);
 
 struct dt_node *dt_load_picture(CONST_STRPTR filename, struct Screen *scr);
 void dt_dispose_picture(struct dt_node *node);
+struct MUI_ImageSpec_intern;
+/* make the planar copies of a PNG brush for the background of obj, which
+ * shows it; only when PngLoaded (muimaster_intern.h) is set */
+void dt_show_png(Object *obj, struct MUI_ImageSpec_intern *img);
 
 int dt_width(struct dt_node *node);
 int dt_height(struct dt_node *node);

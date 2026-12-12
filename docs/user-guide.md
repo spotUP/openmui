@@ -312,7 +312,8 @@ the library, and the memory a program takes, small. Class files are named
 `<Name>.mui` (for example `Register.mui`, `Gauge.mui`, `Popasl.mui`). Parts of
 the library that are not classes are `Z<name>.mui` (for example `Zmenu.mui`
 for context menus, `Zrequest.mui` for requesters, `Zpicture.mui` for pictures
-from datatypes, `Zmui4draw.mui` for MUI 4 font colours).
+from datatypes, `Zpng.mui` for PNG pictures, `Zpropknob.mui` for the Custom
+scrollbar's knob, `Zmui4draw.mui` for MUI 4 font colours).
 
 - Do not delete or rename files there. If one is missing, only the feature
   that needs it fails (no context menu, no requester, no picture, text in

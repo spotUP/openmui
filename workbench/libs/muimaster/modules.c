@@ -195,6 +195,7 @@ ZMC_CHECK(ZuneMenuModule, area_menu, 28);
 #define ZMC_OFS_ZunePictureModule_do_frame_rects 28
 #define ZMC_OFS_ZunePictureModule_boopsi_open 32
 #define ZMC_OFS_ZunePictureModule_boopsi_close 36
+#define ZMC_OFS_ZunePictureModule_show_png 40
 ZMC_CHECK(ZunePictureModule, load_picture, 0);
 ZMC_CHECK(ZunePictureModule, dispose_picture, 4);
 ZMC_CHECK(ZunePictureModule, put_on_rastport, 8);
@@ -205,6 +206,7 @@ ZMC_CHECK(ZunePictureModule, dispose_custom_frame, 24);
 ZMC_CHECK(ZunePictureModule, do_frame_rects, 28);
 ZMC_CHECK(ZunePictureModule, boopsi_open, 32);
 ZMC_CHECK(ZunePictureModule, boopsi_close, 36);
+ZMC_CHECK(ZunePictureModule, show_png, 40);
 
 #define ZMC_OFS_ZuneDragDropModule_create 0
 #define ZMC_OFS_ZuneDragDropModule_delete 4
@@ -374,6 +376,9 @@ ZMC(zune_boopsi_image_open, ZMOD_PICTURE, ZunePictureModule, boopsi_open,
     5, 0);
 ZMC(zmc_boopsi_image_close, ZMOD_PICTURE, ZunePictureModule, boopsi_close,
     2, 0);
+
+/* Image's MUIM_Show for a PNG brush (datatypescache.c) */
+ZMC(dt_show_png, ZMOD_PICTURE, ZunePictureModule, show_png, 2, 0);
 
 struct dt_frame_image *zmc_load_custom_frame(CONST_STRPTR filename,
     struct Screen *scr);

@@ -116,7 +116,11 @@ struct MUIMasterBase_intern
     /* External classes (.mcc/.mcp/.mui) this library opened, one open
      * each, kept while loaded as MUI does (support_classes.c) */
     struct MinList              ExternalClasses;
-    BOOL                        ReleasingExternal; /* LibClose: no expunge now */
+    UBYTE                       ReleasingExternal; /* LibClose: no expunge now */
+    /* set once a PNG picture is loaded (datatypescache.c): until then an
+     * Image's Show skips the PNG step with this one test; in the
+     * former BOOL's second byte, so the base does not grow */
+    UBYTE                       PngLoaded;
     /* What MUI's private LVO -264 returns (classes/application.c) */
     Object                      *Applist;
     struct MUI_CustomClass      *ApplistClass;

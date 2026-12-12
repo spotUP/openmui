@@ -35,6 +35,7 @@
 #define MUIC_Zstring    "Zstring.zmod"      /* Zstring.mui: stringx.c */
 #define MUIC_Zpropknob  "Zpropknob.zmod"    /* Zpropknob.mui: propknob.c */
 #define MUIC_Zmui4draw  "Zmui4draw.zmod"    /* Zmui4draw.mui: mui4draw.c */
+#define MUIC_Zpng       "Zpng.zmod"         /* Zpng.mui: pngdecode.c */
 
 /* Numbers, not an enum: modules.c's call stubs give them to the
  * assembler */
@@ -95,8 +96,10 @@ BOOL zune_popup_rollout(struct Window *win, LONG frames,
     void (*draw)(Object *, APTR), Object *obj, APTR data);
 
 struct dt_node;
+struct png_pic;
 struct dt_frame_image;
 struct MUI_RenderInfo;
+struct MUI_ImageSpec_intern;
 struct Library;
 struct NewImage;
 struct RastPort;
@@ -119,6 +122,20 @@ struct ZunePictureModule
     BOOL (*boopsi_open)(CONST_STRPTR, struct MUI_RenderInfo *,
         struct Library **, Object **, UWORD *);
     void (*boopsi_close)(struct Library *, Object *);
+    void (*show_png)(Object *, struct MUI_ImageSpec_intern *);
+};
+
+/* PNG pictures OpenMUI decodes itself (pngdecode.c). Only Zpicture.mui
+ * calls it, for a file that is a PNG (datatypescache.c); the library has
+ * no stubs for it */
+struct ZunePngModule
+{
+    struct png_pic *(*load)(CONST_STRPTR, struct Screen *, UWORD *, UWORD *);
+    BOOL (*image)(CONST_STRPTR, struct Screen *, struct NewImage **);
+    struct BitMap *(*bitmap_for)(struct png_pic *, struct RastPort *, LONG,
+        LONG, LONG, LONG);
+    void (*prepare)(struct png_pic *, LONG);
+    void (*free)(struct png_pic *);
 };
 /* The library's names for them (imspec.c) */
 BOOL zune_boopsi_image_open(CONST_STRPTR name, struct MUI_RenderInfo *mri,

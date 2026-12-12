@@ -771,6 +771,9 @@ IPTR Image__MUIM_Show(struct IClass *cl, Object *obj, struct MUIP_Show *msg)
     DoSuperMethodA(cl,obj,(Msg)msg);
     if (data->img)
         zune_imspec_show(data->img, obj);
+    /* no PNG picture loaded yet: no brush can be one */
+    if (MUIMB(MUIMasterBase)->PngLoaded)
+        dt_show_png(obj, data->img);
     return 1;
 }
 

@@ -27,6 +27,14 @@ What spotUP/openmui has on top of the 1.1b5 below.
   Button font's colour is not drawn yet. The code is in a module of its own
   (`Zmui4draw.mui`), loaded only by a program whose settings have such a
   colour (creep-ltx/openmui #24).
+- The Custom scrollbar type draws the theme's knob (its image inside the
+  knob frame, pressed while dragging) instead of the screen's plain one. The
+  other scrollbar types and window border scrollers are unchanged. The code
+  is in `Zpropknob.mui` (creep-ltx/openmui #23).
+- PNG theme pictures are read by OpenMUI itself, so their alpha channel is
+  kept whatever datatypes are installed. On a planar screen they are remapped
+  and blended onto the background. The code is in `Zpng.mui`, loaded only for
+  a file that is a PNG (creep-ltx/openmui #13).
 
 ### Changed
 
