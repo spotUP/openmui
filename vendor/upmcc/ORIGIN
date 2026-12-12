@@ -1,7 +1,7 @@
 UP-MCC 4.0 by Spot (spotUP), 2026-12-12
-https://github.com/spotUP/up-mcc (source), main 6b61bbe
+https://github.com/spotUP/up-mcc (source), main 073f087
 Archive: UP-MCC-4.0.lha
-SHA256 54e2c91b8f48d09af0539417ce3eb58513654be088568a8b56ab58d9e30cb811
+SHA256 45cef9c3f3b84e521c50d8ef1864e99f8a046cf2cf85d52fc46f17a0ee7a8c78
 The archive's Libs, Fonts, Themes, Docs and README are kept here unchanged;
 Docs/updemo.c is the archive's Demo/updemo.c and Include its
 Developer/include. Of the archive's classes only the eleven that OpenMUI
@@ -12,7 +12,5 @@ Licences: Docs/LICENSE (MIT, the package code), Docs/LICENSE.Lucide (ISC,
 the Lucide icons baked into up-mcc.library), Docs/LICENSE.Inter (SIL Open
 Font License 1.1, Fonts/Inter-Regular.ttf).
 
-Versions: up-mcc.library is 4.0 (08.12.2026) and UP-MCC.mcp 11.0
-(28.11.2026), but the classes still carry $VER 1.0 (07.11.2026), as in the
-1.0 release. Version cannot tell the two apart; tell them by size (UP-Button
-is 16368 bytes here, 90744 in 1.0).
+Versions: up-mcc.library is 4.0 (08.12.2026), UP-MCC.mcp 11.0 (12.12.2026) and
+every class 4.0 (12.12.2026).
