@@ -19,12 +19,6 @@ class TextHarness(Harness):
         self.allocs = 0
         self.trap(EXEC - 264, self.rem_tail)
         self.trap(EXEC - 684, self.counted_alloc)
-        self.trap(EXEC - 624, self.copy_mem)
-
-    def copy_mem(self):
-        source, dest, size = (self.cpu.r_reg(8), self.cpu.r_reg(9),
-                              self.cpu.r_reg(0))
-        self.mem.w_block(dest, bytes(self.mem.r_block(source, size)))
 
     def counted_alloc(self):
         self.allocs += 1

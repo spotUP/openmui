@@ -85,6 +85,7 @@ class Harness:
                            (684, self.alloc_vec),
                            (294, lambda: self.cpu.w_reg(0, TASK)),
                            (690, self.free_vec), (210, self.free_mem),
+                           (624, self.copy_mem),
                            (132, lambda: None), (138, lambda: None)]:  # Forbid, Permit
             self.trap(EXEC - offset, fn)
         for offset, fn in [(678, self.make_class), (714, self.free_class),
@@ -124,6 +125,11 @@ class Harness:
 
     def free_vec(self):
         del self.allocations[self.cpu.r_reg(9)]
+
+    def copy_mem(self):
+        source, dest, size = (self.cpu.r_reg(8), self.cpu.r_reg(9),
+                              self.cpu.r_reg(0))
+        self.mem.w_block(dest, bytes(self.mem.r_block(source, size)))
 
     # zune_mem_alloc(size: d0), zune_mem_free(block: a1, size: d0)
     def mem_alloc(self):
