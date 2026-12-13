@@ -4,7 +4,8 @@
 
 #include "../mui4draw.c"
 
-static const struct ZuneMui4drawModule mui4draw_module = {
+/* Not static: tests/check_window_pens.py finds the table by its name. */
+const struct ZuneMui4drawModule mui4draw_module = {
     mui4_open_pens, mui4_close_pens, mui4_area_setup, mui4_font_pen,
     mui4_text_draw
 };
