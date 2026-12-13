@@ -64,6 +64,7 @@ class WindowHarness(PenHarness):
         self.trap(GADTOOLS - 126, lambda: self.cpu.w_reg(0, 0))
         self.make_hook(WINDOW_SETUP, 'Setup', 0x80000)
         self.make_hook(WINDOW_CLEANUP, 'Cleanup', 0x80100)
+        self.next_address = 0x81000  # alloc() starts on the hook code
 
     def drawinfo(self):
         self.cpu.w_reg(0, 0 if self.mode == 'drawinfo failure' else DRAWINFO)
