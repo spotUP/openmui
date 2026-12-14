@@ -3,7 +3,7 @@
 #define PRAGMAS_UP_MCC_PRAGMAS_H
 
 /*
-**   $VER: up_mcc_pragmas.h 4.0 $Id: up-mcc_lib.sfd 4.0 (08.12.2026) $
+**   $VER: up_mcc_pragmas.h 5.0 $Id: up-mcc_lib.sfd 5.0 (14.12.2026) $
 **
 **   Direct ROM interface (pragma) definitions.
 **
@@ -194,6 +194,12 @@
 #endif /* __CLIB_PRAGMA_LIBCALL */
 #ifdef __CLIB_PRAGMA_AMICALL
  #pragma amicall(UPMCCBase, 0xc0, UP_ThemeActive())
+#endif /* __CLIB_PRAGMA_AMICALL */
+#ifdef __CLIB_PRAGMA_LIBCALL
+ #pragma libcall UPMCCBase UP_ThemeObjTokens c6 801
+#endif /* __CLIB_PRAGMA_LIBCALL */
+#ifdef __CLIB_PRAGMA_AMICALL
+ #pragma amicall(UPMCCBase, 0xc6, UP_ThemeObjTokens(a0))
 #endif /* __CLIB_PRAGMA_AMICALL */
 
 #endif /* PRAGMAS_UP_MCC_PRAGMAS_H */

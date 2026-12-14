@@ -115,7 +115,7 @@ ask whether to install the translations. Pretend mode changes nothing.
 What OpenMUI itself does not need comes in an archive of its own,
 `OpenMUI-Extras-<version>-<date>-amigaos3-m68k.lha`, with its own *Install*:
 
-- Spot's [UP-MCC](https://github.com/spotUP/up-mcc) 4.0.1: eleven flat-look
+- Spot's [UP-MCC](https://github.com/spotUP/up-mcc) 5.0.0: eleven flat-look
   classes and their preference page (`LIBS:MUI`), `up-mcc.library` (`LIBS:`),
   the Inter font (`FONTS:`) and UP-MCC's Dark and Light themes
   (`ENVARC:UP-MCC`). UP-MCC also works with a real MUI.

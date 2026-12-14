@@ -1,7 +1,7 @@
-UP-MCC 4.0.1 by Spot (spotUP), released 2026-12-14
-https://github.com/spotUP/up-mcc (tag v4.0.1)
-Release asset: UP-MCC-4.0.1.lha
-SHA256 484e710551d478c62b8072c2bbad461f4bf191bbc8df0cfd078082bd0a04388c
+UP-MCC 5.0.0 by Spot (spotUP), released 2026-12-14
+https://github.com/spotUP/up-mcc (tag v5.0.0)
+Release asset: UP-MCC-5.0.0.lha
+SHA256 01f26656961d4e1a60709267710e8ccc8fc5aa6673ecc9dfaa66312a7ce1da14
 The archive's Libs, Fonts, Themes, Docs and README are kept here unchanged
 (only the classes OpenMUI Extras ships, not all 73); Include/ is the archive's
 Developer/include and Docs/updemo.c is the archive's Demo/updemo.c. The binaries are

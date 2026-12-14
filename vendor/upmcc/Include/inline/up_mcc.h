@@ -132,4 +132,8 @@ typedef ULONG _sfdc_vararg;
       LP0(0xc0, ULONG, UP_ThemeActive ,\
       , UP_MCC_BASE_NAME)
 
+#define UP_ThemeObjTokens(___obj) \
+      LP1(0xc6, const ULONG *, UP_ThemeObjTokens , APTR, ___obj, a0,\
+      , UP_MCC_BASE_NAME)
+
 #endif /* !_INLINE_UP_MCC_H */

@@ -4,7 +4,7 @@
 #define CLIB_UP_MCC_PROTOS_H
 
 /*
-**   $VER: up_mcc_protos.h 4.0 $Id: up-mcc_lib.sfd 4.0 (08.12.2026) $
+**   $VER: up_mcc_protos.h 5.0 $Id: up-mcc_lib.sfd 5.0 (14.12.2026) $
 **
 **   C prototypes. For use with 32 bit integers only.
 **
@@ -56,6 +56,9 @@ LONG UP_DrawBar(APTR ctx, APTR rp, APTR bar);
 
 /* Version 4: 1 when the theme tokens are in force, 0 when the classes follow the MUI look. */
 ULONG UP_ThemeActive(void);
+
+/* Version 5 (ledger 1786): the tokens one object draws with (its application's Up Rough OpenMUI theme, the user theme, or NULL: MUI pens). */
+const ULONG * UP_ThemeObjTokens(APTR obj);
 
 #ifdef __cplusplus
 }

@@ -10,7 +10,7 @@ OpenMUI is not MUI and is not affiliated with MUI's authors.
 
 ### Changed
 
-- Extras: the bundled UP-MCC is now 4.0.1 (up-mcc.library ABI 3, vendor/upmcc/ORIGIN),
+- Extras: the bundled UP-MCC is now 5.0.0 (up-mcc.library version 5, new UP_ThemeObjTokens vector, vendor/upmcc/ORIGIN),
   with the stock MUIA_Cycle_Entries and MUIA_Cycle_Active tags in UP-Cycle.
 
 - MorphOS (MUI 4) themes now look closer to MorphOS: the settings program
