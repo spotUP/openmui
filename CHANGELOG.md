@@ -10,9 +10,8 @@ OpenMUI is not MUI and is not affiliated with MUI's authors.
 
 ### Changed
 
-- Extras: UP-Cycle.mcc and up-mcc.library are now the 13168-byte UP-Cycle and
-  up-mcc.library 3.0 (vendor/upmcc/ORIGIN), so cycles keep the UP look and can
-  select with the stock MUIA_Cycle_Entries and MUIA_Cycle_Active tags.
+- Extras: the bundled UP-MCC is now 4.0.1 (up-mcc.library ABI 3, vendor/upmcc/ORIGIN),
+  with the stock MUIA_Cycle_Entries and MUIA_Cycle_Active tags in UP-Cycle.
 
 - MorphOS (MUI 4) themes now look closer to MorphOS: the settings program
   keeps the parts of a theme value that OpenMUI now draws instead of cutting
