@@ -8,7 +8,7 @@ Requires:     AmigaOS 3.1+, 68000+, Installer 43+; OpenMUI or MUI
 OpenMUI Extras is what OpenMUI itself does not need, in an archive of its
 own with its own installer:
 
-- UP-MCC 1.0 by Spot: eleven flat-look MUI classes (UP-Button, UP-Text,
+- UP-MCC 4.0.1 by Spot: eleven flat-look MUI classes (UP-Button, UP-Text,
   UP-Panel, UP-Tabs, UP-Balance, UP-Slider, UP-Progress, UP-Cycle,
   UP-Field, UP-Scroller, UP-List), UP-MCC.mcp, up-mcc.library, the Inter
   font and UP-MCC's Dark and Light themes. UP-MCC works with OpenMUI and
@@ -36,7 +36,7 @@ Extras.
 
 Licences
 --------
-UP-MCC: MIT (Docs/UP-MCC/LICENSE), https://github.com/spotUP/selecta.
+UP-MCC: MIT (Docs/UP-MCC/LICENSE), https://github.com/spotUP/up-mcc.
 Its Lucide icons: ISC (LICENSE.Lucide). The Inter font: SIL Open Font
 License 1.1 (LICENSE.Inter). The Up Rough themes: MIT, by Spot.
 OpenMUI: https://github.com/creep-ltx/openmui
