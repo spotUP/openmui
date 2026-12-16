@@ -21,6 +21,7 @@
  * zune_imspec_setup.
  */
 
+#include <stddef.h>
 #include <string.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -82,10 +83,18 @@ static const UBYTE patternPens[][3] = {
  * pen; they are never set up, cleaned up or freed, and hold only the
  * fields their type reads (lean kept 18 whole specs, 900 bytes). */
 #define NPATTERN_SPECS (MUII_MARKBACKGROUND - MUII_SHADOWBACK + 1)
-struct shared_pattern { ImageSpecType type; LONG pattern; };
-struct shared_color { ImageSpecType type; struct MUI_PenSpec_intern penspec; };
-#define SP(n) {IST_PATTERN, n}
-#define SC(pen) {IST_COLOR, {PST_MUI, NULL, 0, FALSE, {pen}}}
+/* Short copies of MUI_ImageSpec_intern: each field up to the union must
+ * match it, or the shared specs read their pen or pattern from the
+ * wrong offset (the BR "bright" byte once shifted them by 2). */
+struct shared_pattern { ImageSpecType type; BYTE bright; LONG pattern; };
+struct shared_color { ImageSpecType type; BYTE bright;
+    struct MUI_PenSpec_intern penspec; };
+_Static_assert(offsetof(struct shared_pattern, pattern)
+    == offsetof(struct MUI_ImageSpec_intern, u.pattern), "shared pattern");
+_Static_assert(offsetof(struct shared_color, penspec)
+    == offsetof(struct MUI_ImageSpec_intern, u.penspec), "shared color");
+#define SP(n) {IST_PATTERN, 0, n}
+#define SC(pen) {IST_COLOR, 0, {PST_MUI, NULL, 0, FALSE, {pen}}}
 static const struct
 {
     struct shared_color color[4];
@@ -387,6 +396,25 @@ struct MUI_ImageSpec_intern *zune_imspec_setup(IPTR s,
                 ((rgb >> 16) & 0xff) * 0x01010101UL,
                 ((rgb >> 8) & 0xff) * 0x01010101UL,
                 (rgb & 0xff) * 0x01010101UL);
+        }
+        /* a dark screen's lifted Background, and the button face above
+         * it for the default ButtonBack ("0:128") */
+        if (spec->u.penspec.p_type == PST_MUI
+            && spec->u.penspec.p_mui == MPEN_BACKGROUND && mri->mri_Tail)
+        {
+            ULONG rgb = img == MUII_ButtonBack
+                ? mri->mri_Tail->ButtonBackRGB : mri->mri_Tail->WindowBackRGB;
+
+            if (rgb & LIFT_RGB)
+            {
+                if (is_shared_spec(spec)
+                    && !(spec = spec_new(IST_COLOR, NULL)))
+                    return NULL;
+                zune_penspec_fill_rgb(&spec->u.penspec,
+                    ((rgb >> 16) & 0xff) * 0x01010101UL,
+                    ((rgb >> 8) & 0xff) * 0x01010101UL,
+                    (rgb & 0xff) * 0x01010101UL);
+            }
         }
         if (!is_shared_spec(spec))
             zune_penspec_setup(&spec->u.penspec, mri);

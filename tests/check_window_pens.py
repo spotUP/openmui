@@ -158,11 +158,14 @@ def check_dark(path):
             self.requests.append(self.mem.r_cstr(self.mem.r32(self.cpu.r_sp() + 8)))
             self.cpu.w_reg(0, 0xffffffff)
 
-    for screen, expected in (
-            # black background 00, shine 40, shadow 20: lifted
-            ((2, 0, 1), [grey(0x6a), grey(0x46), grey(0x3a), grey(0x31), grey(0x0a)]),
-            # Workbench-like: background a0, shine e0, shadow 00: kept
-            ((7, 5, 0), ['s3', grey(0xb0), 's7', grey(0x84), 's4'])):
+    for screen, expected, backs in (
+            # black background 00, shine 40, shadow 20: lifted, Shine
+            # EDGE_STEP above the button face (background + 0x18)
+            ((2, 0, 1), [grey(0x82), grey(0x4c), grey(0x3a), grey(0x31), grey(0x0a)],
+             {0x803a3a3a, 0x80525252}),
+            # Workbench-like: background a0, shine e0, shadow 00: kept, no
+            # lifted window or button background
+            ((7, 5, 0), ['s3', grey(0xb0), 's7', grey(0x84), 's4'], set())):
         h = SysHarness(path, 'root setup failure', None, True)
         try:
             for i, spec in enumerate(('s3', '', 's7', '', 's4')):
@@ -171,10 +174,13 @@ def check_dark(path):
                 h.mem.w16(DRAWPENS + 2 * dri, pen)
             h.opened(1)
             assert h.requests[:5] == expected, (screen, h.requests[:5])
+            # mri_Tail's WindowBackRGB, ButtonBackRGB (LIFT_RGB | 0xRRGGBB)
+            tail = {h.mem.r32(0x7d800 + o) for o in range(0, 0x400, 2)}
+            assert {v for v in tail if v >> 24 == 0x80} == backs, (screen, backs)
             h.opened(0)
         finally:
             h.machine.cleanup()
-    print(f'{path.name}: dark screen lifts borrowed default pens; grey screen keeps them')
+    print(f'{path.name}: dark screen lifts borrowed default pens and the button face; grey screen keeps them')
 
 
 if __name__ == '__main__':

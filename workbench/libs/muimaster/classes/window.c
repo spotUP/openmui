@@ -1312,6 +1312,9 @@ static ULONG DoHalfshadowGun(ULONG a, ULONG b)
 #define SURFACE_FLOOR 0x3a
 #define EDGE_STEP 0x30
 #define LUMA_FLOOR (0x2cUL * 0x2c * 10000) /* about 1.5:1 to black */
+/* a lifted Background puts the button face this far above it; Shine stays
+ * EDGE_STEP above the face */
+#define FACE_STEP 0x18
 
 static LONG GunMax(const ULONG *c)
 {
@@ -1357,9 +1360,12 @@ static ULONG LiftDarkPens(ULONG *rgb, ULONG may)
     while (GunLuma(rgb + 3) < LUMA_FLOOR && GunAdd(rgb + 3, 4))
         lifted |= 2;
     m = GunMax(rgb + 3);
+    if (lifted)
+        m += FACE_STEP;
     if ((may & 1) && GunMax(rgb) < m + EDGE_STEP
         && GunAdd(rgb, m + EDGE_STEP - GunMax(rgb)))
         lifted |= 1;
+    m = GunMax(rgb + 3);
     if ((may & 4) && GunMax(rgb + 6) > m - EDGE_STEP
         && GunAdd(rgb + 6, m - EDGE_STEP - GunMax(rgb + 6)))
         lifted |= 4;
@@ -1471,6 +1477,17 @@ static __attribute__((noinline)) void InitRenderInfoPens(Object *obj, struct MUI
             may |= 1UL << i;
     }
     lifted = LiftDarkPens(rgbtable, may);
+    mri->mri_Tail->WindowBackRGB = mri->mri_Tail->ButtonBackRGB = 0;
+    if (lifted & 2)
+    {
+        ULONG face[3] = { rgbtable[3], rgbtable[4], rgbtable[5] };
+
+        GunAdd(face, FACE_STEP);
+        mri->mri_Tail->WindowBackRGB = LIFT_RGB | ((rgbtable[3] >> 8) & 0xff0000)
+            | ((rgbtable[4] >> 16) & 0xff00) | (rgbtable[5] >> 24);
+        mri->mri_Tail->ButtonBackRGB = LIFT_RGB | ((face[0] >> 8) & 0xff0000)
+            | ((face[1] >> 16) & 0xff00) | (face[2] >> 24);
+    }
 
     for (i = 0; i < MPEN_COUNT; i++)
     {
