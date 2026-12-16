@@ -163,6 +163,10 @@ def check_dark(path):
             # EDGE_STEP above the button face (background + 0x18)
             ((2, 0, 1), [grey(0x82), grey(0x4c), grey(0x3a), grey(0x31), grey(0x0a)],
              {0x803a3a3a, 0x80525252}),
+            # black background 00, shine e0 (a terminal's text colour): the
+            # lift lowers Shine to the same EDGE_STEP above the face
+            ((7, 0, 1), [grey(0x82), grey(0x4c), grey(0x3a), grey(0x31), grey(0x0a)],
+             {0x803a3a3a, 0x80525252}),
             # Workbench-like: background a0, shine e0, shadow 00: kept, no
             # lifted window or button background
             ((7, 5, 0), ['s3', grey(0xb0), 's7', grey(0x84), 's4'], set())):
@@ -180,7 +184,7 @@ def check_dark(path):
             h.opened(0)
         finally:
             h.machine.cleanup()
-    print(f'{path.name}: dark screen lifts borrowed default pens and the button face; grey screen keeps them')
+    print(f'{path.name}: dark screen lifts borrowed default pens, caps Shine and lifts the button face; grey screen keeps them')
 
 
 if __name__ == '__main__':

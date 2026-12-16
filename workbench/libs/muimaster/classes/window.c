@@ -1308,6 +1308,7 @@ static ULONG DoHalfshadowGun(ULONG a, ULONG b)
  * the pens that borrow a screen colour are lifted, each channel by the same
  * step so the hue stays: the background's brightest channel to
  * SURFACE_FLOOR and its luminance to LUMA_FLOOR, Shine EDGE_STEP above it
+ * (lowered too when the screen's Shine is brighter)
  * and Shadow EDGE_STEP below it (the DEViLBOX dark-chrome rule). */
 #define SURFACE_FLOOR 0x3a
 #define EDGE_STEP 0x30
@@ -1362,7 +1363,10 @@ static ULONG LiftDarkPens(ULONG *rgb, ULONG may)
     m = GunMax(rgb + 3);
     if (lifted)
         m += FACE_STEP;
-    if ((may & 1) && GunMax(rgb) < m + EDGE_STEP
+    /* on a lifted (dark) screen Shine sits exactly EDGE_STEP above the
+     * face: the screen's own Shine is often its bright text colour */
+    if ((may & 1) && (lifted ? GunMax(rgb) != m + EDGE_STEP
+            : GunMax(rgb) < m + EDGE_STEP)
         && GunAdd(rgb, m + EDGE_STEP - GunMax(rgb)))
         lifted |= 1;
     m = GunMax(rgb + 3);
