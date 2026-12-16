@@ -151,6 +151,9 @@ def check_dark(path):
     from check_window_lifecycle import WindowHarness
 
     class SysHarness(WindowHarness):
+        # three more pen specs formatted per setup than the derived case
+        cycle_budget = 300000
+
         def obtain_pen(self):
             self.requests.append(self.mem.r_cstr(self.mem.r32(self.cpu.r_sp() + 8)))
             self.cpu.w_reg(0, 0xffffffff)
