@@ -21,3 +21,11 @@ $VER 1.0 (07.11.2026), so Version cannot tell them apart; tell them by size.
 UP-Cycle 3.0 opens UP-List and UP-Scroller by name for its popup, so the 3.0
 pair is vendored with it (the 1.0 files were 71532 and 64836 bytes). The other
 classes are still the 1.0 release files.
+
+Superseded, 2026-12-14 (owner's choice): every file under Libs/ is now the UP-
+MCC 5.0.0 build (14.12.2026) from the makerelease tree (amiga/build/upmcc),
+the same build the native Amiga Partyline ships in its archive. UP-Field 5.0.0
+hides the password in secret mode; UP-Field 1.0 showed it in plain text. The
+whole set is replaced at once, because the classes open each other and up-
+mcc.library (UP-Cycle opens UP-List and UP-Scroller). The 1.0 and 3.0 notes
+above describe the earlier files.

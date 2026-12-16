@@ -137,6 +137,54 @@ def check(path):
                 h.machine.cleanup()
     print(f'{path.name}: window owned/borrowed/failed/shared pens balance '
           'across repeated setup and cleanup; public pen ABI stays UWORD')
+    check_dark(path)
+
+
+def grey(v):
+    return 'r' + ','.join([f'{v * 0x01010101:08x}'] * 3)
+
+
+def check_dark(path):
+    """Default pens that borrow the screen (Shine, Background, Shadow): a
+    dark screen lifts them, a grey Workbench keeps them. Screen colour n is
+    grey n * 0x20; DrawInfo SHINEPEN is 3, SHADOWPEN 4, BACKGROUNDPEN 7."""
+    from check_window_lifecycle import WindowHarness
+
+    class SysHarness(WindowHarness):
+        # three more pen specs formatted per setup than the derived case
+        cycle_budget = 300000
+
+        def obtain_pen(self):
+            self.requests.append(self.mem.r_cstr(self.mem.r32(self.cpu.r_sp() + 8)))
+            self.cpu.w_reg(0, 0xffffffff)
+
+    for screen, expected, backs in (
+            # black background 00, shine 40, shadow 20: lifted, Shine
+            # EDGE_STEP above the button face (background + 0x18)
+            ((2, 0, 1), [grey(0x82), grey(0x4c), grey(0x3a), grey(0x31), grey(0x0a)],
+             {0x803a3a3a, 0x80525252}),
+            # black background 00, shine e0 (a terminal's text colour): the
+            # lift lowers Shine to the same EDGE_STEP above the face
+            ((7, 0, 1), [grey(0x82), grey(0x4c), grey(0x3a), grey(0x31), grey(0x0a)],
+             {0x803a3a3a, 0x80525252}),
+            # Workbench-like: background a0, shine e0, shadow 00: kept, no
+            # lifted window or button background
+            ((7, 5, 0), ['s3', grey(0xb0), 's7', grey(0x84), 's4'], set())):
+        h = SysHarness(path, 'root setup failure', None, True)
+        try:
+            for i, spec in enumerate(('s3', '', 's7', '', 's4')):
+                h.mem.w_block(SPECS + 32 * i, spec.encode() + b'\0')
+            for dri, pen in zip((3, 7, 4), screen):  # SHINE, BACKGROUND, SHADOW
+                h.mem.w16(DRAWPENS + 2 * dri, pen)
+            h.opened(1)
+            assert h.requests[:5] == expected, (screen, h.requests[:5])
+            # mri_Tail's WindowBackRGB, ButtonBackRGB (LIFT_RGB | 0xRRGGBB)
+            tail = {h.mem.r32(0x7d800 + o) for o in range(0, 0x400, 2)}
+            assert {v for v in tail if v >> 24 == 0x80} == backs, (screen, backs)
+            h.opened(0)
+        finally:
+            h.machine.cleanup()
+    print(f'{path.name}: dark screen lifts borrowed default pens, caps Shine and lifts the button face; grey screen keeps them')
 
 
 if __name__ == '__main__':

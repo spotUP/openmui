@@ -383,7 +383,15 @@ struct MUI_RenderInfoTail
                          * (Navigation page), a MUI_ObtainPen token or -1 */
     LONG OutlinePen;    /* the settings' rounded frame outline colour, a
                          * MUI_ObtainPen token or -1 (Halfshadow) */
+    /* a dark screen's lifted Background and the button face above it, as
+     * LIFT_RGB | 0xRRGGBB, 0 when the Background is not lifted:
+     * zune_imspec_setup draws Background colour specs in these RGBs, as
+     * the nearest palette pen may be the dark colour that was lifted */
+    ULONG WindowBackRGB;
+    ULONG ButtonBackRGB;
 };
+
+#define LIFT_RGB 0x80000000UL
 
 struct MUI_RenderInfo
 {
