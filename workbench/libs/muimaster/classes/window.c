@@ -1302,6 +1302,70 @@ static ULONG DoHalfshadowGun(ULONG a, ULONG b)
     return val;
 }
 
+/* Dark screen palettes (a terminal theme written to the Workbench, pen 0
+ * near black) leave the default pens, which follow the screen like MUI
+ * 3.9, with a black background and a Shadow edge that matches it. Only
+ * the pens that borrow a screen colour are lifted, each channel by the same
+ * step so the hue stays: the background's brightest channel to
+ * SURFACE_FLOOR and its luminance to LUMA_FLOOR, Shine EDGE_STEP above it
+ * and Shadow EDGE_STEP below it (the DEViLBOX dark-chrome rule). */
+#define SURFACE_FLOOR 0x3a
+#define EDGE_STEP 0x30
+#define LUMA_FLOOR (0x2cUL * 0x2c * 10000) /* about 1.5:1 to black */
+
+static LONG GunMax(const ULONG *c)
+{
+    ULONG m = c[0] > c[1] ? c[0] : c[1];
+    return (LONG)((m > c[2] ? m : c[2]) >> 24);
+}
+
+static ULONG GunLuma(const ULONG *c)
+{
+    ULONG r = c[0] >> 24, g = c[1] >> 24, b = c[2] >> 24;
+    return 2126 * r * r + 7152 * g * g + 722 * b * b;
+}
+
+/* Add d to each channel, clamped; TRUE when a channel changed. */
+static BOOL GunAdd(ULONG *c, LONG d)
+{
+    BOOL changed = FALSE;
+    int i;
+
+    for (i = 0; i < 3; i++)
+    {
+        LONG v = (LONG)(c[i] >> 24) + d;
+        ULONG n = (ULONG)(v < 0 ? 0 : v > 255 ? 255 : v) * 0x01010101;
+
+        changed |= n != c[i];
+        c[i] = n;
+    }
+    return changed;
+}
+
+/* rgb: shine, background, shadow guns. Lifts those set in may (bit 0
+ * shine, 1 background, 2 shadow); the ones changed, in the same bits. */
+static ULONG LiftDarkPens(ULONG *rgb, ULONG may)
+{
+    ULONG lifted = 0;
+    LONG m;
+
+    if (!(may & 2))
+        return 0;
+    if (GunAdd(rgb + 3, SURFACE_FLOOR - GunMax(rgb + 3) > 0
+            ? SURFACE_FLOOR - GunMax(rgb + 3) : 0))
+        lifted |= 2;
+    while (GunLuma(rgb + 3) < LUMA_FLOOR && GunAdd(rgb + 3, 4))
+        lifted |= 2;
+    m = GunMax(rgb + 3);
+    if ((may & 1) && GunMax(rgb) < m + EDGE_STEP
+        && GunAdd(rgb, m + EDGE_STEP - GunMax(rgb)))
+        lifted |= 1;
+    if ((may & 4) && GunMax(rgb + 6) > m - EDGE_STEP
+        && GunAdd(rgb + 6, m - EDGE_STEP - GunMax(rgb + 6)))
+        lifted |= 4;
+    return lifted;
+}
+
 /* Create a sysiclass image for which using the live borrowed screen
  * DrawInfo. Return an owned BOOPSI image or NULL; the caller must dispose a
  * successful image before releasing its DrawInfo.
@@ -1381,7 +1445,7 @@ static __attribute__((noinline)) void InitRenderInfoPens(Object *obj, struct MUI
         SHINEPEN, BACKGROUNDPEN, BACKGROUNDPEN, BACKGROUNDPEN,
         SHADOWPEN, TEXTPEN, FILLPEN, HIGHLIGHTTEXTPEN
     };
-    ULONG rgbtable[3 * 3];
+    ULONG rgbtable[3 * 3], may = 0, lifted;
     int i;
 
     /* Also supply valid borrowed pens if a requested allocation fails. */
@@ -1396,6 +1460,17 @@ static __attribute__((noinline)) void InitRenderInfoPens(Object *obj, struct MUI
         GetRGB32(mri->mri_Colormap,
             mri->mri_DrawInfo->dri_Pens[fallback[i == 6 ? 4 : i / 3]], 1,
             rgbtable + i);
+    /* shine, background, shadow: lifted only where they borrow the screen */
+    for (i = 0; i < 3; i++)
+    {
+        int p = i == 2 ? MPEN_SHADOW : i == 1 ? MPEN_BACKGROUND : MPEN_SHINE;
+        CONST_STRPTR pref = muiGlobalInfo(obj)->mgi_Prefs->mui_pens[p];
+
+        if ((pref[0] ? pref[0]
+                : MUIMB(MUIMasterBase)->defaultPens[p].buf[0]) == PST_SYS)
+            may |= 1UL << i;
+    }
+    lifted = LiftDarkPens(rgbtable, may);
 
     for (i = 0; i < MPEN_COUNT; i++)
     {
@@ -1404,8 +1479,18 @@ static __attribute__((noinline)) void InitRenderInfoPens(Object *obj, struct MUI
         struct MUI_PenSpec *spec = pref[0] ? (struct MUI_PenSpec *)pref
             : &MUIMB(MUIMasterBase)->defaultPens[i];
         LONG pen;
+        int slot = i == MPEN_SHADOW ? 2 : i == MPEN_BACKGROUND ? 1
+            : i == MPEN_SHINE ? 0 : -1;
 
-        if (!spec->buf[0] &&
+        if (slot >= 0 && (lifted & (1UL << slot)))
+        {
+            ULONG *c = rgbtable + 3 * slot;
+
+            snprintf(derived.buf, sizeof(derived.buf), "r%08x,%08x,%08x",
+                (unsigned int)c[0], (unsigned int)c[1], (unsigned int)c[2]);
+            spec = &derived;
+        }
+        else if (!spec->buf[0] &&
             (i == MPEN_HALFSHINE || i == MPEN_HALFSHADOW))
         {
             ULONG gun[3];

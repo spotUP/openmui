@@ -137,6 +137,41 @@ def check(path):
                 h.machine.cleanup()
     print(f'{path.name}: window owned/borrowed/failed/shared pens balance '
           'across repeated setup and cleanup; public pen ABI stays UWORD')
+    check_dark(path)
+
+
+def grey(v):
+    return 'r' + ','.join([f'{v * 0x01010101:08x}'] * 3)
+
+
+def check_dark(path):
+    """Default pens that borrow the screen (Shine, Background, Shadow): a
+    dark screen lifts them, a grey Workbench keeps them. Screen colour n is
+    grey n * 0x20; DrawInfo SHINEPEN is 3, SHADOWPEN 4, BACKGROUNDPEN 7."""
+    from check_window_lifecycle import WindowHarness
+
+    class SysHarness(WindowHarness):
+        def obtain_pen(self):
+            self.requests.append(self.mem.r_cstr(self.mem.r32(self.cpu.r_sp() + 8)))
+            self.cpu.w_reg(0, 0xffffffff)
+
+    for screen, expected in (
+            # black background 00, shine 40, shadow 20: lifted
+            ((2, 0, 1), [grey(0x6a), grey(0x46), grey(0x3a), grey(0x31), grey(0x0a)]),
+            # Workbench-like: background a0, shine e0, shadow 00: kept
+            ((7, 5, 0), ['s3', grey(0xb0), 's7', grey(0x84), 's4'])):
+        h = SysHarness(path, 'root setup failure', None, True)
+        try:
+            for i, spec in enumerate(('s3', '', 's7', '', 's4')):
+                h.mem.w_block(SPECS + 32 * i, spec.encode() + b'\0')
+            for dri, pen in zip((3, 7, 4), screen):  # SHINE, BACKGROUND, SHADOW
+                h.mem.w16(DRAWPENS + 2 * dri, pen)
+            h.opened(1)
+            assert h.requests[:5] == expected, (screen, h.requests[:5])
+            h.opened(0)
+        finally:
+            h.machine.cleanup()
+    print(f'{path.name}: dark screen lifts borrowed default pens; grey screen keeps them')
 
 
 if __name__ == '__main__':
