@@ -8,12 +8,12 @@ Requires:     AmigaOS 3.1+, 68000+, Installer 43+; OpenMUI or MUI
 OpenMUI Extras is what OpenMUI itself does not need, in an archive of its
 own with its own installer:
 
-- UP-MCC 1.0 by Spot: eleven flat-look MUI classes (UP-Button, UP-Text,
+- UP-MCC 5.0.0 by Spot: eleven flat-look MUI classes (UP-Button, UP-Text,
   UP-Panel, UP-Tabs, UP-Balance, UP-Slider, UP-Progress, UP-Cycle,
   UP-Field, UP-Scroller, UP-List), UP-MCC.mcp, up-mcc.library, the Inter
   font and UP-MCC's Dark and Light themes. UP-MCC works with OpenMUI and
-  with a real MUI. UP-Cycle, UP-List, UP-Scroller and up-mcc.library are
-  up-mcc 4.0 (08.12.2026); the other classes are 1.0.
+  with a real MUI. All classes and up-mcc.library are up-mcc 5.0.0
+  (14.12.2026).
 - Up Rough Dark and Up Rough Light, themes for OpenMUI's preferences
   program (Theme cycle on the System page), made by Spot from UP-MCC's
   themes, plus Up Rough Dark Lowres and Up Rough Light Lowres (topaz 8,

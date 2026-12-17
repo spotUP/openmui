@@ -38,9 +38,8 @@ CLASS_FILES = (*PLUGINS.values(), *IMAGE_CLASSES)
 # OpenMUI Extras, a package of its own with its own installer (release.py
 # extras(), dist/Install-Extras): what OpenMUI itself does not need. Staged
 # by sdk() into Extras/ of the build, laid out as in the package.
-# - Spot's UP-MCC 1.0 (MIT; github.com/spotUP/selecta), shipped as released
-#   except UP-Cycle, UP-List, UP-Scroller and up-mcc.library, which are 4.0
-#   (vendor/upmcc, ORIGIN): its classes into Libs/MUI, up-mcc.library into
+# - Spot's UP-MCC 5.0.0 (MIT; github.com/spotUP/selecta), the makerelease
+#   build (vendor/upmcc, ORIGIN): its classes into Libs/MUI, up-mcc.library into
 #   Libs, the Inter font into Fonts, its themes into Themes/UP-MCC, its
 #   documents into Docs/UP-MCC and its headers into SDK/include.
 # - Themes for the preferences program's Theme cycle (workbench/prefs/Zune/

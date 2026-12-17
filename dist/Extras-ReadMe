@@ -3,10 +3,10 @@ OpenMUI Extras, released with [STAGE] ([RELEASE])
 
 What OpenMUI itself does not need, with its own installer:
 
-- UP-MCC 1.0 by Spot: eleven flat-look MUI classes, UP-MCC.mcp,
+- UP-MCC 5.0.0 by Spot: eleven flat-look MUI classes, UP-MCC.mcp,
   up-mcc.library, the Inter font and UP-MCC's Dark and Light themes.
-  UP-MCC works with OpenMUI and with a real MUI. UP-Cycle, UP-List,
-  UP-Scroller and up-mcc.library are up-mcc 4.0 (08.12.2026); the other classes are 1.0.
+  UP-MCC works with OpenMUI and with a real MUI. All classes and
+  up-mcc.library are up-mcc 5.0.0 (14.12.2026).
 - Up Rough Dark and Up Rough Light (plus Lowres variants for AGA/ECS screens): themes for OpenMUI's preferences
   program (Theme cycle on the System page). None is chosen for you.
 
@@ -34,7 +34,7 @@ used.
 
 Licences
 --------
-UP-MCC 1.0 is by Spot (spotUP), https://github.com/spotUP/selecta: MIT
+UP-MCC 5.0.0 is by Spot (spotUP), https://github.com/spotUP/selecta: MIT
 (Docs/UP-MCC/LICENSE), its Lucide icons ISC (LICENSE.Lucide), the Inter
 font SIL Open Font License 1.1 (LICENSE.Inter). The Up Rough themes are
 Spot's, MIT, made with theme2prefs.py (https://github.com/spotUP/makerelease).
