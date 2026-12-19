@@ -349,13 +349,22 @@ IPTR Popstring__OM_GET(struct IClass *cl, Object *obj, struct opGet *msg)
 {
     struct Popstring_DATA *data = INST_DATA(cl, obj);
 
+    IPTR v;
+
+    /* all five (MUI 3.8 answers them; get(pop, MUIA_Popstring_Button)
+     * left the caller's storage unwritten) */
     switch (msg->opg_AttrID)
     {
-    case MUIA_Popstring_String:
-        STORE = (IPTR) data->string;
-        return 1;
+    case MUIA_Popstring_String:    v = (IPTR) data->string;     break;
+    case MUIA_Popstring_Button:    v = (IPTR) data->button;     break;
+    case MUIA_Popstring_OpenHook:  v = (IPTR) data->open_hook;  break;
+    case MUIA_Popstring_CloseHook: v = (IPTR) data->close_hook; break;
+    case MUIA_Popstring_Toggle:    v = data->toggle;            break;
+    default:
+        return DoSuperMethodA(cl, obj, (Msg) msg);
     }
-    return DoSuperMethodA(cl, obj, (Msg) msg);
+    STORE = v;
+    return 1;
 }
 #undef STORE
 

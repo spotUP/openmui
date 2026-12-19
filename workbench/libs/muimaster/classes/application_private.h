@@ -93,6 +93,7 @@ struct MUI_ApplicationData
     APTR                    app_SpareStack;     /* see zune_deep_call() */
     BOOL                    app_SpareBusy;
     struct AppMenuItem      *app_AppMenu;  /* Tools menu item while iconified */
+    ULONG                   app_MenuHelp;   /* the Help key's last item */
 };
 
 #define WINPOS(data) ((struct windowpos *)((data)->app_WinPos + 1))

@@ -151,9 +151,10 @@ struct BitMapNode
     /* Basic alpha-blitting implementation */
     APTR bmn_BitMapBuffer;      /* Same data as bmn_BitMap but 32-bit ARGB */
 
-    /* The ghosted look (made at its first use): a checkerboard mask, and
-     * on a palette screen a plain copy of an interleaved image (the OS's
-     * masked blit takes the mask wrongly for interleaved bitmaps) */
+    /* The ghosted look (made at its first use): a checkerboard mask
+     * (AllocVec), and a plain copy of an image that is not a standard
+     * non-interleaved planar bitmap: the OS's masked blit steps the mask
+     * with the source's BytesPerRow */
     PLANEPTR bmn_GhostMask;
     struct BitMap *bmn_GhostBitMap;
 };
@@ -517,29 +518,39 @@ STATIC VOID BltBackgroundBitMap(struct BitMapNode *dest_bmn, long xSrc,
     }
 }
 //-------------------------------------
-/* The ghosted look's mask and, for an interleaved image, its plain copy
- * (the mask's rows then fit the source's planes); FALSE without memory:
- * the image is drawn solid */
+/* A standard planar bitmap, not interleaved: the masked blit's mask rows
+ * are its BytesPerRow apart */
+#define GHOST_PLAIN(bm) ((GetBitMapAttr((bm), BMA_FLAGS) \
+    & (BMF_STANDARD | BMF_INTERLEAVED)) == BMF_STANDARD)
+
+/* The ghosted look's mask, rows as wide as the source's (an AGA friend
+ * bitmap's rows are wider than its pixels: 8 bytes for 37 pixels), and
+ * for an interleaved or RTG image a plain copy; FALSE without memory or
+ * a plain copy (deeper than 8 bits): the image is drawn solid */
 STATIC BOOL GhostPrepare(struct BitMapNode *bmn)
 {
     struct BitMap *bm = bmn->bmn_BitMap;
     LONG w = bmn->bmn_Width, h = bmn->bmn_Height;
-    LONG rowwords = (w + 15) >> 4, y, i;
+    LONG rowwords, y, i;
     UWORD *m;
 
     if (bmn->bmn_GhostMask)
         return TRUE;
     if (w <= 0 || h <= 0 || !bm)
         return FALSE;
-    if (GetBitMapAttr(bm, BMA_FLAGS) & BMF_INTERLEAVED)
+    if (!GHOST_PLAIN(bm))
     {
-        if (!(bmn->bmn_GhostBitMap = AllocBitMap(w, h,
+        /* (a deep RTG image: drawn solid) */
+        if (GetBitMapAttr(bm, BMA_DEPTH) > 8
+            || !(bmn->bmn_GhostBitMap = AllocBitMap(w, h,
             GetBitMapAttr(bm, BMA_DEPTH), 0, NULL)))
             return FALSE;
         BltBitMap(bm, 0, 0, bmn->bmn_GhostBitMap, 0, 0, w, h, 0xc0, 0xff,
             NULL);
+        bm = bmn->bmn_GhostBitMap;
     }
-    if (!(m = AllocMem(rowwords * 2 * h, MEMF_CHIP)))
+    rowwords = bm->BytesPerRow >> 1;
+    if (!GHOST_PLAIN(bm) || !(m = AllocVec(rowwords * 2 * h, MEMF_CHIP)))
     {
         if (bmn->bmn_GhostBitMap)
             FreeBitMap(bmn->bmn_GhostBitMap);
@@ -795,9 +806,7 @@ struct BitMapNode *CreateBitMapNodeA(struct TagItem *tagList)
 //-------------------------------------
 VOID DeleteBitMapNode(struct BitMapNode *bmn)
 {
-    if (bmn->bmn_GhostMask)
-        FreeMem(bmn->bmn_GhostMask,
-            ((bmn->bmn_Width + 15) >> 4) * 2 * bmn->bmn_Height);
+    FreeVec(bmn->bmn_GhostMask);
     if (bmn->bmn_GhostBitMap)
         FreeBitMap(bmn->bmn_GhostBitMap);
     if (bmn->bmn_SaveBitMap)

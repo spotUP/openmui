@@ -895,6 +895,24 @@ static __attribute__((noinline)) void List_Tell(struct IClass *cl,
  Calculates the number of visible entry lines. Returns 1 if it has
  changed
 **************************************************************************/
+/* rows * the row height, and room / the row height: the factors are
+ * WORDs (rows in view, a row's height, the area's height), so one MULS.W
+ * or DIVS.W does it; the 68000's 32-bit multiply and divide are libgcc
+ * calls (a scroll step made five of them) */
+static inline __attribute__((always_inline)) LONG List_RowsPx(
+    struct MUI_ListData *data, LONG rows)
+{
+    return (WORD)rows * (WORD)data->entry_maxheight;
+}
+
+static inline __attribute__((always_inline)) LONG List_RowsIn(
+    struct MUI_ListData *data, LONG room)
+{
+    __asm__("divs.w %1,%0" : "+d"(room) : "d"((WORD)data->entry_maxheight)
+        : "cc");
+    return (WORD)room;
+}
+
 static int CalcVertVisible(struct IClass *cl, Object *obj)
 {
     struct MUI_ListData *data = INST_DATA(cl, obj);
@@ -909,17 +927,17 @@ static int CalcVertVisible(struct IClass *cl, Object *obj)
         /* MUI 3.8 shows only whole rows and centres them: the spare
          * pixels are shared above and below (demopix: the Floattext of
          * MUI-Demo's Groups window) */
-        data->entries_visible = room / data->entry_maxheight;
+        data->entries_visible = List_RowsIn(data, room);
         data->entries_top_pixel +=
-            (room - data->entries_visible * data->entry_maxheight) / 2;
+            (room - List_RowsPx(data, data->entries_visible)) / 2;
     }
     else
         /* Like MUI 3.9, count, draw and scroll by the rows that are at
          * least partly visible: the last one may be cut off at the bottom,
          * entries start at the top, spare space stays below them
          * (tests/native/listvisible.c) */
-        data->entries_visible = (room + data->entry_maxheight - 1)
-            / data->entry_maxheight;
+        data->entries_visible = List_RowsIn(data,
+            room + data->entry_maxheight - 1);
     data->vertprop_visible = data->entries_visible;
 
     if (data->entries_visible != old_entries_visible)
@@ -1663,6 +1681,9 @@ IPTR List__OM_SET(struct IClass *cl, Object *obj, struct opSet *msg)
                 }
                 else
                     new_entries_active = -1;
+                /* Notify passes ti_Data as MUIV_TriggerValue: the row,
+                 * not MUIV_List_Active_Down (as Numeric does) */
+                tag->ti_Data = new_entries_active;
 
                 if (data->entries_active != new_entries_active)
                 {
@@ -1781,9 +1802,10 @@ IPTR List__OM_SET(struct IClass *cl, Object *obj, struct opSet *msg)
                 if (data->flags & LIST_CHANGED)
                 {
                     MUI_Redraw(obj, MADF_DRAWUPDATE);
-                    if (data->entries_num != XGET(obj, MUIA_List_VertProp_Entries))
+                    /* the values OM_GET gives, without its dispatch */
+                    if (data->entries_num != data->vertprop_entries)
                         set(obj, MUIA_List_VertProp_Entries, data->entries_num);
-                    if (data->entries_first != XGET(obj, MUIA_List_VertProp_First))
+                    if (data->entries_first != data->vertprop_first)
                         set(obj, MUIA_List_VertProp_First, data->entries_first);
                 }
                 data->flags &= ~LIST_CHANGED;
@@ -2512,13 +2534,15 @@ static BOOL List_DrawBars(Object *obj, struct MUI_ListData *data, LONG y,
 }
 
 /* The background of the entry area's rows from y on, h pixels high, in
- * step with the scrolled entries */
+ * step with the scrolled entries. zune_draw_background: Area's own fill
+ * without the dispatch through List, Group and Area when no class of the
+ * list could intercept MUIM_DrawBackground (a subclass still gets it). */
 static __attribute__((noinline)) void List_Backfill(Object *obj,
     struct MUI_ListData *data, LONG y, LONG h)
 {
     Object *area = data->area;
 
-    DoMethod(obj, MUIM_DrawBackground, _mleft(area), y, _mwidth(area), h,
+    zune_draw_background(obj, _mleft(area), y, _mwidth(area), h,
         0, y - _mtop(area) + data->entries_first * data->entry_maxheight, 0);
 }
 
@@ -2610,8 +2634,9 @@ IPTR List__MUIM_Draw(struct IClass *cl, Object *obj, struct MUIP_Draw *msg)
                 || data->update == UPDATEMODE_ALL
                 || data->update == (UPDATEMODE_ENTRY | UPDATEMODE_ALL))
             && data->entries_top_pixel >= _mtop(area)
-            && data->entries_top_pixel + data->entries_visible
-                * data->entry_maxheight - 1 <= entries_bottom))
+            && data->entries_top_pixel
+                + List_RowsPx(data, data->entries_visible) - 1
+                    <= entries_bottom))
         List_NeedClip(obj, data, &clip);
 
     if ((msg->flags & MADF_DRAWUPDATE) == 0 || data->update == UPDATEMODE_ALL)
@@ -2651,10 +2676,10 @@ IPTR List__MUIM_Draw(struct IClass *cl, Object *obj, struct MUIP_Draw *msg)
              * background pen: they are painted below in any case (their
              * background, then the rows), so the fill was one blit for
              * nothing (opbench "list scroll line" -0.6 ms) */
-            ScrollRasterBF(_rp(obj), 0, diffy * data->entry_maxheight,
+            ScrollRasterBF(_rp(obj), 0, List_RowsPx(data, diffy),
                 _mleft(area), y,
                 _mright(area),
-                MIN(y + data->entry_maxheight * data->entries_visible,
+                MIN(y + List_RowsPx(data, data->entries_visible),
                     entries_bottom));
 
             scroll_caused_damage =
@@ -2670,18 +2695,19 @@ IPTR List__MUIM_Draw(struct IClass *cl, Object *obj, struct MUIP_Draw *msg)
                  * never cut off, and drawing it again cost a row of text
                  * and the entry clip per step (opbench "list scroll
                  * line", tests/native/syscount.h) */
-                if (data->entries_top_pixel + data->entries_visible
-                    * data->entry_maxheight - 1 > entries_bottom)
+                if (data->entries_top_pixel
+                    + List_RowsPx(data, data->entries_visible) - 1
+                        > entries_bottom)
                     start--;
                 y = data->entries_top_pixel +
-                    (start - data->entries_first) * data->entry_maxheight;
+                    List_RowsPx(data, start - data->entries_first);
             }
             else
                 end = start - diffy;
         }
 
         top = y;
-        bottom = y + (end - start) * data->entry_maxheight;
+        bottom = y + List_RowsPx(data, end - start);
         if (bottom > entries_bottom)
             List_NeedClip(obj, data, &clip);
 
@@ -2745,6 +2771,20 @@ IPTR List__MUIM_Draw(struct IClass *cl, Object *obj, struct MUIP_Draw *msg)
             highlight = data->list_select;
         else
             highlight = NULL;
+
+        /* A scroll keeps the pixels of the rows it moved: a row whose
+         * state did not change (no ENTRY_RENDER) under a one-pen
+         * highlight looks the same at its new place. A patterned or
+         * picture highlight is in step with the row's place in view, a
+         * MUI 4 cursor picture is drawn over it, a drop mark may lie on
+         * it: those rows are drawn again. */
+        if (scrolling && !back && highlight
+            && (entry_pos < exposed_start || entry_pos >= exposed_end)
+            && zune_imspec_is_solid(highlight)
+            && (highlight == data->list_select
+                || !(muiRenderInfo(obj)->mri_Flags & MRIF_PICFRAMES))
+            && data->drop_mark_y <= 0)  /* none: 0 at OM_NEW, -1 after */
+            continue;
 
         /* Draw highlight or background */
         if (highlight != NULL)

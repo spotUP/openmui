@@ -22,18 +22,18 @@ struct Prop_DATA
 #if SCALE16_METHOD == 1
     ULONG scale16;
 #endif
-    LONG gadgetid;
+    UWORD gadgetid;             /* a Gadget's GadgetID is a UWORD */
+    /* Sizes come from horiz (AskMinMax); a bitmap prop background fixes
+     * the thickness across: imgsize is that thickness + 1, 0 none */
+    UWORD imgsize;
 
     UBYTE horiz;
     UBYTE usewinborder;
-    UWORD minwidth, minheight;
-    UWORD maxwidth, maxheight;
-    UWORD defwidth, defheight;
+    /* Custom scrollbar type (prefs): MUI draws the knob, no propgclass */
+    UBYTE custom;
 
     Object *prop_object;
     struct MUI_EventHandlerNode ehn;
-    /* Custom scrollbar type (prefs): MUI draws the knob, no propgclass */
-    UBYTE custom;
     LONG drag_click;            /* pointer offset in the knob, -1 idle */
     struct MUI_ImageSpec_intern *knob_img;
     /* (Zune's custom scrollbar buffers and display hook, 48 bytes, were

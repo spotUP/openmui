@@ -20,6 +20,7 @@
 #include "muimaster_intern.h"
 #include "support.h"
 #include "frame.h"
+#include "modules.h"
 #include "support_classes.h"
 #include "prefs.h"
 #include "imspec.h"
@@ -502,8 +503,11 @@ static BOOL MakePopupWin(Object *obj, struct Numericbutton_DATA *data)
 
     saverp = _rp(obj);
     _rp(obj) = rp;
-    ZFRAME_DRAW(zframe, NULL, muiRenderInfo(obj), 0, 0, winw, winh);
-
+    /* a rounded frame draws 1 pixel of 2 in its band: the round frame
+     * module puts the background under it (the window has no backfill) */
+    if (!zframe->border_radius || !zune_round_popup(obj, zframe, NULL,
+        _pens(obj)[MPEN_BACKGROUND], NULL, winw, winh))
+        ZFRAME_DRAW(zframe, NULL, muiRenderInfo(obj), 0, 0, winw, winh);
     DrawKnob(obj, data, TRUE);
 
 

@@ -6,7 +6,211 @@ real Amiga. A1200 = 68EC020 14 MHz, A600 = 68000 7 MHz, OS 3.1, 4 MB fast RAM.
 
 OpenMUI is not MUI and is not affiliated with MUI's authors.
 
-## 1.1b5 (not released yet)
+## 1.1b6 (not released yet)
+
+### Smaller
+
+The library is 229,540 bytes stripped (1.1b5: 236,844). Each part moved out is loaded the first
+time a program uses it; a program that never does pays nothing for it.
+
+- Radio and Aboutmui are class files (`Radio.mui`, `Aboutmui.mui`):
+  -2,880 bytes. A program with radio buttons loads Radio.mui (4.5 KB) at
+  its first one.
+- Cycle's popup is a module (`Zcycle.mui`), loaded the first time a popup
+  opens: -3,068 bytes. A Cycle object is 224 bytes instead of 272: the
+  popup's state is a block made while it is open, and the click is a
+  plain notify instead of a hook in every object. Popups are drawn
+  exactly as before (stock, rounded, rounded with MUI 4 art).
+- Bubble help is a module (`Zbubble.mui`), loaded with the first bubble:
+  -1,048 bytes.
+- The window border scrollers (`MUIA_Window_UseRightBorderScroller`,
+  `MUIA_Window_UseBottomBorderScroller`, MUI 5's scrollable too-large
+  window) are made by the title gadget module (`Zwintitle.mui`): -796
+  bytes. They look and scroll exactly as before.
+- The settings' number defaults take 72 bytes less.
+- The key binding cache (960 bytes) and the image template table (384)
+  are made by the first program that needs them, not carried in the
+  library: the library in memory with no program running is 1.2 KB
+  smaller (it stays in memory after the last program quits until memory
+  is short).
+- Group's own data is 28 bytes instead of 36, in every group, list,
+  listview and scrollbar: a layout hook is kept in the group's extra block
+  (made only for the few groups that have one), and the weight sum is
+  counted in the layout's own walk over the children.
+- Memory on the emulated A1200 with everything in 1.1b6 so far (MUI-Demo,
+  `tests/lean/scripts/m.sh`): the library loaded with no program 242,296
+  bytes (1.1b5: 250,504; MUI 3.8: 238,520), the first MUI-Demo 423,256
+  (428,672; MUI 3.8: 460,808), each further copy 186,080 (187,584; MUI
+  3.8: 210-218 KB).
+
+Per object (the 1.1b5 audit's memory items 58-60, 62 and 64): an
+object's block is its data + 12 bytes rounded up to 8, and each cut below
+crosses a step. MUI-Demo takes 1,056 bytes less per copy (186,528, was
+187,584; the first 427,856, was 428,896). The library is 20 bytes larger
+(237,088 stripped), Zwintitle.mui 76 bytes. No stack frame on a hot path
+grows (`-fstack-usage`); MUI's demos give the same pixels.
+
+- Numeric's Stringify buffer is 32 bytes, the size MUI 3.8's has (measured:
+  there a 33rd character overwrites the field after it). A result is cut
+  at 31 characters (was 48) and is still the object's own until the next
+  Stringify on it. Numeric 98 -> 80 bytes, -16 per Numeric, Knob,
+  Levelmeter and Numericbutton.
+- Slider's knob geometry is kept in WORDs (screen coordinates): 76 -> 60,
+  with Numeric's -40 per Slider (328 -> 288 bytes).
+- Prop works its minimum, default and maximum sizes out from its direction
+  (and the bitmap background's thickness) instead of keeping six of them;
+  its gadget ID is a UWORD. 72 -> 60 bytes, -16 per Prop, so per List,
+  Listview and Scrollbar. Its AskMinMax frame 24 -> 20 bytes.
+- String keeps its double and triple click count in its flags and the
+  number of visible characters in a UWORD: 96 -> 92, -8 per String.
+- Text keeps MUIA_Text_Copy, its redraw request and whether its text is
+  plain in flag bits instead of two bytes and a pointer: 34 -> 28, -8 per
+  Text. Its setters share one redraw call (OM_SET's frame 76 -> 68).
+- A window's render info no longer carries a RastPort for the back buffer
+  (`MUICFG_Window_Buffered`; Zwintitle.mui allocates it with the buffer)
+  nor the 16 custom frame slots (allocated when a custom frame loads):
+  the part made at a window's first opening is 104 bytes, was 260, -152
+  per window ever opened.
+
+Looked at and left in the library, with the reason: the drive and tape
+images (YAM, SimpleMail, AmIRC, MUI-Demo and others show them: in a
+module nearly every program loaded it, measured 2026-11-17), virtual
+groups (every Scrollgroup), the settings writer (every program writes its
+window positions when it quits).
+
+### Fixed
+
+The freezes and crashes the 1.1b5 audit found (`docs/lean/audit-2026-12-18.md`,
+items 1-9). Together the library is 224 bytes larger (237,068 stripped) and
+Zpng.mui 64 bytes. `tests/native/auditfix.c` checks items 1, 2 and 6-8 on
+a live window: on Amiberry all 13 checks fail with 1.1b5 and pass here.
+
+- An empty object (an empty `Label("")`, a weight-0 Rectangle, a Text
+  holding "") under a pen or colour background, or one that is disabled,
+  no longer asks OS 3.1 to fill a rectangle of width 0, which can freeze
+  the machine.
+- Notifications with `MUIV_TriggerValue` get the resulting value when the
+  keyboard or a program moves by a step: the row for List_Active after
+  Down or Page Down (was -5 or -7), the entry for Cycle_Active Next/Prev,
+  the page for Group_ActivePage Next/Prev/First/Last, the object for
+  Window_ActiveObject Next/Prev. A notify on a fixed row now fires from
+  the keyboard too.
+- The hover look of one program's buttons can no longer be taken over and
+  redrawn by another program's task (a shared list was searched by window
+  and matched any record without an object).
+- muiscreen.library: a public screen name over 31 characters no longer
+  overruns the caller's stack in MUIS_OpenPubScreen/MUIS_ClosePubScreen,
+  and a damaged PublicScreens file's names end inside their fields.
+- A help bubble is deleted when its object leaves the window (a GUI
+  rebuilt while a bubble shows); the next mouse move used freed memory.
+- `MUI_Request()`: a button in another window whose ReturnID was 1, 2, ...
+  answered the requester without it being shown. The requester now uses
+  ReturnIDs of its own, and other ReturnIDs arriving while it is open
+  (Quit among them) are queued again for the program instead of lost.
+  The application is still not put to sleep meanwhile; whether MUI 3.8
+  does is untested.
+- Popstring answers `get()` for Button, Toggle, OpenHook and CloseHook,
+  Popasl for Type, StartHook and StopHook. The caller's storage was left
+  unwritten (Popobject already answered).
+- A window reopened after the program disposed its last active object no
+  longer reads the freed object.
+- Zpng.mui: a PNG theme picture shared by several programs is remapped by
+  one program at a time, and its copies for other background pens are no
+  longer freed while another program may draw from them; a picture on
+  more than four different background pens draws the last copy made.
+
+The same audit's lower-severity items (10-33), each settled against MUI 3.8
+on a1200-31-mui38 where it is a question of behaviour. The library grows
+276 bytes (237,344 stripped); Zpropknob.mui and Zdragdrop.mui 36 bytes
+each, Zapp.mui, Popasl.mui and Imageadjust.mui are smaller.
+`tests/native/auditfix2.c` checks 10, 12, 13, 28, 29, 31, 32 and 33: 1.1b5
+fails 18 of its 22 checks, this version none, MUI 3.8 only the two that
+read #13's menu item back (it keeps the raw label and splits it when it
+builds the menu). No frame on a common path grows (`-fstack-usage`); a
+menu pick's own grows 16 bytes.
+
+- Menus: when several items are picked at once (shift or a second mouse
+  button while dragging), every one of them is handled, as MUI 3.8 does;
+  only the first was.
+- The Help key on a menu item sets `MUIA_Application_MenuHelp` to its
+  user data, as on MUI 3.8 (the windows open with menu help); it was
+  never set and `get()` failed. `get()` on `MUIA_Window_MenuAction`
+  answers 0, as MUI 3.8 does, instead of leaving the storage unwritten.
+- `MUIO_MenustripNM` with `MUIO_MenustripNM_CommandKeyCheck`: an item
+  "O\0Open" gets the shortcut O and the title "Open" (it got "Open" as its
+  shortcut). As on MUI 3.8, only an item without its own `nm_CommKey`.
+- A Min or Max that moves a Numeric's value (Slider, Knob, ...) now
+  notifies the new value, as MUI 3.8 does, even after an nnset; the
+  program's notification never heard of it.
+- `MUIM_Prop_Increase` on a scroller showing more than it holds no longer
+  notifies a negative First (the value kept was 0).
+- `MUIM_Dataspace_Merge` adds the other dataspace's items and returns
+  their number; it did nothing.
+- `MUI_MakeObject()`'s buttons and cycle gadgets are no longer in the Tab
+  cycle chain by themselves: on MUI 3.8 (and 5) no `MUIO_` object is, and
+  a program adds the ones it wants with `MUIA_CycleChain`. `MUI_Request()`'s
+  buttons stay in it, as on MUI 3.8, and so do the buttons of OpenMUI's
+  own settings, PSI and image editor.
+- `MUIM_Application_InputBuffered` calls every signal input handler, its
+  signal there or not, as MUI 3.8 does; since 1.1b5 it called only those
+  whose signal had arrived, unless no signal at all was pending.
+- `MUIA_Popasl_Active` is no longer notified when the requester closes:
+  MUI 3.8 notifies it neither way (a lone FALSE could wake a sleep someone
+  else started).
+- The settings' public screen is used when it is open even without the
+  application module (Zapp.mui); the module only opens it from its
+  description. The "Frontmost" screen is read before the public screen
+  list is locked, not inside that lock.
+- A theme's custom scrollbar knob ignores clicks while it is hidden (a
+  Listview on another Register page) or disabled, and its background
+  pattern lines up with the area around it instead of being shifted and
+  drawn twice.
+- A ghosted drag image on a screen with wider bitmap rows (an AGA screen
+  that is not interleaved, RTG up to 8 bits) is masked with rows of its own
+  width: it was striped and the mask read past its end.
+- Zpng.mui: a PNG claiming a bit depth of 0 is refused instead of read one
+  byte past its buffer.
+- Prefs: the theme list in saved settings is read no further than its
+  record, so a damaged settings file cannot make the editor read past it.
+- PSI: an edit window's OK and Cancel act on the screen it shows after a
+  screen above it in the list was deleted (they acted on another entry or
+  none, and the window could not be closed).
+
+### Faster
+
+The speed items of the 1.1b5 audit (34-37 and 39-41; 38 is Group's, 42
+and 43 were left, see the audit). The library is 132 bytes smaller
+(236,936 stripped); no stack frame grew; the 27 demo windows are pixel for
+pixel as before.
+
+- Scrolling a list with the cursor row in view no longer draws that row
+  again when its highlight is a plain pen (the default cursor): the scroll
+  has already moved it. A line step with the cursor in view takes 14.6 ms
+  instead of 16.5 on the A1200, 40.8 instead of 48.1 on the A600, as fast
+  as without a cursor. A patterned highlight (the default for selected
+  rows), a MUI 4 cursor picture or a drop mark still draw the row again.
+- A list's scroll step makes no 32-bit multiplications or divisions
+  (library calls on the 68000) and fills its background without the
+  method dispatch through three classes when no subclass could take it.
+- A Text that changes its contents sets the draw mode once less, a thick
+  frame sets the pen three times less (6 SetAPen less per full redraw of
+  opbench's window), and ending Quiet on a list reads its scroller values
+  without two OM_GETs. Each is within the noise of opbench alone.
+- A menu pick reads the application and the item's UserData from the
+  objects instead of two GetAttr; MUI 3.8 makes no GetAttr there either
+  (`tests/native/syscount.h`), so a subclass that answers UserData itself
+  is read the same way as there.
+
+## 1.1b5 (2026-12-18)
+
+The first public release since 1.0: 1.1b4 was tagged but never published,
+so its changes (below) reach users with this one. New here: most of a
+MorphOS MUI 4 theme's look (font colours, frame tints, background
+modifiers, register, list cursor, menu and cycle popup art), PNG theme
+pictures without png.datatype, readable pens on a dark screen and the Up
+Rough Lowres themes. Each of these lives in a module that a program with
+MUI 3 settings never loads. The library file is 236,844 bytes stripped
+(1.1b4: 234,348).
 
 ### Added
 
@@ -106,8 +310,15 @@ OpenMUI is not MUI and is not affiliated with MUI's authors.
   With no free pens left they came out in the nearest shared pen's colour
   (`#123456` as `#31354d`); MUI 3.8 draws them exact. Palette screens are
   unchanged. The library is 156 bytes larger (spotUP, #22).
+- A cycle popup or numericbutton popup with a rounded frame no longer
+  shows a 1 pixel ring of the screen below inside its border: the
+  background, or a MUI 4 theme's menu art, now goes under the whole frame
+  as Area draws it, and the corners outside the arc stay as before
+  (spotUP, #30). The fill is in the round frame module (Zframes.mui);
+  popups with other frames draw as before. The library is 84 bytes
+  larger.
 
-## 1.1b4 (2026-12-08)
+## 1.1b4 (2026-12-08, tagged, not published)
 
 Public screens (muiscreen.library and PSI), themes, MUI 5's Title tabs and
 `MUIA_FrameDynamic`, the middle-button drag, OpenMUI Extras in an archive of

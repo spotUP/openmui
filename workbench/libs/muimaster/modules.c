@@ -24,6 +24,7 @@
 #include "menu.h"
 #include "requesters.h"
 #include "modules.h"
+#include "bubbleengine.h"
 #include "classes/list_private.h"
 #include <stddef.h>
 
@@ -33,7 +34,7 @@ static CONST_STRPTR const module_names[ZMOD_COUNT] = {
     MUIC_Zmenu, MUIC_Zpicture, MUIC_Zdragdrop, MUIC_Zrequest, MUIC_Zgradient,
     MUIC_Zwintitle, MUIC_Zframes, MUIC_Zlist, MUIC_Zmui45,
     MUIC_Zprefs, MUIC_Zapp, MUIC_Zstring, MUIC_Zpropknob, MUIC_Zmui4draw,
-    MUIC_Zdarkpens
+    MUIC_Zdarkpens, MUIC_Zcycle, MUIC_Zbubble
 };
 
 /* Modules a process could not load: not tried again while the library
@@ -263,6 +264,8 @@ ZMC_CHECK(ZuneWintitleModule, unbuffer, 20);
 #define ZMC_OFS_ZuneWintitleModule_hover_gone 28
 ZMC_CHECK(ZuneWintitleModule, hover, 24);
 ZMC_CHECK(ZuneWintitleModule, hover_gone, 28);
+#define ZMC_OFS_ZuneWintitleModule_scrollers 32
+ZMC_CHECK(ZuneWintitleModule, scrollers, 32);
 
 #define ZMC_OFS_ZuneListModule_edit 0
 #define ZMC_OFS_ZuneListModule_end_edit 4
@@ -520,6 +523,8 @@ ZMC(zune_window_buffer, ZMOD_WINTITLE, ZuneWintitleModule, buffer, 1, 0);
 ZMC(zune_window_unbuffer, ZMOD_WINTITLE, ZuneWintitleModule, unbuffer, 1, 0);
 ZMC(zune_window_hover, ZMOD_WINTITLE, ZuneWintitleModule, hover, 3, 0);
 ZMC(zune_hover_gone, ZMOD_WINTITLE, ZuneWintitleModule, hover_gone, 1, 0);
+ZMC(zune_window_scrollers, ZMOD_WINTITLE, ZuneWintitleModule, scrollers,
+    4, 0);
 
 /* The rounded frames (frame_round.c): asked for on every draw and layout
  * of such a frame, so the table is kept. Class files and modules are
@@ -563,7 +568,23 @@ void zune_mui4draw_open(Object *obj, struct MUI_RenderInfo *mri)
 }
 
 #define ZMC_OFS_ZuneDarkpensModule_lift 0
+ZMC_CHECK(ZuneDarkpensModule, lift, 0);
 ZMC(zune_darkpens_lift, ZMOD_DARKPENS, ZuneDarkpensModule, lift, 3, 0);
+#define ZMC_OFS_ZuneCycleModule_open 0
+#define ZMC_OFS_ZuneCycleModule_event 4
+#define ZMC_OFS_ZuneCycleModule_close 8
+ZMC_CHECK(ZuneCycleModule, open, 0);
+ZMC_CHECK(ZuneCycleModule, event, 4);
+ZMC_CHECK(ZuneCycleModule, close, 8);
+ZMC(zune_cycle_popup_open, ZMOD_CYCLE, ZuneCycleModule, open, 4, 0);
+ZMC(zune_cycle_popup_event, ZMOD_CYCLE, ZuneCycleModule, event, 3, 0);
+ZMC(zune_cycle_popup_close, ZMOD_CYCLE, ZuneCycleModule, close, 2, 0);
+#define ZMC_OFS_ZuneBubbleModule_create 0
+#define ZMC_OFS_ZuneBubbleModule_remove 4
+ZMC_CHECK(ZuneBubbleModule, create, 0);
+ZMC_CHECK(ZuneBubbleModule, remove, 4);
+ZMC(zune_bubble_create, ZMOD_BUBBLE, ZuneBubbleModule, create, 5, 0);
+ZMC(zune_bubble_delete, ZMOD_BUBBLE, ZuneBubbleModule, remove, 2, 0);
 
 /* The MUI 4 pictures of the register and the list cursor (mui4draw.c):
  * called only where the window has MRIF_PICFRAMES or MRIF_REGISTERPIC */
@@ -587,6 +608,9 @@ ZMC(zune_area_round_background, ZMOD_FRAMES, ZuneFramesModule,
 #define ZMC_OFS_ZuneFramesModule_active_outline 8
 ZMC_CHECK(ZuneFramesModule, active_outline, 8);
 ZMC(zune_round_outline, ZMOD_FRAMES, ZuneFramesModule, active_outline, 2, 0);
+#define ZMC_OFS_ZuneFramesModule_popup_frame 12
+ZMC_CHECK(ZuneFramesModule, popup_frame, 12);
+ZMC(zune_round_popup, ZMOD_FRAMES, ZuneFramesModule, popup_frame, 7, 0);
 
 ZMC(zune_list_edit, ZMOD_LIST, ZuneListModule, edit, 4, 0);
 ZMC(zune_list_end_edit, ZMOD_LIST, ZuneListModule, end_edit, 4, 1);
@@ -654,6 +678,13 @@ ZMC(zune_configdata_set, ZMOD_PREFS, ZunePrefsModule, configdata_set, 3, 0);
 #define ZMC_OFS_ZuneAppModule_appmsg 16
 #define ZMC_OFS_ZuneAppModule_version 20
 #define ZMC_OFS_ZuneAppModule_pubscreen 24
+ZMC_CHECK(ZuneAppModule, method, 0);
+ZMC_CHECK(ZuneAppModule, rexx, 4);
+ZMC_CHECK(ZuneAppModule, iconify, 8);
+ZMC_CHECK(ZuneAppModule, cxmsg, 12);
+ZMC_CHECK(ZuneAppModule, appmsg, 16);
+ZMC_CHECK(ZuneAppModule, version, 20);
+ZMC_CHECK(ZuneAppModule, pubscreen, 24);
 ZMC(zune_app_method, ZMOD_APP, ZuneAppModule, method, 3, 0);
 ZMC(zune_app_rexx, ZMOD_APP, ZuneAppModule, rexx, 3, 0);
 ZMC(zune_app_iconify, ZMOD_APP, ZuneAppModule, iconify, 3, 0);
@@ -666,6 +697,9 @@ ZMC(zune_app_pubscreen, ZMOD_APP, ZuneAppModule, pubscreen, 1, 0);
 #define ZMC_OFS_ZuneStringModule_clip 0
 #define ZMC_OFS_ZuneStringModule_method 4
 #define ZMC_OFS_ZuneStringModule_clip_write 8
+ZMC_CHECK(ZuneStringModule, clip, 0);
+ZMC_CHECK(ZuneStringModule, method, 4);
+ZMC_CHECK(ZuneStringModule, clip_write, 8);
 ZMC(zune_string_clip, ZMOD_STRING, ZuneStringModule, clip, 5, 0);
 ZMC(zune_string_method, ZMOD_STRING, ZuneStringModule, method, 4, 0);
 ZMC(clipboard_write_text, ZMOD_STRING, ZuneStringModule, clip_write, 2, 0);
@@ -676,6 +710,10 @@ ZMC(clipboard_write_text, ZMOD_STRING, ZuneStringModule, clip_write, 2, 0);
 #define ZMC_OFS_ZunePropKnobModule_cleanup 4
 #define ZMC_OFS_ZunePropKnobModule_draw 8
 #define ZMC_OFS_ZunePropKnobModule_event 12
+ZMC_CHECK(ZunePropKnobModule, setup, 0);
+ZMC_CHECK(ZunePropKnobModule, cleanup, 4);
+ZMC_CHECK(ZunePropKnobModule, draw, 8);
+ZMC_CHECK(ZunePropKnobModule, event, 12);
 ZMC(zune_propknob_setup, ZMOD_PROPKNOB, ZunePropKnobModule, setup, 2, 0);
 ZMC(zune_propknob_cleanup, ZMOD_PROPKNOB, ZunePropKnobModule, cleanup, 2, 0);
 ZMC(zune_propknob_draw, ZMOD_PROPKNOB, ZunePropKnobModule, draw, 3, 0);

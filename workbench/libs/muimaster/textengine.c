@@ -1017,9 +1017,11 @@ __attribute__((noinline)) void zune_text_draw_plain(ZText *text,
                 SetDrMd(rp, mode);
             Move(rp, left, _font(obj)->tf_Baseline + top);
             Text(rp, chunk_node->str, len);
-            if (mode != JAM1)
-                SetDrMd(rp, JAM1);
         }
+        /* JAM1 again, also when nothing was drawn: Text's update
+         * background (text.c) leaves the RastPort in JAM2 for it */
+        if (mode != JAM1)
+            SetDrMd(rp, JAM1);
         return;
     }
 

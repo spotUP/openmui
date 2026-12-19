@@ -267,7 +267,7 @@ static void Gradient_Function(struct Hook *hook, Object *obj, APTR msg)
         MUIA_Pendisplay_RGBcolor);
 
     snprintf(data->gradient_imagespec, sizeof(data->gradient_imagespec),
-        "%s:%d,%08x,%08x,%08x-%08x,%08x,%08x",
+        "%s:%ld,%08lx,%08lx,%08lx-%08lx,%08lx,%08lx",
         is_tiled ? "8" : "7",
         (int)angle,
         (unsigned int)start_rgb->red,
@@ -1246,7 +1246,7 @@ IPTR Imageadjust__OM_NEW(struct IClass *cl, Object *obj, struct opSet *msg)
             {
                 char spec[10];
 
-                snprintf(spec, sizeof(spec), "1:%d", (int)i);
+                snprintf(spec, sizeof(spec), "1:%ld", (int)i);
                 data->vector_image[i] = (Object *) ImageObject,
                     ButtonFrame,
                     InnerSpacing(4, 4),
@@ -1272,9 +1272,6 @@ IPTR Imageadjust__OM_NEW(struct IClass *cl, Object *obj, struct opSet *msg)
             data->bitmap_image = bitmap_image;
             data->bitmap_hook.h_Entry = HookEntry;
             data->bitmap_hook.h_SubEntry = (HOOKFUNC) Bitmap_Function;
-            DoMethod(bitmap_popasl, MUIM_Notify, MUIA_Popasl_Active, FALSE,
-                (IPTR) obj, 3, MUIM_CallHook, (IPTR) & data->bitmap_hook,
-                (IPTR) data);
             DoMethod(bitmap_string, MUIM_Notify, MUIA_String_Acknowledge,
                 MUIV_EveryTime, (IPTR) obj, 3, MUIM_CallHook,
                 (IPTR) & data->bitmap_hook, (IPTR) data);
@@ -1317,6 +1314,7 @@ IPTR Imageadjust__OM_NEW(struct IClass *cl, Object *obj, struct opSet *msg)
         DoMethod(gradient_angle_slider, MUIM_Notify, MUIA_Numeric_Value,
             MUIV_EveryTime, (IPTR) obj, 3, MUIM_CallHook,
             (IPTR) & data->gradient_hook, (IPTR) data);
+        set(gradient_type_cycle, MUIA_CycleChain, 1);
         DoMethod(gradient_type_cycle, MUIM_Notify, MUIA_Cycle_Active,
             MUIV_EveryTime, (IPTR) obj, 3, MUIM_CallHook,
             (IPTR) & data->gradient_hook, (IPTR) data);
@@ -1490,7 +1488,7 @@ IPTR Imageadjust__OM_GET(struct IClass *cl, Object *obj,
                     if ((data->imagespec = AllocVec(40, 0)))
                     {
                         if (data->last_pattern_selected != -1)
-                            snprintf(data->imagespec, 40, "0:%d",
+                            snprintf(data->imagespec, 40, "0:%ld",
                                 (int)data->last_pattern_selected + 128);
                         else
                             strcpy(data->imagespec, "0:128");
@@ -1501,7 +1499,7 @@ IPTR Imageadjust__OM_GET(struct IClass *cl, Object *obj,
                     if ((data->imagespec = AllocVec(20, 0)))
                     {
                         if (data->last_vector_selected != -1)
-                            snprintf(data->imagespec, 20, "1:%d",
+                            snprintf(data->imagespec, 20, "1:%ld",
                                 (int)data->last_vector_selected);
                         else
                             strcpy(data->imagespec, "0:128");

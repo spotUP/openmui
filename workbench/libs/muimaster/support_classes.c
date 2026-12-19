@@ -86,7 +86,8 @@ extern const struct __MUIBuiltinClass _MUI_Zmenu_desc, _MUI_Zpicture_desc,
     _MUI_Zwintitle_desc, _MUI_Zframes_desc, _MUI_Zlist_desc,
     _MUI_Zmui45_desc, _MUI_Zprefs_desc, _MUI_Zapp_desc, _MUI_Zstring_desc,
     _MUI_Zpropknob_desc,
-    _MUI_Zmui4draw_desc, _MUI_Zpng_desc, _MUI_Zdarkpens_desc;
+    _MUI_Zmui4draw_desc, _MUI_Zpng_desc, _MUI_Zdarkpens_desc,
+    _MUI_Zcycle_desc, _MUI_Zbubble_desc;
 
 static const struct __MUIBuiltinClass *const builtins[] = {
     &_MUI_Notify_desc,
@@ -237,6 +238,12 @@ static const struct __MUIBuiltinClass *const builtins[] = {
 #endif
 #if ZUNE_BUILTIN_ZDARKPENS
     &_MUI_Zdarkpens_desc,
+#endif
+#if ZUNE_BUILTIN_ZCYCLE
+    &_MUI_Zcycle_desc,
+#endif
+#if ZUNE_BUILTIN_ZBUBBLE
+    &_MUI_Zbubble_desc,
 #endif
 };
 

@@ -251,7 +251,7 @@ AROS_UFH3S(IPTR, font_display,
     if (font)
     {
         strings[0] = font->af_Attr.ta_Name;
-        snprintf(d->number, sizeof(d->number), "%u", font->af_Attr.ta_YSize);
+        snprintf(d->number, sizeof(d->number), "%lu", font->af_Attr.ta_YSize);
         strings[1] = d->number;
     }
     else { strings[0] = "Font"; strings[1] = "Size"; }

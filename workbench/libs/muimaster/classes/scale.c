@@ -268,7 +268,7 @@ static LONG scale_labels_width(struct RastPort *rp, int intervals)
 
     for (k = 0; k <= intervals; k++)
     {
-        snprintf(buf, sizeof(buf), "%d%%", k * 100 / intervals);
+        snprintf(buf, sizeof(buf), "%ld%%", k * 100 / intervals);
         total += TextLength(rp, buf, strlen(buf));
     }
     return total;

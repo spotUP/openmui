@@ -24,6 +24,12 @@
 
 extern struct Library *MUIMasterBase;
 
+/* The requester's own ReturnIDs: 1..n+1 were the program's too, and a
+ * button in another window with one of those answered the requester.
+ * Other ReturnIDs arriving meanwhile (Quit) are kept and queued again. */
+#define REQ_ID   0x5A520000UL
+#define KEPT_IDS 8
+
 #ifdef __AROS__
 /* RawDoFmt callback: append chr, including its terminating NUL, and advance
  * the caller-owned output cursor. The caller supplies sufficient storage.
@@ -283,7 +289,8 @@ static void muiDataStreamFromFormat(CONST_STRPTR format, APTR dataStream,  ULONG
         {
             char *current = gadgs + n * sizeof(Object *);
             int active = -1;
-            int num_gads = 0;
+            int num_gads = 0, nkept = 0, j;
+            ULONG kept[KEPT_IDS];
             IPTR isopen = FALSE;
 
 //            set(app, MUIA_Application_Sleep, TRUE);
@@ -304,6 +311,8 @@ static void muiDataStreamFromFormat(CONST_STRPTR format, APTR dataStream,  ULONG
 
                 if (!(req_but[num_gads] = SimpleButton(current)))
                     break;
+                /* Tab goes from button to button (MUI 3.8) */
+                set(req_but[num_gads], MUIA_CycleChain, 1);
                 num_gads++;
                 current = next;
             }
@@ -321,12 +330,10 @@ static void muiDataStreamFromFormat(CONST_STRPTR format, APTR dataStream,  ULONG
                 DoMethod(req_group, OM_ADDMEMBER, (IPTR)HSpace(0));
                 DoMethod(req_group, OM_ADDMEMBER, (IPTR)HSpace(0));
                 DoMethod(req_but[0], MUIM_Notify, MUIA_Pressed, FALSE,
-                         (IPTR)app, 2, MUIM_Application_ReturnID, 2);
+                         (IPTR)app, 2, MUIM_Application_ReturnID, REQ_ID + 2);
             }
             else
             {
-                int j;
-
                 for(j = 0; j < num_gads; j++)
                 {
                     if (j > 0)
@@ -337,7 +344,7 @@ static void muiDataStreamFromFormat(CONST_STRPTR format, APTR dataStream,  ULONG
                     DoMethod(req_group, OM_ADDMEMBER, (IPTR)req_but[j]);
                     DoMethod(req_but[j], MUIM_Notify, MUIA_Pressed, FALSE,
                              (IPTR)app, 2, MUIM_Application_ReturnID,
-                             (j+2 <= num_gads) ? j+2 : 1);
+                             REQ_ID + ((j+2 <= num_gads) ? j+2 : 1));
                     set(req_but[j], MUIA_CycleChain, 1);
                 }
             }
@@ -345,7 +352,7 @@ static void muiDataStreamFromFormat(CONST_STRPTR format, APTR dataStream,  ULONG
 
             /* Escape answers like the rightmost gadget: 0 */
             DoMethod(req_wnd, MUIM_Notify, MUIA_Window_CloseRequest, TRUE,
-                     (IPTR)app, 2, MUIM_Application_ReturnID, 1);
+                     (IPTR)app, 2, MUIM_Application_ReturnID, REQ_ID + 1);
 
             /* now activate that button with a starting "*" */
             if (active != -1 && active < num_gads)
@@ -359,19 +366,23 @@ static void muiDataStreamFromFormat(CONST_STRPTR format, APTR dataStream,  ULONG
 
             if (isopen)
             {
-                ULONG sigs = 0;
+                ULONG sigs = 0, ret;
                 result = -1;
 
                 while (result == -1)
                 {
-                    ULONG ret = DoMethod(app, MUIM_Application_NewInput, (IPTR)&sigs);
+                    ret = DoMethod(app, MUIM_Application_NewInput, (IPTR)&sigs);
 
                     /* if a button was hit, lets get outda here. */
-                    if (ret > 0 && ret <= num_gads+1)
+                    if (ret > REQ_ID && ret <= REQ_ID + num_gads + 1)
                     {
-                        result = ret-1;
+                        result = ret - REQ_ID - 1;
                         break;
                     }
+                    /* another window's ReturnID (Quit too) is the
+                     * program's: kept and queued again on return */
+                    if (ret && nkept < KEPT_IDS)
+                        kept[nkept++] = ret;
 
                     if (sigs) sigs = Wait(sigs);
                 }
@@ -381,11 +392,15 @@ static void muiDataStreamFromFormat(CONST_STRPTR format, APTR dataStream,  ULONG
                  * a key handler resumed after this call finds it. */
                 set(req_wnd, MUIA_Window_Open, FALSE);
                 sigs = 0;
-                DoMethod(app, MUIM_Application_NewInput, (IPTR)&sigs);
+                ret = DoMethod(app, MUIM_Application_NewInput, (IPTR)&sigs);
+                if (ret && (ret <= REQ_ID || ret > REQ_ID + num_gads + 1)
+                        && nkept < KEPT_IDS)
+                    kept[nkept++] = ret;
             }
 
             /* now lets reissue the collected returnIDs again */
-            // REISSUE_RETURNIDS;
+            for (j = 0; j < nkept; j++)
+                DoMethod(app, MUIM_Application_ReturnID, kept[j]);
 
 //            set(app, MUIA_Application_Sleep, FALSE);
             /* added above only when the labels could be copied: removing

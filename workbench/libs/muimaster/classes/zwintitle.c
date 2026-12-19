@@ -9,6 +9,7 @@
 #include <stdio.h>
 #include <proto/dos.h>
 #include <proto/layers.h>
+#include <intuition/icclass.h>
 #include "classes/application.h"
 #include "classes/configdata.h"
 #include "classes/dataspace.h"
@@ -88,19 +89,114 @@ done:
     FreeVec(positions);
 }
 
-/* The five system images of a render info's border scrollers that are
- * not made yet (ZUNE_SW_IMAGES) */
-static __attribute__((noinline)) void wrap_images(struct MUI_RenderInfo *mri)
+/* One border arrow button; its gadget ID is allocated before it is made,
+ * as before (the IDs come out in the same order) */
+static __attribute__((noinline)) Object *border_button(Object *obj,
+    Object *prev, struct Image *img, LONG relright, LONG relbottom,
+    ULONG border)
 {
-    static const UBYTE which[5] = {
+    return NewObject(NULL, "buttongclass",
+        GA_Image, (IPTR) img,
+        GA_RelRight, relright,
+        GA_RelBottom, relbottom,
+        border, TRUE,
+        GA_Previous, (IPTR) prev,
+        GA_ID, DoMethod(obj, MUIM_Window_AllocGadgetID),
+        ICA_TARGET, ICTARGET_IDCMP, TAG_DONE);
+}
+
+/* One border prop gadget: the four position and size tags are those of
+ * the scroller's direction */
+static __attribute__((noinline)) Object *border_prop(Object *obj,
+    Object *prev, ULONG relpostag, LONG relpos, ULONG postag, LONG pos,
+    ULONG sizetag, LONG size, ULONG relsizetag, LONG relsize,
+    ULONG border, ULONG freedom)
+{
+    return NewObject(NULL, "propgclass",
+        relpostag, relpos,
+        postag, pos,
+        sizetag, size,
+        relsizetag, relsize,
+        border, TRUE,
+        GA_ID, DoMethod(obj, MUIM_Window_AllocGadgetID),
+        prev ? GA_Previous : TAG_IGNORE, (IPTR) prev,
+        PGA_Borderless, TRUE,
+        PGA_NewLook, TRUE,
+        PGA_Freedom, freedom,
+        PGA_Top, 0,
+        PGA_Total, 2,
+        PGA_Visible, 1, ICA_TARGET, ICTARGET_IDCMP, TAG_DONE);
+}
+
+/* The window border scrollers (modules.h, zune_window_scrollers): with
+ * gads NULL the system images they need that are not made yet, else
+ * their gadgets */
+static void zmod_window_scrollers(Object *obj, struct MUI_RenderInfo *mri,
+    Object **gads, ULONG which)
+{
+    static const UBYTE sys[5] = {
         LEFTIMAGE, RIGHTIMAGE, UPIMAGE, DOWNIMAGE, SIZEIMAGE };
-    Object **img = &mri->mri_LeftImage;
+    static const UBYTE need[5] = {
+        ZUNE_BS_BOTTOM, ZUNE_BS_BOTTOM, ZUNE_BS_RIGHT, ZUNE_BS_RIGHT,
+        ZUNE_BS_RIGHT | ZUNE_BS_BOTTOM };
+    Object **img = &mri->mri_LeftImage, *prev = NULL;
+    struct Image *up, *down, *left, *right, *size;
     int i;
 
-    for (i = 0; i < 5; i++)
-        if (!img[i])
-            img[i] = NewObject(NULL, "sysiclass", SYSIA_DrawInfo,
-                (IPTR)mri->mri_DrawInfo, SYSIA_Which, which[i], TAG_DONE);
+    if (!gads)
+    {
+        for (i = 0; i < 5; i++)
+            if (!img[i] && (which & need[i]))
+                img[i] = NewObject(NULL, "sysiclass", SYSIA_DrawInfo,
+                    (IPTR)mri->mri_DrawInfo, SYSIA_Which, sys[i], TAG_DONE);
+        return;
+    }
+    left = (struct Image *)img[0];
+    right = (struct Image *)img[1];
+    up = (struct Image *)img[2];
+    down = (struct Image *)img[3];
+    size = (struct Image *)img[4];
+    if (!size)
+        return;
+
+    /* gads: the vertical prop, its up and down button, the horizontal
+     * prop, its left and right button (window.c) */
+    if ((which & ZUNE_BS_RIGHT) && up && down)
+    {
+        int voffset = down->Width / 4;
+
+        prev = gads[0] = border_prop(obj, NULL,
+            GA_RelRight, 1 - (up->Width - voffset),
+            GA_Top, mri->mri_BorderTop + 2,
+            GA_Width, up->Width - voffset * 2,
+            GA_RelHeight, -(mri->mri_BorderTop + 2)
+            - up->Height - down->Height - size->Height - 2,
+            GA_RightBorder, FREEVERT);
+        prev = gads[1] = border_button(obj, prev, up,
+            1 - up->Width, 1 - up->Height - down->Height - size->Height,
+            GA_RightBorder);
+        prev = gads[2] = border_button(obj, prev, down,
+            1 - down->Width, 1 - down->Height - size->Height,
+            GA_RightBorder);
+    }
+    if ((which & ZUNE_BS_BOTTOM) && left && right)
+    {
+        int hoffset = right->Height / 4;
+
+        prev = gads[3] = border_prop(obj, prev,
+            GA_RelBottom, 1 - (left->Height - hoffset),
+            GA_Left, mri->mri_BorderLeft,
+            GA_Height, left->Height - hoffset * 2,
+            GA_RelWidth, -(mri->mri_BorderLeft)
+            - left->Width - right->Width - size->Width - 2,
+            GA_BottomBorder, FREEHORIZ);
+        prev = gads[4] = border_button(obj, prev, left,
+            1 - left->Width - right->Width - size->Width, 1 - left->Height,
+            GA_BottomBorder);
+        gads[5] = border_button(obj, prev, right,
+            1 - right->Width - size->Width, 1 - right->Height,
+            GA_BottomBorder);
+    }
 }
 
 /* MUI 5's scrollable contents for a window larger than the screen
@@ -113,7 +209,8 @@ static Object *zmod_window_scrollwrap(Object *obj, ULONG op)
 
     if (op == ZUNE_SW_IMAGES)
     {
-        wrap_images((struct MUI_RenderInfo *)obj);
+        zmod_window_scrollers(NULL, (struct MUI_RenderInfo *)obj, NULL,
+            ZUNE_BS_RIGHT | ZUNE_BS_BOTTOM);
         return NULL;
     }
     if (op == ZUNE_SW_WRAP || op == ZUNE_SW_WRAPBORDER)
@@ -159,33 +256,39 @@ static Object *zmod_window_scrollwrap(Object *obj, ULONG op)
 static void zmod_window_buffer(struct MUI_RenderInfo *mri)
 {
     struct Window *win = mri->mri_Window;
-    struct RastPort *rp = &mri->mri_Tail->BufferRP;
+    struct RastPort *rp;
     struct Layer_Info *li;
     struct BitMap *bm;
     struct Layer *l;
 
-    if (!(bm = AllocBitMap(win->WScreen->Width, win->WScreen->Height,
-        GetBitMapAttr(win->RPort->BitMap, BMA_DEPTH), 0, win->RPort->BitMap)))
+    /* the RastPort is the module's too: the render info has a pointer */
+    if (!(rp = AllocVec(sizeof(*rp), MEMF_ANY)))
         return;
-    if ((li = NewLayerInfo()))
+    if ((bm = AllocBitMap(win->WScreen->Width, win->WScreen->Height,
+        GetBitMapAttr(win->RPort->BitMap, BMA_DEPTH), 0, win->RPort->BitMap)))
     {
-        if ((l = CreateUpfrontLayer(li, bm, 0, 0, win->WScreen->Width - 1,
-            win->WScreen->Height - 1, LAYERSIMPLE, NULL)))
+        if ((li = NewLayerInfo()))
         {
-            InitRastPort(rp);
-            rp->BitMap = bm;
-            rp->Layer = l;
-            mri->mri_BufferBM = bm;
-            return;
+            if ((l = CreateUpfrontLayer(li, bm, 0, 0, win->WScreen->Width - 1,
+                win->WScreen->Height - 1, LAYERSIMPLE, NULL)))
+            {
+                InitRastPort(rp);
+                rp->BitMap = bm;
+                rp->Layer = l;
+                mri->mri_Tail->BufferRP = rp;
+                mri->mri_BufferBM = bm;
+                return;
+            }
+            DisposeLayerInfo(li);
         }
-        DisposeLayerInfo(li);
+        FreeBitMap(bm);
     }
-    FreeBitMap(bm);
+    FreeVec(rp);
 }
 
 static void zmod_window_unbuffer(struct MUI_RenderInfo *mri)
 {
-    struct Layer *l = mri->mri_Tail->BufferRP.Layer;
+    struct Layer *l = mri->mri_Tail->BufferRP->Layer;
     struct Layer_Info *li = l->LayerInfo;
 
     DeleteLayer(0, l);
@@ -196,6 +299,8 @@ static void zmod_window_unbuffer(struct MUI_RenderInfo *mri)
     WaitBlit();
     FreeBitMap(mri->mri_BufferBM);
     mri->mri_BufferBM = NULL;
+    FreeVec(mri->mri_Tail->BufferRP);
+    mri->mri_Tail->BufferRP = NULL;
 }
 
 /* The hover background (spotUP's PR #6, for buttons): a button under the
@@ -307,8 +412,11 @@ static struct hover *hover_take(Object *win, Object *obj)
     struct hover *h, **link;
 
     Forbid();
-    for (link = &hovers; (h = *link) && h->win != win && h->obj != obj
-        && h->fobj != obj; link = &h->next)
+    /* by object, or by window: a record with no obj or fobj (every hover
+     * background, FrameDynamic) must not match a NULL obj, or another
+     * program's record is taken (the list is shared) */
+    for (link = &hovers; (h = *link) && (obj ? h->obj != obj
+        && h->fobj != obj : h->win != win); link = &h->next)
         ;
     if (h)
         *link = h->next;
@@ -397,7 +505,7 @@ static void zmod_hover_gone(Object *obj)
 static const struct ZuneWintitleModule wintitle_module = {
     zmod_wintitle_create, zmod_wintitle_menu, zmod_window_scrollwrap,
     zmod_window_save_snapshot, zmod_window_buffer, zmod_window_unbuffer,
-    zmod_window_hover, zmod_hover_gone
+    zmod_window_hover, zmod_hover_gone, zmod_window_scrollers
 };
 
 BOOPSI_DISPATCHER(IPTR, Zwintitle_Dispatcher, cl, obj, msg)

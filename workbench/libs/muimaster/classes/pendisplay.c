@@ -299,7 +299,7 @@ IPTR Pendisplay__OM_NEW(struct IClass *cl, Object *obj, struct opSet *msg)
 
     /* Format identifiers need to be long enforced because of RawDoFmt()
      * limits */
-    snprintf(data->penspec.buf, sizeof(data->penspec.buf), "%lc%d",
+    snprintf(data->penspec.buf, sizeof(data->penspec.buf), "%lc%ld",
         (int)PST_MUI, (int)MPEN_TEXT);
     data->pen = -1;
 
@@ -320,7 +320,7 @@ IPTR Pendisplay__OM_NEW(struct IClass *cl, Object *obj, struct opSet *msg)
                 struct MUI_RGBcolor *rgb =
                     (struct MUI_RGBcolor *)tag->ti_Data;
                 snprintf(data->penspec.buf, sizeof(data->penspec.buf),
-                    "%lc%08x,%08x,%08x", (int)PST_RGB,
+                    "%lc%08lx,%08lx,%08lx", (int)PST_RGB,
                     (unsigned int)rgb->red, (unsigned int)rgb->green,
                     (unsigned int)rgb->blue);
             }
@@ -408,7 +408,7 @@ IPTR Pendisplay__OM_SET(struct IClass *cl, Object *obj,
                     (struct MUI_RGBcolor *)tag->ti_Data;
 
                 snprintf(data->penspec.buf, sizeof(data->penspec.buf),
-                    "%lc%08x,%08x,%08x", (int)PST_RGB,
+                    "%lc%08lx,%08lx,%08lx", (int)PST_RGB,
                     (unsigned int)rgb->red, (unsigned int)rgb->green,
                     (unsigned int)rgb->blue);
             }
@@ -659,7 +659,7 @@ IPTR Pendisplay__MUIM_Pendisplay_SetColormap(struct IClass *cl,
 {
     struct MUI_PenSpec penspec;
 
-    snprintf(penspec.buf, sizeof(penspec.buf), "%lc%d", (int)PST_CMAP,
+    snprintf(penspec.buf, sizeof(penspec.buf), "%lc%ld", (int)PST_CMAP,
         (int)msg->colormap);
     set(obj, MUIA_Pendisplay_Spec, (IPTR) &penspec);
 
@@ -677,7 +677,7 @@ IPTR Pendisplay__MUIM_Pendisplay_SetRGB(struct IClass *cl, Object *obj,
 {
     struct MUI_PenSpec penspec;
 
-    snprintf(penspec.buf, sizeof(penspec.buf), "%lc%08x,%08x,%08x",
+    snprintf(penspec.buf, sizeof(penspec.buf), "%lc%08lx,%08lx,%08lx",
         (int)PST_RGB, (unsigned int)msg->red, (unsigned int)msg->green,
         (unsigned int)msg->blue);
     set(obj, MUIA_Pendisplay_Spec, (IPTR) &penspec);
@@ -696,7 +696,7 @@ IPTR Pendisplay__MUIM_Pendisplay_SetMUIPen(struct IClass *cl, Object *obj,
 {
     struct MUI_PenSpec penspec;
 
-    snprintf(penspec.buf, sizeof(penspec.buf), "%lc%d", (int)PST_MUI,
+    snprintf(penspec.buf, sizeof(penspec.buf), "%lc%ld", (int)PST_MUI,
         (int)msg->muipen);
     set(obj, MUIA_Pendisplay_Spec, (IPTR) &penspec);
 

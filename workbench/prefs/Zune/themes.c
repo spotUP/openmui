@@ -260,16 +260,19 @@ static void strip_equal(Object *cfg, struct theme *t)
 
 void theme_strip(Object *cfg)
 {
-    const UBYTE *ids = (const UBYTE *)DoMethod(cfg, MUIM_Dataspace_Find,
-        MUICFG_ThemeIds);
-    ULONG id;
+    ULONG id, len = 0;
+    const UBYTE *ids = (const UBYTE *)DoMethod(cfg, MUIM_Dataspace_Get,
+        MUICFG_ThemeIds, (IPTR)&len);
+    const UBYTE *end = ids + (len & ~3);
 
     /* the values the last save laid under, whatever the theme file holds
-     * now: an updated theme's new values take their place */
+     * now: an updated theme's new values take their place (no further
+     * than the record: a settings file may have lost its 0) */
     if (ids)
     {
-        for (; (id = be32(ids)); ids += 4)
-            DoMethod(cfg, MUIM_Dataspace_Remove, id);
+        for (; ids < end && (id = be32(ids)); ids += 4)
+            if (id != MUICFG_ThemeIds)
+                DoMethod(cfg, MUIM_Dataspace_Remove, id);
         DoMethod(cfg, MUIM_Dataspace_Remove, MUICFG_ThemeIds);
     }
     /* and, list or not, the values equal to the theme file's, or to its

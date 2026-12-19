@@ -27,7 +27,9 @@ struct MUI_NumericData
     LONG value;
     ULONG flags;
     struct MUI_EventHandlerNode ehn;
-    char buf[50];
+    /* MUI 3.8's Stringify buffer is 32 bytes too (measured: a 33rd character
+     * overwrites the field after it); there it overflows, here it is cut */
+    char buf[32];
 };
 
 enum numeric_flags
@@ -339,11 +341,11 @@ enum numeric_flags
 *       Borrowed string pointer, returned as IPTR.
 *
 *   NOTES
-*       snprintf receives size 49, so at most 48 output characters plus
-*       terminator are produced; byte 49 is also cleared. Formatting status is
-*       ignored. Copy before another Stringify on the same object, and before
-*       disposal. Do not free the returned pointer. Subclasses may override this
-*       conversion.
+*       At most 31 output characters plus terminator are produced (MUI 3.8's
+*       buffer holds 31 too, and overflows into the object beyond that).
+*       Formatting status is ignored. Copy before another Stringify on the
+*       same object, and before disposal. Do not free the returned pointer.
+*       Subclasses may override this conversion.
 *
 */
 /****** Numeric.mui/MUIM_Numeric_ScaleToValue ************
@@ -574,13 +576,24 @@ IPTR Numeric__OM_NEW(struct IClass *cl, Object *obj, struct opSet *msg)
 /**************************************************************************
  OM_SET
 **************************************************************************/
+/* Value changed: when a Min or Max moved it (no Value tag in the list
+ * did, or the list's was dropped as unchanged), its notification, as on
+ * MUI 3.8, which sends it after an nnset too (out of line: OM_SET's frame
+ * stays) */
+static __attribute__((noinline)) void numeric_value_moved(struct IClass *cl,
+    Object *obj, struct opSet *msg, LONG value)
+{
+    if (!FindTagItem(MUIA_Numeric_Value, msg->ops_AttrList))
+        SetSuperAttrs(cl, obj, MUIA_Numeric_Value, value, TAG_DONE);
+}
+
 /*
  * Apply tags sequentially, clamping at each bound/Value change. Rewrite
  * Value data or suppress unchanged tag. Changed bounds/format pointer
  * request parent change cycle; superclass handles notifications, then
  * redraw if value or dimensions changed. Return superclass status. Writable
- * tags, valid parent and ordered bounds required; no synthetic Value tag
- * for bound-induced changes.
+ * tags, valid parent and ordered bounds required; a Value moved by a bound
+ * alone is notified after the superclass (numeric_value_moved).
  */
 IPTR Numeric__OM_SET(struct IClass *cl, Object *obj, struct opSet *msg)
 {
@@ -661,6 +674,9 @@ IPTR Numeric__OM_SET(struct IClass *cl, Object *obj, struct opSet *msg)
     }
 
     ret = DoSuperMethodA(cl, obj, (Msg) msg);
+    /* (only a Min, Max or Format in the list makes it look) */
+    if (values_changed && data->value != oldval)
+        numeric_value_moved(cl, obj, msg, data->value);
 
     if (data->value != oldval || values_changed)
     {
@@ -1067,8 +1083,7 @@ IPTR Numeric__MUIM_Stringify(struct IClass *cl, Object *obj,
 {
     struct MUI_NumericData *data = INST_DATA(cl, obj);
 
-    snprintf(data->buf, 49, data->format, (long)msg->value);
-    data->buf[49] = 0;
+    snprintf(data->buf, sizeof(data->buf), data->format, (long)msg->value);
 
     return (IPTR) data->buf;
 }

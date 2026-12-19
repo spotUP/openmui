@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
-# probe.sh PROG.c MACH PORT [LIB]: build PROG.c, boot MACH (with LIB installed when given), run it, print its output (PROBE_CFLAGS: e.g. -I<build>/include)
+# probe.sh PROG.c MACH PORT [LIB]: build PROG.c, boot MACH (with LIB installed when given), run it, print its output (PROBE_CFLAGS: e.g. -I<build>/include; PROBE_LIBS: e.g. -lmui for the varargs stubs)
 export PATH=$HOME/opt/amiga-gcc16/bin:$PATH
 W=$(cd "$(dirname "$0")/../../.." && pwd)
 cd $W || exit 1
 . tests/lean/scripts/emu.sh
 SRC=$1; MACH=$2; PORT=$3; LIB=${4:-}
 B=${TMPDIR:-/tmp}/probe-$(basename "$SRC" .c)
-m68k-amigaos-gcc -Os -m68000 -noixemul -s ${PROBE_CFLAGS:-} -o "$B" "$SRC" -lamiga || exit 1
+m68k-amigaos-gcc -Os -m68000 -noixemul -s ${PROBE_CFLAGS:-} -o "$B" "$SRC" ${PROBE_LIBS:-} -lamiga || exit 1
 NAME=pr-$PORT
 export WASABI_HOST=127.0.0.1 WASABI_PORT=$PORT
 boot() { amiga-test $MACH stop --as $NAME >/dev/null 2>&1

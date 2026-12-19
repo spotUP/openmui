@@ -566,7 +566,8 @@ IPTR zune_app_method(struct IClass *cl, Object *obj, Msg msg)
     return 0;
 }
 
-/* The settings' public screen locked (window.c, Setup; a name is set).
+/* The settings' public screen locked (window.c, Setup; a name is set,
+ * the screen is not open: the library tried LockPubScreen first).
  * When it is not open: "«Frontmost»" is the active screen if it is
  * public; another name is
  * opened from its description in PublicScreens.iff (OpenMUI's drawer
@@ -585,11 +586,8 @@ struct Screen *zune_app_pubscreen(CONST_STRPTR name)
     static CONST_STRPTR const files[] = {
         "ENV:OpenMUI/PublicScreens.iff", "ENV:MUI/PublicScreens.iff" };
     struct Library *MUIScreenBase;
-    struct Screen *scr;
     int i;
 
-    if ((scr = LockPubScreen((STRPTR)name)))
-        return scr;
     if ((UBYTE)name[0] == 0xAB)
     {
         char found[MAXPUBSCREENNAME + 1];
@@ -601,10 +599,12 @@ struct Screen *zune_app_pubscreen(CONST_STRPTR name)
         if (stricmp(name, PSD_NAME_FRONTMOST))
             return NULL;
         found[0] = 0;
-        list = LockPubScreenList();
+        /* IBase first and on its own: no documented order between it and
+         * the public screen list's lock */
         lock = LockIBase(0);
         active = IntuitionBase->ActiveScreen;
         UnlockIBase(lock);
+        list = LockPubScreenList();
         for (n = list->lh_Head; n->ln_Succ; n = n->ln_Succ)
             if (((struct PubScreenNode *)n)->psn_Screen == active && n->ln_Name)
                 strlcpy(found, n->ln_Name, sizeof(found));

@@ -104,7 +104,7 @@ static void printSize(STRPTR string, size_t bufsize, UQUAD size)
         unit = 'K';
     }
 
-    snprintf(string, bufsize, "%u%c", (unsigned int)size, unit);
+    snprintf(string, bufsize, "%lu%lc", (unsigned int)size, unit);
     string[bufsize - 1] = '\0';
 }
 

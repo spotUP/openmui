@@ -17,9 +17,10 @@ MRI, WINDOW, INPUT = 0x74000, 0x75000, 0xd0000
 MODTABLE = 0x73800
 CONTENTS, MAXLEN, CURSOR = 0x80428ffd, 0x80424984, 0x80428b6c
 SELECT, UP, DOWN, LIST = 0xad001001, 0xad001008, 0xad001009, 0x80420fd2
-# struct MUI_StringData (classes/string_private.h): msd_Flags, MultiClick,
-# and MSDF_ACTIVE, the String taking the keys
-FLAGS, MULTICLICK, ACTIVE = 28, 86, 1 << 19
+# struct MUI_StringData (classes/string_private.h): msd_Flags, its
+# MultiClick bits (MSDF_MULTICLICK2, MSDF_MULTICLICK) and MSDF_ACTIVE, the
+# String taking the keys
+FLAGS, MULTICLICK2, MULTICLICK, ACTIVE = 24, 1 << 28, 3 << 27, 1 << 19
 ADVANCE, STAYACTIVE = 0x804226de, 0xad001003
 
 
@@ -158,15 +159,14 @@ def check(path):
             h.contents('abcdef')
             # Simulate stale word/all-selection and keyboard-marking state;
             # a programmatic selection must always return to character mode.
-            h.mem.w16(DATA + MULTICLICK, 2)
-            h.mem.w32(DATA + FLAGS, 12)
+            h.mem.w32(DATA + FLAGS, 12 | MULTICLICK2)
             old_redraws = h.redraws
             h.set((CURSOR, cursor), (SELECT, length))
             start = min(cursor, 6)
             end = min(max(start + length, 0), 6)
             assert h.get(SELECT) == (end - start) & 0xffffffff
             assert h.get(CURSOR) == start
-            assert h.mem.r16(DATA + MULTICLICK) == 0
+            assert not h.mem.r32(DATA + FLAGS) & MULTICLICK
             assert not h.mem.r32(DATA + FLAGS) & 8
             assert h.redraws > old_redraws
             assert h.mem.r_cstr(h.get(CONTENTS)) == 'abcdef'

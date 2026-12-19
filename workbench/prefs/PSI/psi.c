@@ -55,12 +55,15 @@ struct Entry
     struct MUI_PubScreenDesc *d;
     Object *win;
     struct EditGadgets *g;
+    ULONG serial;   /* its edit window's ReturnIDs: not the list position,
+                     * which a Delete above it changes */
 };
 
 enum {
     ID_NEW = 1, ID_COPY, ID_DELETE, ID_EDIT, ID_OPEN, ID_CLOSE, ID_JUMP,
     ID_SAVE, ID_USE, ID_CANCEL, ID_LASTSAVED, ID_RESTORE, ID_ABOUT,
-    ID_EDIT_OK = 100, ID_EDIT_CANCEL = 200, ID_EDIT_MODE = 300
+    /* an edit window's: ID_EDITWIN + serial * 4 + EDIT_OK, _CANCEL, _MODE */
+    ID_EDITWIN = 0x1000, EDIT_OK = 0, EDIT_CANCEL, EDIT_MODE
 };
 
 static Object *app, *win, *list;
@@ -122,6 +125,7 @@ static struct Hook display_hook = { { NULL, NULL }, (HOOKFUNC)HookEntry, (HOOKFU
 
 static struct Entry *entry_new(struct MUI_PubScreenDesc *src)
 {
+    static ULONG serial;
     struct Entry *e = AllocVec(sizeof(*e), MEMF_CLEAR);
 
     if (e && !(e->d = MUIS_AllocPubScreenDesc(src)))
@@ -129,6 +133,8 @@ static struct Entry *entry_new(struct MUI_PubScreenDesc *src)
         FreeVec(e);
         e = NULL;
     }
+    if (e)
+        e->serial = serial++;
     return e;
 }
 
@@ -146,6 +152,18 @@ static struct Entry *entry_at(LONG i)
     struct Entry *e = NULL;
 
     DoMethod(list, MUIM_List_GetEntry, i, (IPTR)&e);
+    return e;
+}
+
+/* the entry whose edit window has this serial, or NULL */
+static struct Entry *entry_serial(ULONG serial)
+{
+    struct Entry *e;
+    LONG i;
+
+    for (i = 0; (e = entry_at(i)); i++)
+        if (e->serial == serial)
+            break;
     return e;
 }
 
@@ -247,7 +265,7 @@ static void edit_close(struct Entry *e)
     e->g = NULL;
 }
 
-static void edit_open(struct Entry *e, LONG index)
+static void edit_open(struct Entry *e)
 {
     struct MUI_PubScreenDesc *d = e->d;
     struct EditGadgets *g;
@@ -383,14 +401,17 @@ static void edit_open(struct Entry *e, LONG index)
     }
     DoMethod(pengroup, MUIM_Group_ExitChange);
     DoMethod(app, OM_ADDMEMBER, (IPTR)e->win);
+    set(ok, MUIA_CycleChain, 1);
+    set(cancel, MUIA_CycleChain, 1);
+    set(modebutton, MUIA_CycleChain, 1);
     DoMethod(ok, MUIM_Notify, MUIA_Pressed, FALSE, (IPTR)app, 2,
-        MUIM_Application_ReturnID, ID_EDIT_OK + index);
+        MUIM_Application_ReturnID, ID_EDITWIN + e->serial * 4 + EDIT_OK);
     DoMethod(cancel, MUIM_Notify, MUIA_Pressed, FALSE, (IPTR)app, 2,
-        MUIM_Application_ReturnID, ID_EDIT_CANCEL + index);
+        MUIM_Application_ReturnID, ID_EDITWIN + e->serial * 4 + EDIT_CANCEL);
     DoMethod(e->win, MUIM_Notify, MUIA_Window_CloseRequest, TRUE, (IPTR)app, 2,
-        MUIM_Application_ReturnID, ID_EDIT_CANCEL + index);
+        MUIM_Application_ReturnID, ID_EDITWIN + e->serial * 4 + EDIT_CANCEL);
     DoMethod(modebutton, MUIM_Notify, MUIA_Pressed, FALSE, (IPTR)app, 2,
-        MUIM_Application_ReturnID, ID_EDIT_MODE + index);
+        MUIM_Application_ReturnID, ID_EDITWIN + e->serial * 4 + EDIT_MODE);
     set(e->win, MUIA_Window_Open, TRUE);
 }
 
@@ -608,8 +629,12 @@ int main(int argc, char **argv)
         return 20;
     }
     for (id = 0; id < 10; id++)
+    {
+        /* MUIO buttons are not in the cycle chain by themselves */
+        set(b[id], MUIA_CycleChain, 1);
         DoMethod(b[id], MUIM_Notify, MUIA_Pressed, FALSE, (IPTR)app, 2,
             MUIM_Application_ReturnID, ID_NEW + id);
+    }
     DoMethod(list, MUIM_Notify, MUIA_Listview_DoubleClick, TRUE, (IPTR)app, 2,
         MUIM_Application_ReturnID, ID_EDIT);
     DoMethod(win, MUIM_Notify, MUIA_Window_CloseRequest, TRUE, (IPTR)app, 2,
@@ -636,18 +661,17 @@ int main(int argc, char **argv)
         id = DoMethod(app, MUIM_Application_NewInput, (IPTR)&sigs);
         get(list, MUIA_List_Active, &active);
         e = active >= 0 ? entry_at(active) : NULL;
-        if (id >= ID_EDIT_OK && id < ID_EDIT_OK + 100000)
+        if (id >= ID_EDITWIN)
         {
-            LONG which = id >= ID_EDIT_MODE ? ID_EDIT_MODE : id >= ID_EDIT_CANCEL
-                ? ID_EDIT_CANCEL : ID_EDIT_OK;
-            struct Entry *ed = entry_at(id - which);
+            ULONG which = (id - ID_EDITWIN) & 3;
+            struct Entry *ed = entry_serial((id - ID_EDITWIN) >> 2);
             if (ed && ed->win)
             {
-                if (which == ID_EDIT_MODE)
+                if (which == EDIT_MODE)
                     edit_mode(ed);
                 else
                 {
-                    if (which == ID_EDIT_OK)
+                    if (which == EDIT_OK)
                         edit_apply(ed);
                     edit_close(ed);
                     DoMethod(list, MUIM_List_Redraw, MUIV_List_Redraw_All);
@@ -678,8 +702,7 @@ int main(int argc, char **argv)
                     }
                     DoMethod(list, MUIM_List_InsertSingle, (IPTR)n, MUIV_List_Insert_Bottom);
                     set(list, MUIA_List_Active, MUIV_List_Active_Bottom);
-                    get(list, MUIA_List_Active, &active);
-                    edit_open(n, active);
+                    edit_open(n);
                 }
             }
             break;
@@ -693,7 +716,7 @@ int main(int argc, char **argv)
             break;
         case ID_EDIT:
             if (e)
-                edit_open(e, active);
+                edit_open(e);
             break;
         case ID_OPEN:
             if (e && !MUIS_OpenPubScreen(e->d))

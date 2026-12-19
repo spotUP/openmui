@@ -342,25 +342,6 @@ IPTR Prop__OM_NEW(struct IClass *cl, Object *obj, struct opSet *msg)
         }
     }
 
-    if (data->horiz)
-    {
-        data->minwidth = 12;
-        data->minheight = 6;
-        data->maxwidth = MUI_MAXMAX;
-        data->maxheight = MUI_MAXMAX;
-        data->defwidth = 50;
-        data->defheight = 6;
-    }
-    else
-    {
-        data->minwidth = 6;
-        data->minheight = 12;
-        data->maxwidth = MUI_MAXMAX;
-        data->maxheight = MUI_MAXMAX;
-        data->defwidth = 6;
-        data->defheight = 50;
-    }
-
     if (data->first < 0)
         data->first = 0;
 
@@ -540,14 +521,52 @@ IPTR Prop__OM_GET(struct IClass *cl, Object *obj, struct opGet *msg)
 #undef STORE
 
 /*
- * Ask Area, add instance minima/defaults and overwrite maxima with instance
- * maxima. Requires setup-derived size data and writable MinMaxInfo. Return
- * TRUE regardless of superclass result; no allocation or ownership change.
+ * Along the prop: min 12, default 50, no max; across: 6, 6, no max, or a
+ * bitmap background's thickness for all three. MUI_MinMax is {Min, Max,
+ * Def} x {Width, Height}: m[0], m[2], m[4] of one axis. Out of line after
+ * Area's call, so AskMinMax's frame stays what it was.
+ */
+static __attribute__((noinline)) IPTR prop_minmax(
+    register struct MUI_MinMax *mm __asm("a0"),
+    register struct Prop_DATA *data __asm("a1"))
+{
+    WORD *m;
+    UWORD size = data->imgsize;
+
+    mm->MaxWidth = MUI_MAXMAX;
+    mm->MaxHeight = MUI_MAXMAX;
+    if (data->horiz)
+    {
+        mm->MinWidth += 12;
+        mm->DefWidth += 50;
+        m = &mm->MinHeight;
+    }
+    else
+    {
+        mm->MinHeight += 12;
+        mm->DefHeight += 50;
+        m = &mm->MinWidth;
+    }
+    if (size)
+        m[2] = --size;
+    else
+        size = 6;
+    m[0] += size;
+    m[4] += size;
+
+    D(bug("Prop minheight=%d\n", mm->MinHeight));
+
+    return TRUE;
+}
+
+/*
+ * Ask Area, add the prop's minima/defaults and overwrite maxima
+ * (prop_minmax). Requires writable MinMaxInfo. Return TRUE regardless of
+ * superclass result; no allocation or ownership change.
  */
 IPTR Prop__MUIM_AskMinMax(struct IClass *cl, Object *obj,
     struct MUIP_AskMinMax *msg)
 {
-    struct MUI_MinMax *mm;
     struct Prop_DATA *data = INST_DATA(cl, obj);
 
     /*
@@ -555,19 +574,8 @@ IPTR Prop__MUIM_AskMinMax(struct IClass *cl, Object *obj,
      ** this will e.g. add the size of frame and inner spacing.
      */
     DoSuperMethodA(cl, obj, (Msg) msg);
-    mm = msg->MinMaxInfo;   /* Area points the message at its own */
-
-    mm->MinWidth += data->minwidth;
-    mm->DefWidth += data->defwidth;
-    mm->MaxWidth = data->maxwidth;
-
-    mm->MinHeight += data->minheight;
-    mm->DefHeight += data->defheight;
-    mm->MaxHeight = data->maxheight;
-
-    D(bug("Prop %p minheigh=%d\n", obj, mm->MinHeight));
-
-    return TRUE;
+    /* Area points the message at its own */
+    return prop_minmax(msg->MinMaxInfo, data);
 }
 
 /* The custom knob's module calls, out of line with register arguments:
@@ -615,24 +623,7 @@ IPTR Prop__MUIM_Setup(struct IClass *cl, Object *obj,
     if (!data->usewinborder)
     {
         data->gadgetid = DoMethod(_win(obj), MUIM_Window_AllocGadgetID);
-        if (data->horiz)
-        {
-            data->minwidth = 12;
-            data->minheight = 6;
-            data->maxwidth = MUI_MAXMAX;
-            data->maxheight = MUI_MAXMAX;
-            data->defwidth = 50;
-            data->defheight = 6;
-        }
-        else
-        {
-            data->minwidth = 6;
-            data->minheight = 12;
-            data->maxwidth = MUI_MAXMAX;
-            data->maxheight = MUI_MAXMAX;
-            data->defwidth = 6;
-            data->defheight = 50;
-        }
+        data->imgsize = 0;
 
         struct MUI_AreaData *adata = muiAreaData(obj);
         struct MUI_ImageSpec_intern *spec = adata->mad_Background;
@@ -648,20 +639,9 @@ IPTR Prop__MUIM_Setup(struct IClass *cl, Object *obj,
                     {
                         set(obj, MUIA_Frame, MUIV_Frame_None);
 
-                        if (data->horiz)
-                        {
-                            data->minheight =
-                                node->img_horizontalcontainer->h >> 1;
-                            data->defheight = data->minheight;
-                            data->maxheight = data->minheight;
-                        }
-                        else
-                        {
-                            data->minwidth =
-                                node->img_verticalcontainer->w >> 1;
-                            data->defwidth = data->minwidth;
-                            data->maxwidth = data->minwidth;
-                        }
+                        data->imgsize = 1 + ((data->horiz
+                            ? node->img_horizontalcontainer->h
+                            : node->img_verticalcontainer->w) >> 1);
                     }
                 }
             }
@@ -961,6 +941,8 @@ IPTR Prop__MUIM_Prop_Increase(struct IClass *cl, Object *obj,
 
     if (newfirst + data->visible > data->entries)
         newfirst = data->entries - data->visible;
+    if (newfirst < 0) /* Visible > Entries */
+        newfirst = 0;
     if (newfirst != data->first)
         set(obj, MUIA_Prop_First, newfirst);
     return 1;

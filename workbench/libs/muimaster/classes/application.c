@@ -932,14 +932,12 @@ static BOOL winpos_grow(struct MUI_ApplicationData *data, ULONG cap)
 *       MUIA_Application_MenuHelp
 *
 *   FUNCTION
-*       This attribute is declared but has no Application implementation.
+*       Set to the UserData of a menu item the user pressed Help on (the
+*       windows open with WA_MenuHelp); initially zero. No ReturnID, as on
+*       MUI 3.8: listen to it with a notification.
 *
 *   INPUTS
-*       ULONG; declared get only.
-*
-*   NOTES
-*       The constructor ignores it and the getter has no matching case. Setter
-*       tags are forwarded to Notify without an Application state change.
+*       ULONG; declared get only; also accepted by OM_SET.
 *
 */
 /****** Application.mui/MUIA_Application_Menu ************
@@ -1113,7 +1111,7 @@ static __attribute__((noinline)) STRPTR AppBaseName(struct IClass *cl,
         if (single)
             snprintf(portname, 255, "%s", base);
         else
-            snprintf(portname, 255, "%s.%d", base, (int)i);
+            snprintf(portname, 255, "%s.%ld", base, (int)i);
         for (c = portname; *c; c++)
             *c = toupper(*c);
         if (single || !find_application_by_base(cl, obj, portname))
@@ -1437,6 +1435,7 @@ static const struct app_attr app_attrs[] = {
     AA(MUIA_Application_DiskObject, app_DiskObject, AA_I | AA_S | AA_G),
     AA(MUIA_Application_Iconified, app_Iconified, AA_G | AA_BOOL),
     AA(MUIA_Application_MenuAction, app_MenuAction, AA_S | AA_G),
+    AA(MUIA_Application_MenuHelp, app_MenuHelp, AA_S | AA_G),
     AA(MUIA_Application_SearchWinId, searchwinid, AA_S),
     AA(MUIA_Application_Broker, app_Broker, AA_G),
     AA(MUIA_Application_BrokerPort, app_BrokerPort, AA_G),
@@ -2359,17 +2358,6 @@ BOOL application_return_id(struct MUI_ApplicationData *data,
 
 static IPTR application_input(struct IClass *, Object *, ULONG *, BOOL);
 
-/* Every input handler's signals (the signal kind) */
-static __attribute__((noinline)) ULONG app_handler_signals(
-    struct MUI_ApplicationData *data)
-{
-    struct MinNode *mn;
-    ULONG sigs = 0;
-
-    for (mn = data->app_IHList.mlh_Head; mn->mln_Succ; mn = mn->mln_Succ)
-        sigs |= ((struct MUI_InputHandlerNode *)mn)->ihn_Signals;
-    return sigs;
-}
 /****** Application.mui/MUIM_Application_InputBuffered ************
 *
 *   NAME
@@ -2563,13 +2551,11 @@ static IPTR application_input(struct IClass *cl, Object *obj,
     /* A program that passes 0 (always) has called Wait() already, which
      * cleared the task's signals: every source is taken as signalled, the
      * input handlers' too, as MUI does. InputBuffered (in the middle of a
-     * long operation) looks at every port of its own, but calls only the
-     * input handlers whose signal is there: a socket handler that would
-     * block is not called for nothing. */
-    if (signal == 0)
+     * long operation) takes every source as signalled, as MUI 3.8 does:
+     * it calls a signal input handler whose signal is not there too
+     * (tests/native/auditfix2.c, audit 2026-12-18 #10) */
+    if (signal == 0 || buffered)
         signal |= signalmask;
-    else if (buffered)
-        signal |= signalmask & ~app_handler_signals(data);
 
     if (signal & signalmask)
     {

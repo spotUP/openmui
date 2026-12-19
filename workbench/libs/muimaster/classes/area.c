@@ -3115,6 +3115,10 @@ static IPTR area_draw_background(Object *obj, struct MUI_AreaData *data,
 
     if (!(data->mad_Flags & MADF_CANDRAW)) /* not between show/hide */
         return FALSE;
+    /* Nothing to fill: a crossed RectFill freezes OS 3.1 (an empty
+     * Label or weight-0 Rectangle under a pen background) */
+    if (msg->width <= 0 || msg->height <= 0)
+        return FALSE;
 
     if ((data->mad_Flags2 & (MADF2_CUSTOMBACKFILL |
             MADF2_BACKFILL_ACTIVE)) == MADF2_CUSTOMBACKFILL)
@@ -3515,9 +3519,10 @@ static IPTR Area__MUIM_Cleanup(struct IClass *cl, Object *obj,
           (Object *)XGET(_win(obj), MUIA_Window_ActiveObject)));
     /* the window's own field first: the getter (through intuition, the
      * window's classes and a search of the whole tree when one is set)
-     * only when it can say yes; 48 GetAttr calls per window close
+     * only when it can say yes (and a help bubble this object shows is
+     * deleted); 48 GetAttr calls per window close
      * (opbench "count") */
-    if (obj == ZuneWindowActiveObject(_win(obj))
+    if (obj == ZuneWindowForget(_win(obj), obj)
         && obj == (Object *)XGET(_win(obj), MUIA_Window_ActiveObject)) {
         D(bug("we are active, unset us\n"));
         set(_win(obj), MUIA_Window_ActiveObject, MUIV_Window_ActiveObject_None);

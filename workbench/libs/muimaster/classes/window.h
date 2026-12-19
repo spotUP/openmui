@@ -366,12 +366,16 @@ struct dt_frame_image;
 /* The parts of a window's render info that only a set-up window uses (the
  * clip region stack, the buffer rastport, the custom frames): made at the
  * window's first setup and kept until the window is disposed, so windows
- * that never open do not carry them (244 bytes) */
+ * that never open do not carry them (104 bytes) */
 struct MUI_RenderInfoTail
 {
     struct Region *rArray[MRI_RARRAY_SIZE]; /* AddClipping/AddClipRegion */
-    struct RastPort BufferRP;               /* with mri_BufferBM */
-    struct dt_frame_image *FrameImage[16];
+    /* with mri_BufferBM, the back buffer's RastPort (the title gadget
+     * module's, zune_window_buffer), else NULL */
+    struct RastPort *BufferRP;
+    /* the 16 custom frames' pictures (window.c InitCustomFrames), NULL
+     * when none of them loads (the default settings have none) */
+    struct dt_frame_image **FrameImage;
     LONG ActivePen;     /* the settings' colour of the active object
                          * (Navigation page), a MUI_ObtainPen token or -1 */
     LONG OutlinePen;    /* the settings' rounded frame outline colour, a

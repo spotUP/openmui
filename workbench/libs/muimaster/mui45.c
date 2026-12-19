@@ -221,14 +221,14 @@ static BOOL Ti_MarkedRange(struct MUI_StringData *data, LONG *start,
             markstart = markstop;
             markstop = t;
         }
-        if (data->MultiClick == 1)
+        if (MULTICLICK_IS(data, MSDF_MULTICLICK1))
         {
             while (markstart > 0 && data->Buffer[markstart - 1] != ' ')
                 markstart--;
             while (markstop < n && data->Buffer[markstop] != ' ')
                 markstop++;
         }
-        else if (data->MultiClick)
+        else if (MULTICLICK_IS(data, MSDF_MULTICLICK2))
         {
             markstart = 0;
             markstop = n;
@@ -874,7 +874,7 @@ IPTR zune_string_textinput(struct IClass *cl, Object *obj, Msg msg,
         Ti_FreezeMark(data);
         data->msd_Flags &= ~MSDF_TIMARK;
         data->MarkPos = data->BufferPos;
-        data->MultiClick = 0;
+        data->msd_Flags &= ~MSDF_MULTICLICK;
         data->msd_Flags |= MSDF_MARKING | MSDF_KEYMARKING;
         moved = TRUE;
         break;

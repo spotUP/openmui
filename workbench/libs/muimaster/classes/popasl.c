@@ -91,11 +91,10 @@
 *       until the deferred close hook clears the pointer.
 *
 *   NOTES
-*       No TRUE notification is explicitly emitted when starting. Close
-*       processing emits Active FALSE using nfset, which disables Group
-*       forwarding, not notifications. The getter can remain TRUE after the
-*       worker has finished while close work is pending. It is not a process
-*       join or proof that no instructions remain in the worker.
+*       No notification either way, as on MUI 3.8 (get only). The getter can
+*       remain TRUE after the worker has finished while close work is
+*       pending. It is not a process join or proof that no instructions
+*       remain in the worker.
 *
 */
 /****** Popasl.mui/MUIA_Popasl_Type ************
@@ -452,8 +451,8 @@ static ULONG Popasl_Close_Function(struct Hook *hook, Object *obj,
         }
     }
 
+    /* no notification: MUI 3.8 notifies Active neither way (get only) */
     data->asl_proc = NULL;
-    nfset(obj, MUIA_Popasl_Active, FALSE);
 
     return 0;
 }
@@ -594,13 +593,21 @@ IPTR Popasl__OM_GET(struct IClass *cl, Object *obj, struct opGet *msg)
 {
     struct Popasl_DATA *data = INST_DATA(cl, obj);
 
+    IPTR v;
+
+    /* Type and the hooks too (MUI 3.8 answers them; Group left the
+     * caller's storage unwritten) */
     switch (msg->opg_AttrID)
     {
-    case MUIA_Popasl_Active:
-        STORE = ! !data->asl_proc;
-        return 1;
+    case MUIA_Popasl_Active:    v = ! !data->asl_proc;         break;
+    case MUIA_Popasl_Type:      v = data->type;                break;
+    case MUIA_Popasl_StartHook: v = (IPTR) data->start_hook;   break;
+    case MUIA_Popasl_StopHook:  v = (IPTR) data->stop_hook;    break;
+    default:
+        return DoSuperMethodA(cl, obj, (Msg) msg);
     }
-    return DoSuperMethodA(cl, obj, (Msg) msg);
+    STORE = v;
+    return 1;
 }
 #undef STORE
 

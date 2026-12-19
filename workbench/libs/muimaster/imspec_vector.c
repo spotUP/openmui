@@ -32,7 +32,9 @@ extern struct Library *MUIMasterBase;
 **************************************************************************/
 
 #define VTEMPLATES 32
-static struct { ULONG id; ULONG *data; ULONG size; } vt[VTEMPLATES];
+/* made with the first template (384 bytes the library does not carry
+ * while no program runs) */
+static struct vtemplate { ULONG id; ULONG *data; ULONG size; } *vt;
 static UBYTE nvt;
 
 void zune_vector_free_templates(void)
@@ -42,6 +44,9 @@ void zune_vector_free_templates(void)
         nvt--;
         FreeMem(vt[nvt].data, vt[nvt].size);
     }
+    if (vt)
+        FreeMem(vt, VTEMPLATES * sizeof(*vt));
+    vt = NULL;
 }
 
 /* A shape's id holds all it is made from: the kind and a number */
@@ -225,6 +230,7 @@ static void vt_draw(struct MUI_RenderInfo *mri, ULONG id, LONG left,
          * for every size it was resized through, until expunge; a large
          * arrow is drawn without one) */
         else if (nvt < VTEMPLATES && size <= 1024
+            && (vt || (vt = AllocMem(VTEMPLATES * sizeof(*vt), MEMF_ANY)))
             && (data = AllocMem(size, MEMF_CHIP | MEMF_CLEAR)))
         {
             vt_build(data, stride, id);

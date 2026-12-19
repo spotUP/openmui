@@ -37,6 +37,8 @@
 #define MUIC_Zmui4draw  "Zmui4draw.zmod"    /* Zmui4draw.mui: mui4draw.c */
 #define MUIC_Zpng       "Zpng.zmod"         /* Zpng.mui: pngdecode.c */
 #define MUIC_Zdarkpens  "Zdarkpens.zmod"    /* Zdarkpens.mui: classes/zdarkpens.c */
+#define MUIC_Zcycle     "Zcycle.zmod"       /* Zcycle.mui: cyclepop.c */
+#define MUIC_Zbubble    "Zbubble.zmod"      /* Zbubble.mui: bubbleengine.c */
 
 /* Numbers, not an enum: modules.c's call stubs give them to the
  * assembler */
@@ -55,7 +57,9 @@
 #define ZMOD_PROPKNOB 12
 #define ZMOD_MUI4DRAW 13
 #define ZMOD_DARKPENS 14
-#define ZMOD_COUNT 15
+#define ZMOD_CYCLE 15
+#define ZMOD_BUBBLE 16
+#define ZMOD_COUNT 17
 
 /* The only method of a module class; answered with no object */
 #define MUIM_ZuneModule_Get 0xDA4D0001
@@ -212,7 +216,19 @@ struct ZuneWintitleModule
     void (*unbuffer)(struct MUI_RenderInfo *);
     void (*hover)(Object *, LONG, LONG);
     void (*hover_gone)(Object *);
+    void (*scrollers)(Object *, struct MUI_RenderInfo *, Object **, ULONG);
 };
+/* The window border scrollers (MUIA_Window_Use{Right,Bottom}BorderScroller,
+ * MUI 5's scroll wrap): with gads NULL, the system images of render info
+ * mri that the scrollers in which need and that are not made yet; else
+ * the scrollers' gadgets for window obj into gads[6] (the vertical prop,
+ * its up and down button, the horizontal prop, its left and right
+ * button), only where their images were made. In the title gadget
+ * module; without it a window has no border scrollers. */
+#define ZUNE_BS_RIGHT 1
+#define ZUNE_BS_BOTTOM 2
+void zune_window_scrollers(Object *obj, struct MUI_RenderInfo *mri,
+    Object **gads, ULONG which);
 /* The hover background (MUICFG_Background_Hover, "" by default: nothing
  * of this runs): zune_window_hover with the pointer at x,y in window
  * win, a button under it shows the hover background instead of its own
@@ -223,9 +239,10 @@ void zune_window_hover(Object *win, LONG x, LONG y);
 void zune_hover_gone(Object *obj);
 /* The window back buffer (MUICFG_Window_Buffered): zune_window_buffer
  * gives an open window's render info a screen-size friend bitmap with a
- * layer of its own (mri_BufferBM, BufferRP), or leaves it without one (no
- * module, no memory: the window draws straight to the screen);
- * zune_window_unbuffer frees them, before the window closes. In the title
+ * layer and a RastPort of its own (mri_BufferBM, mri_Tail->BufferRP), or
+ * leaves it without one (no module, no memory: the window draws straight
+ * to the screen); zune_window_unbuffer frees them, before the window
+ * closes. In the title
  * gadget module, loaded only when the setting is on. */
 void zune_window_buffer(struct MUI_RenderInfo *mri);
 void zune_window_unbuffer(struct MUI_RenderInfo *mri);
@@ -256,18 +273,21 @@ Object *zune_window_scrollwrap(Object *obj, ULONG op);
 void zune_window_save_snapshot(Object *obj, ULONG id, BOOL remember);
 /* in classes/window.c: is the window object asleep (MUIA_Window_Sleep) */
 BOOL zune_window_sleeping(Object *win);
-Object *ZuneWindowActiveObject(Object *win);
+Object *ZuneWindowForget(Object *win, Object *obj);
 
 /* The rounded frame types (frame_round.c): their table, up and down for
  * 5, 7, 8, A, B, or NULL. The module's code stays loaded until the
  * library's expunge, so the table is looked up once. */
 struct ZuneFrameGfx;
+struct MUI_ImageSpec_intern;
 struct ZuneFramesModule
 {
     const struct ZuneFrameGfx *frames;
     UBYTE (*area_round_background)(Object *, ULONG,
         const struct ZuneFrameGfx *, BOOL);
     BOOL (*active_outline)(Object *, ULONG);
+    BOOL (*popup_frame)(Object *, const struct ZuneFrameGfx *,
+        struct MUI_ImageSpec_intern *, ULONG, APTR, WORD, WORD);
 };
 /* active_outline: the active object's outline around a rounded (type B)
  * frame, following its corners (erase: the object redrawn, for the
@@ -275,6 +295,16 @@ struct ZuneFramesModule
  * while zune_frames is set: an application with no rounded frame never
  * loads the module for it. */
 BOOL zune_round_outline(Object *obj, ULONG erase);
+/* popup_frame: a rounded frame zf over a whole w x h popup window without
+ * backfill, at 0,0 of obj's render info, with the background under it
+ * where the frame does not draw (MUI 4 menu art when art is set, else bg,
+ * else pen; zune_frame_bg_box), not outside its arc. The caller fills the
+ * inner box after it. Called only for a frame with a radius (types 5, 7,
+ * 8, A and B), whose drawing the module is loaded for anyway; FALSE
+ * without the module: the caller draws the frame and inner box as for
+ * any other frame. */
+BOOL zune_round_popup(Object *obj, const struct ZuneFrameGfx *zf,
+    struct MUI_ImageSpec_intern *bg, ULONG pen, APTR art, WORD w, WORD h);
 /* the module once loaded (a rounded frame was drawn), else NULL */
 extern const struct ZuneFramesModule *zune_frames;
 /* area_round_background: Area's background under a rounded frame
@@ -562,6 +592,34 @@ struct ZuneDarkpensModule
     ULONG (*lift)(Object *, struct MUI_RenderInfo *, ULONG *);
 };
 ULONG zune_darkpens_lift(Object *obj, struct MUI_RenderInfo *mri, ULONG *rgb);
+/* Cycle's popup (cyclepop.c): open TRUE when it opened (imsg: opened by
+ * a click, the entry under the pointer is highlighted; m4: zune_mui4draw);
+ * event takes Cycle's events while it is open; close frees it. Without
+ * the module no popup opens: a key steps to the next entry. */
+struct MUI_CycleData;
+struct MUIP_HandleEvent;
+struct ZuneCycleModule
+{
+    BOOL (*open)(Object *, struct MUI_CycleData *, struct IntuiMessage *,
+        const struct ZuneMui4drawModule *);
+    IPTR (*event)(Object *, struct MUI_CycleData *,
+        struct MUIP_HandleEvent *);
+    void (*close)(Object *, struct MUI_CycleData *);
+};
+BOOL zune_cycle_popup_open(Object *obj, struct MUI_CycleData *data,
+    struct IntuiMessage *imsg, const struct ZuneMui4drawModule *m4);
+IPTR zune_cycle_popup_event(Object *obj, struct MUI_CycleData *data,
+    struct MUIP_HandleEvent *msg);
+void zune_cycle_popup_close(Object *obj, struct MUI_CycleData *data);
+
+/* Bubble help (bubbleengine.c; bubbleengine.h has the library's names):
+ * without the module no bubble is shown (create gives NULL). */
+struct ZuneBubbleModule
+{
+    APTR (*create)(Object *, LONG, LONG, char *, ULONG);
+    void (*remove)(Object *, APTR);
+};
+
 /* pic_frame and register_backfill for the classes, also those built as
  * files: call only where the window has the flag */
 void zune_mui4_pic_frame(Object *obj, ULONG frame, ULONG state, WORD l,

@@ -110,6 +110,11 @@ const struct ZuneFrameGfx *zune_zframe_get(Object *obj,
     const struct MUI_FrameSpec_intern *frameSpec);
 const struct ZuneFrameGfx *zune_zframe_get_with_state(Object *obj,
     const struct MUI_FrameSpec_intern *frameSpec, UWORD state);
+struct MUI_ImageSpec_intern;
+/* A box of a background: bg from the box's corner, else pen */
+void zune_frame_bg_box(struct MUI_RenderInfo *mri,
+    struct MUI_ImageSpec_intern *bg, ULONG pen, WORD x, WORD y, WORD w,
+    WORD h);
 /* the thin entry of a built-in type, for its sizes (no module loaded) */
 const struct ZuneFrameGfx *zune_zframe_get_sizes(UWORD type);
 

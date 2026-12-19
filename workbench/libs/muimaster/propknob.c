@@ -82,7 +82,10 @@ void zune_propknob_draw(Object *obj, struct Prop_DATA *data, ULONG flags)
     if (!(flags & (MADF_DRAWOBJECT | MADF_DRAWUPDATE)))
         return;
     prop_knob(obj, data, &pos, &len, &track);
-    DoMethod(obj, MUIM_DrawBackground, x, y, w, h, 0, 0, 0);
+    /* Area has filled the track on a full draw; the pattern's origin is
+     * the object's, as Area's own fill */
+    if (!(flags & MADF_DRAWOBJECT) || !(_flags(obj) & MADF_FILLAREA))
+        DoMethod(obj, MUIM_DrawBackground, x, y, w, h, x, y, 0);
     if (data->horiz)
         x += pos, w = len;
     else
@@ -117,7 +120,11 @@ IPTR zune_propknob_event(Object *obj, struct Prop_DATA *data,
     {
         LONG first;
 
-        if (!_isinobject(obj, im->MouseX, im->MouseY))
+        /* Only a shown, enabled knob takes the click (a Listview on a
+         * hidden Register page has its handler still added) */
+        if (!_isinobject(obj, im->MouseX, im->MouseY)
+            || (_flags(obj) & (MADF_CANDRAW | MADF_SHOWME | MADF_DISABLED))
+                != (MADF_CANDRAW | MADF_SHOWME))
             return 0;
         if (at >= pos && at < pos + len)
         {

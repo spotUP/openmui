@@ -25,11 +25,11 @@ used classes in `MUI:Libs/mui/`.
 **Inside the library:** Notify, Family, Application, Window, Area, Rectangle,
 Group, Virtgroup, Image, Configdata, Text, Numeric, Slider, String, Prop,
 Scrollbar, Scrollbutton, Menuitem/Menu/Menustrip, Semaphore,
-Dataspace, Cycle, Radio, Popstring,
+Dataspace, Cycle, Popstring,
 Popobject, Poplist, Listview, List, Mccprefs, Settings, Settingsgroup,
-Aboutmui, Crawling. Aboutmui, Settings, Settingsgroup and Virtgroup
-are external in MUI 3.8 but a few hundred bytes each here, less than a
-file's own overhead (~1.4 KB).
+Crawling. Virtgroup is external in MUI 3.8 but used by every
+Scrollgroup. Radio and Aboutmui became class files in 1.1b6
+(library -2,880 bytes).
 
 The list is `CLASSFILES` in `workbench/libs/muimaster/GNUmakefile`;
 `CLASSFILES=` (empty) builds every class into the library again.

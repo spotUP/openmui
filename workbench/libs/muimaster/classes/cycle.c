@@ -22,6 +22,7 @@
 #include "prefs.h"
 #include "textengine.h"
 #include "modules.h"
+#include "cycle_private.h"
 
 /****** Cycle.mui/MUIC_Cycle ************
 *
@@ -147,83 +148,13 @@
 
 extern struct Library *MUIMasterBase;
 
-struct MUI_CycleData
-{
-    const char **entries;
-    int entries_active;
-    int entries_num;
-    Object *pageobj;
-    Object *imgobj;
-    struct MUI_EventHandlerNode ehn;
-    struct Hook pressedhook;
-    struct MUI_ImageSpec_intern *popbg;
-    struct Window *popwin;
-    WORD popitemwidth;
-    WORD popitemheight;
-    WORD popitemoffx;
-    WORD popitemoffy;
-    WORD activepopitem;
-    /* A MUI 4 theme's menu art on the popup (mui4draw.c), drawn by
-     * zune_mui4draw: art is NULL for the stock look */
-    APTR art;
-};
-
-#define POPITEM_EXTRAWIDTH 4
-#define POPITEM_EXTRAHEIGHT 2
-
 CONST_STRPTR default_entries[] =
 {
     (CONST_STRPTR) "",
     (CONST_STRPTR) NULL
 };
 
-/*
- * Forward declaration. Close popup and release its transient resources,
- * remove/dispose old Text pages, then create copied labels from borrowed
- * entries. Requires live PageGroup and NULL-terminated readable array if
- * non-NULL. Stop on Text allocation failure, retain successful prefix,
- * ignore member-add results. UWORD counter must not wrap; no result or
- * rollback.
- */
 static void UpdateEntries(Object *obj, struct MUI_CycleData *data);
-/*
- * Forward declaration. Close existing popup, hide/clean background, and
- * destroy consecutive non-NULL child UserData text pointers, clearing each.
- * Requires owned popup text and a live parent Window when mouse-move events
- * are enabled. Stop at first missing text; remove/re-add handler without
- * mouse motion. No status; does not reset highlight.
- */
-static void KillPopupWin(Object *obj, struct MUI_CycleData *data);
-/* The MUI 4 menu art, as menu.c draws it. Arguments in registers: a call
- * adds nothing to the frame of a stock function. */
-#define CYCLEART __attribute__((noinline, regparm(4)))
-static CYCLEART void CycleArtOpen(Object *obj, struct MUI_CycleData *data);
-static CYCLEART void CycleArtClose(struct MUI_CycleData *data);
-static CYCLEART void CycleArtItem(struct MUI_CycleData *data, LONG active,
-    WORD x1, WORD y1);
-static CYCLEART void CycleArtBG(struct MUI_CycleData *data,
-    const struct ZuneFrameGfx *zframe);
-static CYCLEART void CycleArtTextPen(Object *obj, struct MUI_CycleData *data);
-
-/*
- * Advance current selection and wrap to zero through Cycle_Active. Requires
- * live Cycle object and hook class pointer; msg is unused. Synchronous
- * setter notifications may run; no status or ownership transfer.
- */
-void PressedHookFunc(struct Hook *hook, Object *obj, APTR msg)
-{
-    struct MUI_CycleData *data;
-    Class *cl = (Class *) hook->h_Data;
-    LONG act;
-
-    data = INST_DATA(cl, obj);
-
-    act = data->entries_active + 1;
-    if (act >= data->entries_num)
-        act = 0;
-
-    set(obj, MUIA_Cycle_Active, act);
-}
 
 /**************************************************************************
 OM_NEW
@@ -239,7 +170,7 @@ IPTR Cycle__OM_NEW(struct IClass *cl, Object *obj, struct opSet *msg)
 {
     struct MUI_CycleData *data;
     struct TagItem *tag, *tags;
-    Object *pageobj, *imgobj;
+    Object *pageobj;
 
     obj = (Object *) DoSuperNewTags
         (cl, obj, NULL,
@@ -248,12 +179,12 @@ IPTR Cycle__OM_NEW(struct IClass *cl, Object *obj, struct opSet *msg)
         MUIA_InputMode, MUIV_InputMode_RelVerify,
         MUIA_Group_Horiz, TRUE,
         MUIA_Group_Spacing, 0,
-        Child, (IPTR) (imgobj = ImageObject,
+        Child, (IPTR) ImageObject,
             MUIA_InnerLeft, 2,
             MUIA_InnerRight, 1,
             MUIA_Image_Spec, (IPTR) "6:17",
             MUIA_Image_FreeVert, TRUE,
-            End),
+            End,
         Child, (IPTR) (pageobj = PageGroup, End),
         TAG_MORE, (IPTR) msg->ops_AttrList);
 
@@ -263,11 +194,6 @@ IPTR Cycle__OM_NEW(struct IClass *cl, Object *obj, struct opSet *msg)
     data = INST_DATA(cl, obj);
 
     data->pageobj = pageobj;
-    data->imgobj = imgobj;
-
-    data->pressedhook.h_Entry = HookEntry;
-    data->pressedhook.h_SubEntry = (HOOKFUNC) PressedHookFunc;
-    data->pressedhook.h_Data = cl;
 
     data->entries = (const char **)default_entries;
 
@@ -299,13 +225,10 @@ IPTR Cycle__OM_NEW(struct IClass *cl, Object *obj, struct opSet *msg)
         data->entries_active = 0;
     }
 
-#if 1
+    /* a click steps to the next entry, wrapping (the set resolves Next to
+     * the entry: its notifications carry the entry's number) */
     DoMethod(obj, MUIM_Notify, MUIA_Pressed, FALSE,
-        (IPTR) obj, 2, MUIM_CallHook, (IPTR) & data->pressedhook);
-#else
-    DoMethod(imgobj, MUIM_Notify, MUIA_Pressed, FALSE,
         (IPTR) obj, 3, MUIM_Set, MUIA_Cycle_Active, MUIV_Cycle_Active_Next);
-#endif
 
     return (IPTR) obj;
 }
@@ -363,6 +286,7 @@ IPTR Cycle__OM_SET(struct IClass *cl, Object *obj, struct opSet *msg)
 
             if (l >= 0 && l < data->entries_num && l != data->entries_active)
             {
+                tag->ti_Data = l;   /* the notification's TriggerValue */
                 data->entries_active = l;
                 set(data->pageobj, MUIA_Group_ActivePage,
                     data->entries_active);
@@ -485,7 +409,8 @@ static void UpdateEntries(Object *obj, struct MUI_CycleData *data)
     UWORD i;
 
     /* Ensure list isn't displayed while we update it */
-    KillPopupWin(obj, data);
+    if (data->pop)
+        zune_cycle_popup_close(obj, data);
 
     /* Destroy old entries */
     get(data->pageobj, MUIA_Group_ChildList, &childlist);
@@ -518,395 +443,6 @@ static void UpdateEntries(Object *obj, struct MUI_CycleData *data)
     data->entries_num = i;
 }
 
-/*
- * Close existing popup, hide/clean background, and destroy consecutive non-
- * NULL child UserData text pointers, clearing each. Requires owned popup
- * text and a live parent Window when mouse-move events are enabled. Stop at
- * first missing text; remove/re-add handler without mouse motion. No
- * status; does not reset highlight.
- */
-static void KillPopupWin(Object *obj, struct MUI_CycleData *data)
-{
-    struct MinList *childlist = NULL;
-    Object *child, *cstate;
-
-    if (data->popwin)
-    {
-        CloseWindow(data->popwin);
-        data->popwin = NULL;
-    }
-
-    if (data->popbg)
-    {
-        zune_imspec_hide(data->popbg);
-        zune_imspec_cleanup(data->popbg);
-        data->popbg = NULL;
-    }
-    if (data->art)
-        CycleArtClose(data);
-
-    get(data->pageobj, MUIA_Group_ChildList, &childlist);
-
-    cstate = (Object *) childlist->mlh_Head;
-    while ((child = NextObject(&cstate)))
-    {
-        ZText *text = NULL;
-
-        get(child, MUIA_UserData, &text);
-        if (!text)
-            break;
-
-        zune_text_destroy(text);
-
-        set(child, MUIA_UserData, 0);
-    }
-
-    if (data->ehn.ehn_Events & IDCMP_MOUSEMOVE)
-    {
-        DoMethod(_win(obj), MUIM_Window_RemEventHandler,
-            (IPTR) & data->ehn);
-        data->ehn.ehn_Events &= ~IDCMP_MOUSEMOVE;
-        DoMethod(_win(obj), MUIM_Window_AddEventHandler,
-            (IPTR) & data->ehn);
-    }
-
-}
-
-/*
- * Draw requested popup row using borrowed child UserData text and temporary
- * popup RastPort substitution. Requires live setup object and open popup;
- * missing child/text returns without drawing. Caller supplies valid row;
- * negative values are not explicitly rejected. Restore original RastPort
- * before return; no ownership transfer.
- */
-static void RenderPopupItem(Object *obj, struct MUI_CycleData *data,
-    WORD which)
-{
-    struct MinList *childlist = NULL;
-    struct RastPort *saverp;
-    Object *child, *cstate;
-    ZText *text = NULL;
-    WORD x1, y1, x2, y2, i = which;
-
-    get(data->pageobj, MUIA_Group_ChildList, &childlist);
-    cstate = (Object *) childlist->mlh_Head;
-
-    while ((child = NextObject(&cstate)) && i--)
-    {
-    }
-
-    if (!child)
-        return;
-
-    get(child, MUIA_UserData, &text);
-    if (!text)
-        return;                 /* paranoia */
-
-    saverp = _rp(obj);
-    _rp(obj) = data->popwin->RPort;
-
-    x1 = data->popitemoffx;
-    x2 = x1 + data->popitemwidth - 1;
-    y1 = data->popitemoffy + which * data->popitemheight;
-    y2 = y1 + data->popitemheight - 1;
-
-    if (data->art)
-        CycleArtItem(data, which == data->activepopitem, x1, y1);
-    else if (which == data->activepopitem)
-    {
-        WORD off = 0;
-
-        if (muiGlobalInfo(obj)->mgi_Prefs->cycle_menu_recessed_entries)
-        {
-            SetAPen(data->popwin->RPort, _pens(obj)[MPEN_SHADOW]);
-            RectFill(data->popwin->RPort, x1, y1, x1, y2);
-            RectFill(data->popwin->RPort, x1 + 1, y1, x2 - 1, y1);
-            SetAPen(data->popwin->RPort, _pens(obj)[MPEN_SHINE]);
-            RectFill(data->popwin->RPort, x2, y1, x2, y2);
-            RectFill(data->popwin->RPort, x1 + 1, y2, x2 - 1, y2);
-
-            off = 1;
-        }
-
-        SetAPen(data->popwin->RPort, _pens(obj)[MPEN_FILL]);
-        RectFill(data->popwin->RPort, x1 + off, y1 + off, x2 - off,
-            y2 - off);
-    }
-    else
-    {
-        if (data->popbg)
-        {
-            zune_imspec_draw(data->popbg, muiRenderInfo(obj),
-                x1, y1, x2 - x1 + 1, y2 - y1 + 1, x1, y1, 0);
-        }
-        else
-        {
-            SetAPen(data->popwin->RPort, 0);
-            RectFill(data->popwin->RPort, x1, y1, x2, y2);
-        }
-    }
-
-    SetAPen(data->popwin->RPort, _pens(obj)[MPEN_TEXT]);
-    if (data->art && which == data->activepopitem)
-        CycleArtTextPen(obj, data);
-
-    y1 += POPITEM_EXTRAHEIGHT / 2;
-    if (muiGlobalInfo(obj)->mgi_Prefs->cycle_menu_recessed_entries)
-    {
-        y1++;
-    }
-
-    zune_text_draw(text, obj, x1, x2, y1);
-
-    _rp(obj) = saverp;
-
-}
-
-/*
- * Draw the open popup's frame, background and entries (MakePopupWin, or a
- * band of rows at a time when the settings' popup speed rolls it out).
- */
-static void DrawPopup(Object *obj, struct MUI_CycleData *data)
-{
-    const struct ZuneFrameGfx *zframe = zune_zframe_get(obj,
-        &muiGlobalInfo(obj)->mgi_Prefs->frames[MUIV_Frame_PopUp]);
-    struct MinList *childlist = NULL;
-    struct RastPort *rp, *saverp;
-    Object *child, *cstate;
-    WORD x, y, winw = data->popwin->Width, winh = data->popwin->Height;
-
-    get(data->pageobj, MUIA_Group_ChildList, &childlist);
-    rp = data->popwin->RPort;
-
-    saverp = _rp(obj);
-    _rp(obj) = rp;
-    ZFRAME_DRAW(zframe, NULL, muiRenderInfo(obj), 0, 0, winw, winh);
-
-    if (data->popbg)
-    {
-        zune_imspec_draw(data->popbg, muiRenderInfo(obj),
-            zframe->ileft, zframe->itop,
-            winw - zframe->ileft - zframe->iright,
-            winh - zframe->itop - zframe->ibottom,
-            zframe->ileft, zframe->itop, 0);
-    }
-    else
-    {
-        SetAPen(rp, 0);
-        RectFill(rp, zframe->ileft, zframe->itop,
-            winw - 1 - zframe->iright, winh - 1 - zframe->ibottom);
-    }
-    if (data->art)
-        CycleArtBG(data, zframe);
-
-    x = data->popitemoffx;
-    y = data->popitemoffy + POPITEM_EXTRAHEIGHT / 2;
-
-    if (muiGlobalInfo(obj)->mgi_Prefs->cycle_menu_recessed_entries)
-    {
-        y++;
-    }
-
-    cstate = (Object *) childlist->mlh_Head;
-    while ((child = NextObject(&cstate)))
-    {
-        ZText *text = NULL;
-
-        get(child, MUIA_UserData, &text);
-
-        SetAPen(_rp(obj), _pens(obj)[MPEN_TEXT]);
-        if (text)               /* paranoia */
-        {
-            zune_text_draw(text, obj, x, x + data->popitemwidth - 1, y);
-        }
-
-        y += data->popitemheight;
-    }
-
-    _rp(obj) = saverp;
-}
-
-/*
- * Build popup text/background and nonactivating screen window using live
- * setup/render context and borrowed entries. Return FALSE for excessive
- * screen size or detected allocation/open failure, TRUE after rendering.
- * Allocation rollback is incomplete, including last-text failure detection
- * and OpenWindow failure. Set highlight -1 on success; no selected-row
- * prehighlight.
- */
-static BOOL MakePopupWin(Object *obj, struct MUI_CycleData *data)
-{
-    const struct ZuneFrameGfx *zframe;
-    struct MinList *childlist = NULL;
-    Object *child, *cstate;
-    WORD winx, winy, winw, winh, i;
-
-    data->popitemwidth = 0;
-    data->popitemheight = 0;
-
-    get(data->pageobj, MUIA_Group_ChildList, &childlist);
-    cstate = (Object *) childlist->mlh_Head;
-    while ((child = NextObject(&cstate)))
-    {
-        set(child, MUIA_UserData, 0);
-    }
-
-    data->popitemwidth = _width(data->pageobj);
-    data->popitemheight = _height(data->pageobj);
-
-    data->popitemwidth += POPITEM_EXTRAWIDTH;
-    data->popitemheight += POPITEM_EXTRAHEIGHT;
-
-    if (muiGlobalInfo(obj)->mgi_Prefs->cycle_menu_recessed_entries)
-    {
-        data->popitemwidth += 2;
-        data->popitemheight += 2;
-    }
-
-    zframe =
-        zune_zframe_get(obj,
-        &muiGlobalInfo(obj)->mgi_Prefs->frames[MUIV_Frame_PopUp]);
-
-    data->popitemoffx =
-        muiGlobalInfo(obj)->mgi_Prefs->frames[MUIV_Frame_PopUp].innerLeft +
-        zframe->ileft;
-
-    data->popitemoffy =
-        muiGlobalInfo(obj)->mgi_Prefs->frames[MUIV_Frame_PopUp].innerTop +
-        zframe->itop;
-
-    winw = data->popitemwidth + data->popitemoffx +
-        muiGlobalInfo(obj)->mgi_Prefs->frames[MUIV_Frame_PopUp].innerRight +
-        zframe->iright;
-
-    winh = data->popitemheight * data->entries_num + data->popitemoffy +
-        muiGlobalInfo(obj)->mgi_Prefs->frames[MUIV_Frame_PopUp].
-        innerBottom + zframe->ibottom;
-
-    if ((winw > _screen(obj)->Width) || (winh > _screen(obj)->Height))
-    {
-        return FALSE;
-    }
-
-    i = 0;
-    cstate = (Object *) childlist->mlh_Head;
-    while ((child = NextObject(&cstate)))
-    {
-        ZText *text;
-
-        /* i counts the texts made: a failure on the last entry too
-         * leaves i short of entries_num */
-        text = zune_text_new("\33c", data->entries[i], ZTEXT_ARG_NONE, 0);
-        if (!text)
-            break;
-        i++;
-
-        zune_text_get_bounds(text, obj);
-        set(child, MUIA_UserData, (IPTR) text);
-    }
-
-    if (i != data->entries_num)
-    {
-        KillPopupWin(obj, data);
-        return FALSE;
-    }
-
-    data->popbg = zune_imspec_setup(MUII_PopupBack, muiRenderInfo(obj));
-    if (data->popbg)
-        zune_imspec_show(data->popbg, obj);
-    /* MUI 4 settings: the theme's menu art (mui4draw.c) */
-    if (muiGlobalInfo(obj)->mgi_Prefs->mui4_draw)
-        CycleArtOpen(obj, data);
-
-    winx = _window(obj)->LeftEdge + _mleft(data->pageobj) -
-        data->popitemoffx - POPITEM_EXTRAWIDTH / 2;
-
-    if (muiGlobalInfo(obj)->mgi_Prefs->cycle_menu_position ==
-        CYCLE_MENU_POSITION_BELOW)
-    {
-        winy = _window(obj)->TopEdge + _bottom(obj) + 1;
-    }
-    else
-    {
-        winy =
-            _window(obj)->TopEdge + _mtop(data->pageobj) -
-            data->popitemoffy - POPITEM_EXTRAHEIGHT / 2 -
-            data->entries_active * data->popitemheight;
-    }
-
-    data->popwin =
-        OpenWindowTags(NULL, WA_CustomScreen, (IPTR) _screen(obj), WA_Left,
-        winx, WA_Top, winy, WA_Width, winw, WA_Height, winh, WA_AutoAdjust,
-        TRUE, WA_Borderless, TRUE, WA_Activate, FALSE, WA_BackFill,
-        (IPTR) LAYERS_NOBACKFILL, TAG_DONE);
-
-    if (!data->popwin)
-    {
-        /* Free the item texts and the background made above: the next
-         * MakePopupWin clears the children's UserData first */
-        KillPopupWin(obj, data);
-        return FALSE;
-    }
-
-    /* The settings' popup speed (Cycles page): MUI 3.8 rolls its popup
-     * out from the top in about speed * height / 400 frames (measured
-     * with tests/lean/setleft.c and mpress: at 50 a 58-row popup's last
-     * row showed after 7 frames, at 10 after 2; 0, the default, at once) */
-    i = (UWORD)(muiGlobalInfo(obj)->mgi_Prefs->cycle_menu_speed * winh)
-        / (UWORD)400;
-    if (i < 2 || !zune_popup_rollout(data->popwin, i,
-            (void (*)(Object *, APTR))DrawPopup, obj, data))
-        DrawPopup(obj, data);
-
-    data->activepopitem = -1;
-
-    return TRUE;
-
-}
-
-/* The module's menu art for the popup of obj, whose settings have MUI 4
- * items; without the module or the art the popup keeps the stock look */
-static CYCLEART void CycleArtOpen(Object *obj, struct MUI_CycleData *data)
-{
-    if (zune_mui4draw)
-        data->art = zune_mui4draw->menu_open(_window(obj));
-}
-
-static CYCLEART void CycleArtClose(struct MUI_CycleData *data)
-{
-    zune_mui4draw->menu_close(data->art);
-    data->art = NULL;
-}
-
-/* An entry on the art: the menu background, or the highlighted entry's */
-static CYCLEART void CycleArtItem(struct MUI_CycleData *data, LONG active,
-    WORD x1, WORD y1)
-{
-    zune_mui4draw->menu_draw(data->art, data->popwin->RPort, active, x1, y1,
-        data->popitemwidth, data->popitemheight);
-}
-
-/* The art's highlighted entry: text in the screen's FILLTEXTPEN, as
- * menu.c draws a highlighted item. */
-static CYCLEART void CycleArtTextPen(Object *obj, struct MUI_CycleData *data)
-{
-    SetAPen(data->popwin->RPort, _dri(obj)->dri_Pens[FILLTEXTPEN]);
-}
-
-/* The popup's art, over the stock background: the background and the
- * picture frame, or without one the background inside the popup frame */
-static CYCLEART void CycleArtBG(struct MUI_CycleData *data,
-    const struct ZuneFrameGfx *zframe)
-{
-    struct Window *win = data->popwin;
-
-    if (!zune_mui4draw->menu_draw(data->art, win->RPort, 2, 0, 0, win->Width,
-        win->Height))
-        zune_mui4draw->menu_draw(data->art, win->RPort, 0, zframe->ileft,
-            zframe->itop, win->Width - zframe->ileft - zframe->iright,
-            win->Height - zframe->itop - zframe->ibottom);
-}
-
 /**************************************************************************
 MUIM_HandleEvent
 **************************************************************************/
@@ -921,224 +457,53 @@ IPTR Cycle__MUIM_HandleEvent(struct IClass *cl, Object *obj,
     struct MUIP_HandleEvent *msg)
 {
     struct MUI_CycleData *data = INST_DATA(cl, obj);
-    BOOL fallthroughtomousemove = FALSE;
+    LONG act = data->entries_active, num = data->entries_num;
+    BOOL popup = num >= muiGlobalInfo(obj)->mgi_Prefs->cycle_menu_min_entries;
+
+    /* the open popup (the cycle module) takes every event */
+    if (data->pop)
+        return zune_cycle_popup_event(obj, data, msg);
 
     if (msg->muikey != MUIKEY_NONE)
     {
-        int old_active =
-            data->popwin ? data->activepopitem : data->entries_active;
-        int new_active = old_active;
-        BOOL eat = FALSE;
-
         switch (msg->muikey)
         {
-        case MUIKEY_WINDOW_CLOSE:
-            if (data->popwin)
-            {
-                KillPopupWin(obj, data);
-                eat = TRUE;
-            }
-            break;
-
         case MUIKEY_PRESS:
-            if (data->entries_num <
-                muiGlobalInfo(obj)->mgi_Prefs->cycle_menu_min_entries)
-            {
-                /* fall through to MUIKEY_DOWN */
-            }
-            else if (!data->popwin)
-            {
-                if (MakePopupWin(obj, data))
-                {
-                    DoMethod(_win(obj), MUIM_Window_RemEventHandler,
-                        (IPTR) & data->ehn);
-                    data->ehn.ehn_Events |= IDCMP_MOUSEMOVE;
-                    DoMethod(_win(obj), MUIM_Window_AddEventHandler,
-                        (IPTR) & data->ehn);
-                    eat = TRUE;
-                    break;
-                }
-                else
-                {
-                    /* fall through to MUIKEY_DOWN */
-                }
-            }
-            else if (data->popwin)
-            {
-                KillPopupWin(obj, data);
-                if (new_active != -1)
-                {
-                    set(obj, MUIA_Cycle_Active, new_active);
-                }
-                eat = TRUE;
-                break;
-            }
-            /* no break here, because of fall-throughs above */
-
+            if (popup && zune_cycle_popup_open(obj, data, NULL,
+                    zune_mui4draw))
+                return MUI_EventHandlerRC_Eat;
+            /* no popup: as Down */
         case MUIKEY_DOWN:
-            if (new_active < data->entries_num - 1)
-            {
-                new_active++;
-            }
-            else if (!data->popwin)
-            {
-                new_active = 0;
-            }
-
-            eat = TRUE;
+            act = act < num - 1 ? act + 1 : 0;
             break;
-
         case MUIKEY_UP:
-            if (new_active > 0)
-            {
-                new_active--;
-            }
-            /* also nothing highlighted in the popup (-1): the last entry
-             * (-2 was MUIV_Cycle_Active_Prev) */
-            else if (!data->popwin || new_active < 0)
-            {
-                new_active = data->entries_num - 1;
-            }
-
-            eat = TRUE;
+            act = act > 0 ? act - 1 : num - 1;
             break;
-
         case MUIKEY_PAGEUP:
         case MUIKEY_TOP:
-            new_active = 0;
-            eat = TRUE;
+            act = 0;
             break;
-
         case MUIKEY_PAGEDOWN:
         case MUIKEY_BOTTOM:
-            new_active = data->entries_num - 1;
-            eat = TRUE;
+            act = num - 1;
             break;
-        }
-
-        if (new_active != old_active)
-        {
-            if (data->popwin)
-            {
-                data->activepopitem = new_active;
-
-                if (old_active != -1)
-                    RenderPopupItem(obj, data, old_active);
-                if (new_active != -1)
-                    RenderPopupItem(obj, data, new_active);
-
-            }
-            else
-            {
-                set(obj, MUIA_Cycle_Active, new_active);
-            }
-
-        }
-
-        if (eat)
-            return MUI_EventHandlerRC_Eat;
-
-    }
-
-    if (!msg->imsg ||
-        data->entries_num <
-        muiGlobalInfo(obj)->mgi_Prefs->cycle_menu_min_entries)
-    {
-        return 0;
-    }
-
-    switch (msg->imsg->Class)
-    {
-    case IDCMP_MOUSEBUTTONS:
-        switch (msg->imsg->Code)
-        {
-        case SELECTDOWN:
-            if (_between(_right(data->imgobj) + 1, msg->imsg->MouseX,
-                    _right(obj))
-                && _between(_top(obj), msg->imsg->MouseY, _bottom(obj))
-                && (muiAreaData(obj)->mad_Flags & MADF_CANDRAW)
-                && !data->popwin)
-            {
-                if (MakePopupWin(obj, data))
-                {
-                    DoMethod(_win(obj), MUIM_Window_RemEventHandler,
-                        (IPTR) & data->ehn);
-                    data->ehn.ehn_Events |= IDCMP_MOUSEMOVE;
-                    DoMethod(_win(obj), MUIM_Window_AddEventHandler,
-                        (IPTR) & data->ehn);
-
-                    fallthroughtomousemove = TRUE;
-                }
-                break;
-            }
-            else if (data->popwin)
-            {
-                /* fall through to SELECTUP/MENUUP/MIDDLEUP */
-            }
-            else
-            {
-                break;
-            }
-            /* no break here! */
-
-        case SELECTUP:
-        case MENUUP:
-        case MIDDLEUP:
         default:
-            if (data->popwin)
-            {
-                KillPopupWin(obj, data);
-                if ((data->activepopitem != -1) &&
-                    ((msg->imsg->Code == SELECTUP)
-                        || (msg->imsg->Code == SELECTDOWN)))
-                {
-                    set(obj, MUIA_Cycle_Active, data->activepopitem);
-                }
-                return MUI_EventHandlerRC_Eat;
-            }
-            break;
-
-
+            return 0;
         }
-
-        if (!fallthroughtomousemove)
-        {
-            break;
-        }
-
-    case IDCMP_MOUSEMOVE:
-        if (data->popwin)
-        {
-            WORD x = data->popwin->MouseX;
-            WORD y = data->popwin->MouseY - data->popitemoffy;
-            WORD newactive = -1;
-
-            if ((x >= 0) && (y >= 0) &&
-                (x < data->popwin->Width)
-                && (y < data->popitemheight * data->entries_num))
-            {
-                newactive = y / data->popitemheight;
-            }
-
-            if (newactive != data->activepopitem)
-            {
-                WORD oldactive = data->activepopitem;
-
-                data->activepopitem = newactive;
-
-                if (oldactive != -1)
-                    RenderPopupItem(obj, data, oldactive);
-                if (newactive != -1)
-                    RenderPopupItem(obj, data, newactive);
-
-            }
-
-            return MUI_EventHandlerRC_Eat;
-        }
-        break;
-
+        if (act != data->entries_active)
+            set(obj, MUIA_Cycle_Active, act);
+        return MUI_EventHandlerRC_Eat;
     }
 
+    /* a click on the label (right of the image: spacing 0) opens the
+     * popup */
+    if (popup && msg->imsg && msg->imsg->Class == IDCMP_MOUSEBUTTONS
+        && msg->imsg->Code == SELECTDOWN
+        && _between(_left(data->pageobj), msg->imsg->MouseX, _right(obj))
+        && _between(_top(obj), msg->imsg->MouseY, _bottom(obj))
+        && (muiAreaData(obj)->mad_Flags & MADF_CANDRAW)
+        && zune_cycle_popup_open(obj, data, msg->imsg, zune_mui4draw))
+        return MUI_EventHandlerRC_Eat;
     return 0;
 }
 
@@ -1155,10 +520,8 @@ IPTR Cycle__MUIM_Hide(struct IClass *cl, Object *obj,
 {
     struct MUI_CycleData *data = INST_DATA(cl, obj);
 
-    if (data->popwin)
-    {
-        KillPopupWin(obj, data);
-    }
+    if (data->pop)
+        zune_cycle_popup_close(obj, data);
 
     return DoSuperMethodA(cl, obj, (Msg) msg);
 }

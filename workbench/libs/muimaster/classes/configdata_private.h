@@ -18,7 +18,7 @@ struct spec_cfg
 
 struct def_ulval
 {
-    ULONG id;
+    UWORD id;               /* every numeric setting's id is below 0x100 */
     WORD val;
     UWORD offset;           /* in struct ZunePrefsNew; DEF_UWORD: a UWORD */
 };

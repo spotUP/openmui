@@ -97,7 +97,11 @@ def check(path):
     h.mem.w32(children, children + 4)
     h.mem.w32(children + 4, 0)
     h.mem.w32(children + 8, children)
-    h.mem.w32(OBJECT + 272 + G.LAYOUT_HOOK, hook)
+    # the hook is in the group's extra block (few groups have one)
+    xblock = h.blob(bytes(G.EXTRA_SIZE))
+    h.mem.w32(OBJECT + 272 + G.EXTRA, xblock)
+    h.mem.w32(xblock + G.X_LAYOUT_HOOK, hook)
+    h.mem.w32(OBJECT + 272 + G.FLAGS, G.GROUP_LAYOUTHOOK)
     h.mem.w32(hook + 8, entry)
     h.mem.w16(OBJECT + 28 + 28, 100)  # mad_Box.Width
     h.mem.w16(OBJECT + 28 + 30, 50)
@@ -124,9 +128,13 @@ def check(path):
     # A custom virtual layout may shrink its requested content extent,
     # but its public virtual dimensions must still cover the viewport.
     # This follows the grow/shrink sequence in native/relayout.c.
-    h.mem.w32(OBJECT + 272 + G.FLAGS, G.GROUP_VIRTUAL | G.GROUP_XFULL)
-    # A virtual group's state is in its extra block, made at OM_NEW.
-    h.mem.w32(OBJECT + 272 + G.EXTRA, h.blob(bytes(G.EXTRA_SIZE)))
+    h.mem.w32(OBJECT + 272 + G.FLAGS,
+        G.GROUP_VIRTUAL | G.GROUP_XFULL | G.GROUP_LAYOUTHOOK)
+    # A virtual group's state is in its extra block, made at OM_NEW (the
+    # layout hook with it).
+    xblock = h.blob(bytes(G.EXTRA_SIZE))
+    h.mem.w32(OBJECT + 272 + G.EXTRA, xblock)
+    h.mem.w32(xblock + G.X_LAYOUT_HOOK, hook)
     requested = [20, 10]
     def virtual_layout():
         msg = h.cpu.r_reg(9)

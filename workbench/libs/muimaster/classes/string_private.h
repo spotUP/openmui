@@ -50,7 +50,6 @@ struct MUI_StringData
     ULONG BufferPos;            /* cursor (insert/delete) position  */
     ULONG MarkPos;              /* cursor text marking start pos    */
     LONG DispPos;               /* leftmost visible char            */
-    ULONG DispCount;            /* number of visible chars          */
     ULONG msd_Flags;
     CONST_STRPTR msd_Accept;    /* MUIA_String_Accept */
     CONST_STRPTR msd_Reject;    /* MUIA_String_Reject */
@@ -61,7 +60,7 @@ struct MUI_StringData
     struct MUI_EventHandlerNode ehn;
     struct MUI_StringExt *ext;  /* or NULL */
     WORD Columns;
-    WORD MultiClick;
+    UWORD DispCount;            /* number of visible chars (drawn as a UWORD) */
     UBYTE pens[SP_COUNT];       /* SP_* */
     UBYTE pens_obtained;        /* bit SP_*: ObtainBestPen'd, released at Cleanup */
     UBYTE msd_Align;
@@ -97,6 +96,16 @@ struct MUI_StringData
 #define MSDF_FIXEDFONT      (1<<24) /* MUIA_Textinput_Font_Fixed */
 #define MSDF_TIP_SHIFT      25      /* TIP_* collected during input events */
 #define MSDF_TIPENDING      (3<<25)
+/* Clicks in a row within the double-click time, 0, 1 or 2 (and more):
+ * the word, then everything is marked. In the flags, not a field of its
+ * own: 1 is MSDF_MULTICLICK1, 2 MSDF_MULTICLICK2, never both. */
+#define MSDF_MULTICLICK1    (1<<27)
+#define MSDF_MULTICLICK2    (1<<28)
+#define MSDF_MULTICLICK     (3<<27)
+/* tested in the flags' top byte (big-endian), a btst on memory: a test of
+ * the whole flags kept them in one more register (Buffer_GetMarkedRange) */
+#define MULTICLICK_IS(data, bit) \
+    (((UBYTE *)&(data)->msd_Flags)[0] & (UBYTE)((bit) >> 24))
 
 /* What the String shows: the stars of a secret, else the text */
 #define STRING_VISUAL(data) (((data)->msd_Flags & MSDF_SECRET) \

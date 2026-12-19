@@ -261,6 +261,8 @@ __MUI_Virtgroup_desc
 __MUI_Volumelist_desc
 __MUI_Window_desc
 __MUI_Zapp_desc
+__MUI_Zbubble_desc
+__MUI_Zcycle_desc
 __MUI_Zdarkpens_desc
 __MUI_Zdragdrop_desc
 __MUI_Zframes_desc

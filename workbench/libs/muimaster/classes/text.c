@@ -280,15 +280,11 @@ struct MUI_TextData
     UBYTE mtd_Flags;    /* MTDF_* */
     TEXT hichar;
     TEXT controlchar;
-    UBYTE update;       /* type of update: 1 - everything,
-                         * 2 - insert char, no scroll */
-    UBYTE copy_contents;
     BYTE shorten;       /* MUIV_Text_Shorten_* */
     STRPTR contents;
     ULONG contents_size;    /* allocated bytes of contents */
     CONST_STRPTR preparse;
     ZText *ztext;
-    ZTextChunk *plain_chunk; /* the one chunk of a ztext of plain contents */
     STRPTR owned_contents;
     struct TextMark *mark;  /* MUI 5's marking and Textdata, or NULL */
 };
@@ -298,6 +294,14 @@ struct MUI_TextData
 #define MTDF_SETVMAX   (1<<2)
 #define MTDF_HICHAR    (1<<3)
 #define MTDF_HICHARIDX (1<<4)
+#define MTDF_COPY      (1<<5)   /* MUIA_Text_Copy */
+#define MTDF_UPDATE    (1<<6)   /* a setter's MADF_DRAWUPDATE: the contents */
+#define MTDF_PLAIN     (1<<7)   /* ztext is plain contents: one line of one
+                                 * chunk (zune_text_plain_chunk), PLAIN_CHUNK */
+
+/* The one chunk of a plain ztext (MTDF_PLAIN) */
+#define PLAIN_CHUNK(data) ((ZTextChunk *)((ZTextLine *)(data)->ztext \
+    ->lines.mlh_Head)->chunklist.mlh_Head)
 
 
 #include "native_version.h"
@@ -324,6 +328,16 @@ static LONG plain_length(CONST_STRPTR s)
     return c == s ? -1 : c - s;
 }
 
+/* A setter's redraw: the contents only (MADF_DRAWUPDATE with
+ * MTDF_UPDATE) */
+static __attribute__((noinline)) void text_redraw(
+    register Object *obj __asm("a0"),
+    register struct MUI_TextData *data __asm("a1"))
+{
+    data->mtd_Flags |= MTDF_UPDATE;
+    MUI_Redraw(obj, MADF_DRAWUPDATE);
+}
+
 /* Copy new contents, reusing the buffer when the text fits. Status
  * lines are set repeatedly with similar lengths, so round the size up.
  * The source may point into the current buffer. */
@@ -332,7 +346,7 @@ static BOOL store_contents_len(struct MUI_TextData *data, CONST_STRPTR src,
 {
     STRPTR buffer;
     ULONG size;
-    if (!data->copy_contents)
+    if (!(data->mtd_Flags & MTDF_COPY))
     {
         if (!data->owned_contents || (IPTR)src < (IPTR)data->owned_contents ||
             (IPTR)src >= (IPTR)data->owned_contents + data->contents_size)
@@ -401,8 +415,7 @@ IPTR Text__OM_NEW(struct IClass *cl, Object *obj, struct opSet *msg)
         return FALSE;
 
     data = INST_DATA(cl, obj);
-    data->mtd_Flags = MTDF_SETMIN | MTDF_SETVMAX;
-    data->copy_contents = TRUE;
+    data->mtd_Flags = MTDF_SETMIN | MTDF_SETVMAX | MTDF_COPY;
 
     /* parse initial taglist */
 
@@ -432,7 +445,9 @@ IPTR Text__OM_NEW(struct IClass *cl, Object *obj, struct opSet *msg)
             initial_preparse = (APTR)tag->ti_Data;
             break;
 
-        case MUIA_Text_Copy: data->copy_contents = !!tag->ti_Data; break;
+        case MUIA_Text_Copy:
+            _handle_bool_tag(data->mtd_Flags, tag->ti_Data, MTDF_COPY);
+            break;
         case MUIA_Text_Shorten: data->shorten = tag->ti_Data; break;
         case MUIA_Text_Data: textdata = (APTR)tag->ti_Data; break;
         case MUIA_Text_Marking: marking = !!tag->ti_Data; break;
@@ -533,29 +548,26 @@ IPTR Text__OM_SET(struct IClass *cl, Object *obj, struct opSet *msg)
             /* Replacing returns ownership of the previous object. */
             text_set_data(data, (Object *)tag->ti_Data);
             if (data->ztext) { zune_text_destroy(data->ztext); data->ztext = NULL; }
-            data->plain_chunk = NULL;
+            data->mtd_Flags &= ~MTDF_PLAIN;
             if (_flags(obj) & MADF_SETUP) setup_text(data, obj);
             relayout = TRUE;
-            data->update = 1;
-            MUI_Redraw(obj, MADF_DRAWUPDATE);
+            text_redraw(obj, data);
             break;
         case MUIA_Text_Copy:
-            data->copy_contents = !!tag->ti_Data;
+            _handle_bool_tag(data->mtd_Flags, tag->ti_Data, MTDF_COPY);
             break;
         case MUIA_Text_Shorten:
             relayout = TRUE;
             data->shorten = MIN(tag->ti_Data, MUIV_Text_Shorten_ElideRight);
-            data->update = 1;
-            MUI_Redraw(obj, MADF_DRAWUPDATE);
+            text_redraw(obj, data);
             break;
         case MUIA_Text_ControlChar:
             data->controlchar = data->hichar = tag->ti_Data;
             _handle_bool_tag(data->mtd_Flags, tag->ti_Data, MTDF_HICHAR);
             if (data->ztext) { zune_text_destroy(data->ztext); data->ztext = NULL; }
-            data->plain_chunk = NULL;
+            data->mtd_Flags &= ~MTDF_PLAIN;
             if (_flags(obj) & MADF_SETUP) setup_text(data, obj);
-            data->update = 1;
-            MUI_Redraw(obj, MADF_DRAWUPDATE);
+            text_redraw(obj, data);
             break;
         case MUIA_Text_Contents:
             {
@@ -565,13 +577,13 @@ IPTR Text__OM_SET(struct IClass *cl, Object *obj, struct opSet *msg)
 
                 /* Plain status text keeps its parsed form and gets the
                  * new string, which needs no parsing either */
-                if (!TEXT_DATA(data) && data->plain_chunk && (len = plain_length(src)) > 0
+                if (!TEXT_DATA(data) && (data->mtd_Flags & MTDF_PLAIN)
+                    && (len = plain_length(src)) > 0
                     && store_contents_len(data, src, len))
                 {
-                    zune_text_set_plain(data->ztext, data->plain_chunk,
+                    zune_text_set_plain(data->ztext, PLAIN_CHUNK(data),
                         data->contents, len, obj);
-                    data->update = 1;
-                    MUI_Redraw(obj, MADF_DRAWUPDATE);
+                    text_redraw(obj, data);
                 }
                 else if (store_contents(data, src))
                 {
@@ -579,14 +591,13 @@ IPTR Text__OM_SET(struct IClass *cl, Object *obj, struct opSet *msg)
                     {
                         zune_text_destroy(data->ztext);
                         data->ztext = NULL;
-                        data->plain_chunk = NULL;
+                        data->mtd_Flags &= ~MTDF_PLAIN;
                     }
                     if (_flags(obj) & MADF_SETUP)
                         setup_text(data, obj);
                     /* Repaint only the contents; frame and outer
                      * background are unchanged, as in MUI 3.8/3.9 */
-                    data->update = 1;
-                    MUI_Redraw(obj, MADF_DRAWUPDATE);
+                    text_redraw(obj, data);
                 }
             }
             break;
@@ -609,7 +620,7 @@ IPTR Text__OM_SET(struct IClass *cl, Object *obj, struct opSet *msg)
                     {
                         zune_text_destroy(data->ztext);
                         data->ztext = NULL;
-                        data->plain_chunk = NULL;
+                        data->mtd_Flags &= ~MTDF_PLAIN;
                     }
                     FreeVec((APTR) data->preparse);
                     data->preparse = new_preparse;
@@ -617,8 +628,7 @@ IPTR Text__OM_SET(struct IClass *cl, Object *obj, struct opSet *msg)
                         setup_text(data, obj);
                     /* Repaint only the contents; frame and outer
                      * background are unchanged, as in MUI 3.8/3.9 */
-                    data->update = 1;
-                    MUI_Redraw(obj, MADF_DRAWUPDATE);
+                    text_redraw(obj, data);
                 }
             }
             break;
@@ -659,7 +669,7 @@ IPTR Text__OM_GET(struct IClass *cl, Object *obj, struct opGet *msg)
     {
     case MUIA_Text_Marking: STORE = TEXT_MARKING(data); return TRUE;
     case MUIA_Text_Data: STORE = (IPTR)TEXT_DATA(data); return TRUE;
-    case MUIA_Text_Copy: STORE = data->copy_contents; return TRUE;
+    case MUIA_Text_Copy: STORE = !!(data->mtd_Flags & MTDF_COPY); return TRUE;
     case MUIA_Text_ControlChar: STORE = data->controlchar; return TRUE;
     case MUIA_Text_Shorten: STORE = data->shorten; return TRUE;
     case MUIA_Text_Shortened:
@@ -724,8 +734,10 @@ static void setup_text(struct MUI_TextData *data, Object *obj)
     /* kept until cleanup: give back the rest of its arena */
     data->ztext = zune_text_compact(data->ztext);
     zune_text_get_bounds(data->ztext, obj);
-    data->plain_chunk = (data->mtd_Flags & (MTDF_HICHAR | MTDF_HICHARIDX))
-        ? NULL : zune_text_plain_chunk(data->ztext, contents);
+    data->mtd_Flags &= ~MTDF_PLAIN;
+    if (!(data->mtd_Flags & (MTDF_HICHAR | MTDF_HICHARIDX))
+        && zune_text_plain_chunk(data->ztext, contents))
+        data->mtd_Flags |= MTDF_PLAIN;
 
 /*      D(bug("muimaster.library/text.c: ZText of 0x%p at 0x%p\n", */
 /*          obj, data->ztext)); */
@@ -778,7 +790,7 @@ IPTR Text__MUIM_Cleanup(struct IClass *cl, Object *obj,
     {
         zune_text_destroy(data->ztext);
         data->ztext = NULL;
-        data->plain_chunk = NULL;
+        data->mtd_Flags &= ~MTDF_PLAIN;
     }
 
     return (DoSuperMethodA(cl, obj, (Msg) msg));
@@ -917,7 +929,9 @@ static __attribute__((noinline)) void text_update_background(
     {
         struct RastPort *rp = _rp(obj);
 
-        SetABPenDrMd(rp, pen, pen, JAM1);
+        /* JAM2 at once: zune_text_draw draws the text in it and sets
+         * JAM1 again (one SetDrMd less per update) */
+        SetABPenDrMd(rp, pen, pen, JAM2);
         if (l + zt->width <= r)
             RectFill(rp, l + zt->width, top, r, bottom);
         if (top > t)
@@ -967,16 +981,17 @@ IPTR Text__MUIM_Draw(struct IClass *cl, Object *obj,
     }
 
     /* nothing to draw, or no parsed text (it ran out of memory) */
-    if (((msg->flags & MADF_DRAWUPDATE) && !data->update) || !data->ztext)
+    if (((msg->flags & MADF_DRAWUPDATE) && !(data->mtd_Flags & MTDF_UPDATE))
+        || !data->ztext)
         return 0;
 
     if (!(msg->flags & MADF_DRAWUPDATE))
-        data->update = 0;
+        data->mtd_Flags &= ~MTDF_UPDATE;
 
     /* Like MUI, wider plain text is cut to whole characters, not
      * clipped */
     data->ztext->truncate = 1;
-    if (msg->flags & MADF_DRAWUPDATE && data->update == 1)
+    if (msg->flags & MADF_DRAWUPDATE && (data->mtd_Flags & MTDF_UPDATE))
         text_update_background(obj, data);
 
     /* Installing a clip region rebuilds the layer's clip rectangles.
@@ -1011,7 +1026,7 @@ IPTR Text__MUIM_Draw(struct IClass *cl, Object *obj,
 
     if (clip != (APTR)-1)
         MUI_RemoveClipping(muiRenderInfo(obj), clip);
-    data->update = 0;
+    data->mtd_Flags &= ~MTDF_UPDATE;
     return TRUE;
 }
 
@@ -1088,8 +1103,7 @@ static IPTR Text_HandleEvent(struct IClass *cl, Object *obj,
         if (inside) set(_win(obj), MUIA_Window_ActiveObject, obj);
         mark->anchor = mark->end = inside ? zune_text_mark(data->ztext,
             obj, data->shorten, 0, 0, imsg->MouseX, imsg->MouseY, FALSE) : 0;
-        data->update = 1;
-        MUI_Redraw(obj, MADF_DRAWUPDATE);
+        text_redraw(obj, data);
         return inside ? MUI_EventHandlerRC_Eat : 0;
     }
     else if (mark->dragging && (imsg->Class == IDCMP_MOUSEMOVE ||
@@ -1098,8 +1112,7 @@ static IPTR Text_HandleEvent(struct IClass *cl, Object *obj,
         mark->end = zune_text_mark(data->ztext, obj, data->shorten, 0, 0,
             imsg->MouseX, imsg->MouseY, FALSE);
         if (imsg->Class == IDCMP_MOUSEBUTTONS) mark->dragging = FALSE;
-        data->update = 1;
-        MUI_Redraw(obj, MADF_DRAWUPDATE);
+        text_redraw(obj, data);
         return MUI_EventHandlerRC_Eat;
     }
     else if (XGET(_win(obj), MUIA_Window_ActiveObject) == (IPTR)obj &&

@@ -197,14 +197,15 @@ struct MUI_SliderData
     ULONG flags;
     struct MUI_EventHandlerNode ehn;
     struct MUI_ImageSpec_intern *knob_bg;
-    LONG knob_offset;
-    LONG scale_length;
-    LONG knob_length;
-    LONG knob_left;
-    LONG knob_top;
-    LONG knob_width;
-    LONG knob_height;
-    LONG knob_click;
+    /* pixel geometry: screen coordinates and sizes, WORD as Intuition's */
+    WORD knob_offset;
+    WORD scale_length;
+    WORD knob_length;
+    WORD knob_left;
+    WORD knob_top;
+    WORD knob_width;
+    WORD knob_height;
+    WORD knob_click;
     UWORD max_text_width;
     STRPTR text_buffer;
     UWORD text_width;
@@ -703,21 +704,12 @@ IPTR Slider__MUIM_HandleEvent(struct IClass *cl, Object *obj,
                 && (msg->imsg->Qualifier
                 & (IEQUALIFIER_LSHIFT | IEQUALIFIER_RSHIFT)) == 0)
             {
-                if (data->flags & SLIDER_HORIZ)
-                {
-                    data->knob_click =
-                        msg->imsg->MouseX - data->knob_offset - _mleft(obj);
-                }
-                else
-                {
-                    data->knob_click =
-                        msg->imsg->MouseY - data->knob_offset - _mtop(obj);
-                }
-
-                if (_between(data->knob_left, msg->imsg->MouseX,
-                        data->knob_left + data->knob_width)
-                    && _between(data->knob_top, msg->imsg->MouseY,
-                        data->knob_top + data->knob_height))
+                /* knob_left <= MouseX <= knob_left + knob_width (screen
+                 * coordinates: the WORD difference is exact) */
+                if ((UWORD)(msg->imsg->MouseX - data->knob_left)
+                        <= (UWORD)data->knob_width
+                    && (UWORD)(msg->imsg->MouseY - data->knob_top)
+                        <= (UWORD)data->knob_height)
                 {
                     /* Clicked on knob */
                     DoMethod(_win(obj), MUIM_Window_RemEventHandler,
@@ -725,6 +717,14 @@ IPTR Slider__MUIM_HandleEvent(struct IClass *cl, Object *obj,
                     data->ehn.ehn_Events |= IDCMP_MOUSEMOVE;
                     DoMethod(_win(obj), MUIM_Window_AddEventHandler,
                         (IPTR) & data->ehn);
+                    /* (only the drag's mouse moves read it; here, after
+                     * the calls, it reuses no register of the hit tests) */
+                    if (data->flags & SLIDER_HORIZ)
+                        data->knob_click = msg->imsg->MouseX
+                            - data->knob_offset - _mleft(obj);
+                    else
+                        data->knob_click = msg->imsg->MouseY
+                            - data->knob_offset - _mtop(obj);
                     set(obj, MUIA_Pressed, TRUE);
                     MUI_Redraw(obj, MADF_DRAWUPDATE);
                 }

@@ -93,13 +93,15 @@ struct GroupExtra
     UWORD row_cap, col_cap;     /* entries the arrays have room for */
     struct layout2d_elem *row_infos, *col_infos;
     ULONG horiz_weight_sum, vert_weight_sum;    /* the grid's */
+    struct Hook *layout_hook;   /* GROUP_LAYOUTHOOK: MUIA_Group_LayoutHook */
     struct GroupVirtual virt;
 };
 #define GROUP_EXTRA_SMALL offsetof(struct GroupExtra, virt)
 #define GROUP_GIVEN_ROWS 0x8000
 
-/* Every group, list, listview and scrollbar carries this: 36 bytes (68
- * before the 68000 rewrite, MUI 3.8's 42). The fields read on every
+/* Every group, list, listview and scrollbar carries this: 28 bytes (68
+ * before the 68000 rewrite, MUI 3.8's 42; 36 until 1.1b5, with the layout
+ * hook and a weight sum kept from AskMinMax). The fields read on every
  * child walk and every draw sit on longword boundaries of the object
  * (Group's data starts 2 bytes past one: hence active_page first), and
  * the size keeps a subclass's data (List's) on the boundaries it had.
@@ -112,11 +114,10 @@ struct MUI_GroupData
      * object); the Family methods below work on the list as Family's
      * did (family.c). */
     struct MinList childlist;
-    struct Hook *layout_hook;
     ULONG flags;                /* GROUP_* (a UWORD costs stack in the
                                  * recursive methods) */
-    ULONG weight_sum;           /* a horiz/vert group's, along its axis */
-    struct GroupExtra *x;       /* NULL unless titled, a grid or virtual */
+    struct GroupExtra *x;       /* NULL unless titled, a grid, virtual or
+                                 * with a layout hook */
     WORD horiz_spacing;         /* -1 until setup, unless set */
     WORD vert_spacing;
     UWORD num_children;
@@ -176,6 +177,7 @@ _Static_assert(offsetof(struct MUI_MinMax, MinHeight)
 #define GROUP_NOFWD_GET   (1<<13)   /* OM_GET is not passed to the children */
 #define GROUP_NOFWD       (1<<14)   /* methods are not passed to the children */
 #define GROUP_XFULL       (1<<15)   /* x has room for the GroupVirtual */
+#define GROUP_LAYOUTHOOK  (1UL<<16) /* x->layout_hook is set */
 #define GROUP_NEST_ONE    (1UL<<24) /* bits 24-31: InitChanges inside the first */
 #define GROUP_UPDATE      (GROUP_UPDATE_PAGE | GROUP_UPDATE_SCROLL)
 
@@ -260,6 +262,21 @@ static __attribute__((noinline)) struct GroupExtra *group_extra(
     if (full)
         data->flags |= GROUP_XFULL;
     return data->x = x;
+}
+
+/* MUIA_Group_LayoutHook: kept in the extra block (few groups have one);
+ * without memory for it the group lays out as if it had none */
+static __attribute__((noinline)) void group_set_hook(
+    struct MUI_GroupData *data, struct Hook *hook)
+{
+    struct GroupExtra *x;
+
+    data->flags &= ~GROUP_LAYOUTHOOK;
+    if (hook && (x = group_extra(data)))
+    {
+        x->layout_hook = hook;
+        data->flags |= GROUP_LAYOUTHOOK;
+    }
 }
 
 /* MUIA_Group_Columns or Rows (tag) of OM_NEW and OM_SET: kept as given
@@ -1351,7 +1368,7 @@ IPTR Group__OM_NEW(struct IClass *cl, Object *obj, struct opSet *msg)
             break;
 
         case MUIA_Group_LayoutHook:
-            data->layout_hook = (struct Hook *)v;
+            group_set_hook(data, (struct Hook *)v);
             break;
 
         case MUIA_Group_PageMode:
@@ -1682,6 +1699,9 @@ IPTR Group__OM_SET(struct IClass *cl, Object *obj, struct opSet *msg)
             break;
         case MUIA_Group_ActivePage:
             change_active_page(cl, obj, (LONG) v);
+            /* TriggerValue: the page, not MUIV_Group_ActivePage_Next */
+            if (data->flags & GROUP_PAGEMODE)
+                tag->ti_Data = data->active_page;
             break;
         case MUIA_Group_Forward:
             forward = v;
@@ -1702,7 +1722,7 @@ IPTR Group__OM_SET(struct IClass *cl, Object *obj, struct opSet *msg)
         case MUIA_Group_LayoutHook:
             /* [ach] MUI takes this after OM_NEW too, although its
              * autodoc says otherwise; programs use it */
-            data->layout_hook = (struct Hook *)v;
+            group_set_hook(data, (struct Hook *)v);
             break;
         /* only a virtual group scrolls its children */
         case MUIA_Virtgroup_Left:
@@ -2866,7 +2886,6 @@ static void group_minmax_1d(struct MUI_GroupData *data,
     LONG a = (data->flags & GROUP_HORIZ) ? 0 : 1, b = 1 - a;
     WORD sp = (&data->horiz_spacing)[a], maxmin = 0;
     UWORD nvis = data->num_children;
-    ULONG wsum = 0;
     BOOL same = (data->flags & (GROUP_SAME_WIDTH << a)) != 0;
     BOOL counted = FALSE, crossweight = FALSE;
 
@@ -2938,7 +2957,6 @@ static void group_minmax_1d(struct MUI_GroupData *data,
         /* if all children have null weight then maxheight=minheight; if
          * some do, the maxheight is the min of all maxheights */
         t[b + 2] = MIN(t[b + 2], c[AX_MAX]);
-        wsum += (UWORD)m[AX_WEIGHT];
         counted = TRUE;
         if ((UWORD)c[AX_WEIGHT] > 0)
             crossweight = TRUE;
@@ -2947,7 +2965,6 @@ static void group_minmax_1d(struct MUI_GroupData *data,
      * MUIA_FixHeight size it, as in MUI 3.9 (tests/native/emptyfixprobe.c) */
     if (counted && !crossweight)
         t[b + 2] = t[b];
-    data->weight_sum = wsum;
     group_add_minmax(mi, &tmp);
 }
 
@@ -3196,7 +3213,7 @@ static __attribute__((noinline)) void group_minmax_hook(Object *obj,
     lm.lm_MinMax.MinWidth = lm.lm_MinMax.MinHeight = 20;
     lm.lm_MinMax.DefWidth = lm.lm_MinMax.DefHeight = 20;
     lm.lm_MinMax.MaxWidth = lm.lm_MinMax.MaxHeight = MUI_MAXMAX;
-    CallHookPkt(data->layout_hook, obj, &lm);
+    CallHookPkt(data->x->layout_hook, obj, &lm);
 
     if (lm.lm_MinMax.MaxHeight < lm.lm_MinMax.MinHeight)
         lm.lm_MinMax.MaxHeight = lm.lm_MinMax.MinHeight;
@@ -3270,11 +3287,11 @@ IPTR Group__MUIM_AskMinMax(struct IClass *cl, Object *obj,
     super_minheight = mi->MinHeight;
 
     group_ask_children(&data->childlist, msg->MethodID,
-        data->layout_hook != NULL);
+        (data->flags & GROUP_LAYOUTHOOK) != 0);
 
     if (data->flags & GROUP_PAGEMODE)
         group_minmax_pagemode(data, &data->childlist, mi);
-    else if (data->layout_hook)
+    else if (data->flags & GROUP_LAYOUTHOOK)
         group_minmax_hook(obj, data, mi);
     else if (!group_grid_resolve(data))
         group_minmax_1d(data, &data->childlist, mi);
@@ -3744,7 +3761,6 @@ static __attribute__((noinline)) void group_disappear(
     BOOL any = FALSE;
     struct MinNode *n;
     Object *child;
-    ULONG wsum = 0;
 
     FOR_CHILD(children, n, child)
     {
@@ -3793,13 +3809,6 @@ static __attribute__((noinline)) void group_disappear(
             pos += m[AX_MIN] + spacing;
         }
     }
-
-    FOR_CHILD(children, n, child)
-    {
-        if (!IS_HIDDEN(child))
-            wsum += (UWORD)AXP(child, a)[AX_WEIGHT];
-    }
-    data->weight_sum = wsum;
 }
 
 /* Show children that reappeared in a shown group, after their layout */
@@ -3891,16 +3900,20 @@ static __attribute__((noinline)) void group_sizes_1d(
 {
     struct MinNode *n;
     Object *child;
-    ULONG weight_sum = data->weight_sum;
+    ULONG weight_sum = 0;
     WORD total_size;
     UWORD nvis = 0;
     struct LaySet L;
 
     group_disappear(data, children, a, length);
-    /* the children laid out (counted here, not kept from AskMinMax) */
+    /* the children laid out and their weight (counted here, after the
+     * disappear pass, not kept from AskMinMax) */
     FOR_CHILD(children, n, child)
         if (!IS_HIDDEN(child))
+        {
             nvis++;
+            weight_sum += (UWORD)AXP(child, a)[AX_WEIGHT];
+        }
     total_size = length - (nvis - 1) * (&data->horiz_spacing)[a];
 
     /* (a length below 0 leaves every child at its minimum, as a virtual
@@ -4117,7 +4130,7 @@ static __attribute__((noinline)) IPTR group_layout_hook(
     lm.lm_Type = MUILM_LAYOUT;
     lm.lm_Layout.Width = _mwidth(obj);
     lm.lm_Layout.Height = _mheight(obj);
-    result = CallHookPkt(data->layout_hook, obj, &lm);
+    result = CallHookPkt(data->x->layout_hook, obj, &lm);
     if (data->flags & GROUP_VIRTUAL)
     {
         /* A layout hook may need less space than the viewport. Keep
@@ -4176,7 +4189,7 @@ IPTR Group__MUIM_Layout(struct IClass *cl, Object *obj,
 
     if (data->flags & GROUP_PAGEMODE)
         group_layout_pagemode(data, obj);
-    else if (data->layout_hook)
+    else if (data->flags & GROUP_LAYOUTHOOK)
         result = group_layout_hook(data, obj);
     else if (!group_grid(data))
         group_layout_1d(data, obj);

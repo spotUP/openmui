@@ -381,8 +381,10 @@ const static struct def_strval DefStrValues[] = {
  * string, found by its text: a global.prefs gives every application the
  * same 24). Freed at expunge (zune_keycache_free). */
 #define KEYCACHE 48
-static struct { CONST_STRPTR str; IX ix; UWORD field; UBYTE well, owned; }
-    keycache[KEYCACHE];
+struct keycache_entry { CONST_STRPTR str; IX ix; UWORD field; UBYTE well, owned; };
+/* made by the first binding parsed (960 bytes the library does not carry
+ * while no program runs) */
+static struct keycache_entry *keycache;
 static int keycache_count;
 
 /* The settings of an application that read no settings file: the
@@ -466,6 +468,9 @@ void zune_keycache_free(void)
         if (keycache[i].owned)
             FreeVec((APTR)keycache[i].str);
     keycache_count = 0;
+    if (keycache)
+        FreeMem(keycache, KEYCACHE * sizeof(*keycache));
+    keycache = NULL;
 }
 
 static BOOL is_default_string(CONST_STRPTR val)
@@ -484,11 +489,16 @@ static __attribute__((noinline)) void keycache_add(CONST_STRPTR val,
 {
     UBYTE owned = !is_default_string(val);
     CONST_STRPTR str = owned ? (CONST_STRPTR)StrDup(val) : val;
+    struct keycache_entry *made = NULL;
 
     if (!str)
         return;
+    if (!keycache)
+        made = AllocMem(KEYCACHE * sizeof(*keycache), MEMF_ANY);
     Forbid();
-    if (keycache_count < KEYCACHE)
+    if (!keycache)
+        keycache = made, made = NULL;
+    if (keycache && keycache_count < KEYCACHE)
     {
         keycache[keycache_count].str = str;
         keycache[keycache_count].ix = key->ix;
@@ -499,6 +509,8 @@ static __attribute__((noinline)) void keycache_add(CONST_STRPTR val,
         str = NULL;
     }
     Permit();
+    if (made)
+        FreeMem(made, KEYCACHE * sizeof(*keycache));
     if (str && owned)
         FreeVec((APTR)str);
 }
@@ -522,7 +534,7 @@ static __attribute__((noinline)) void Configdata__SetKey(ZuneKeySpec *key,
     CONST_STRPTR val,
     UWORD field)
 {
-    typeof(&keycache[0]) hit;
+    struct keycache_entry *hit;
 
     if ((key->readable_hotkey = val) == NULL)
     {

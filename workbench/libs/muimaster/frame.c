@@ -11,6 +11,7 @@
 
 #include "datatypescache.h"
 #include "frame.h"
+#include "imspec.h"
 #include "mui.h"
 #include "muimaster_intern.h"
 #include "modules.h"
@@ -30,12 +31,20 @@ extern struct Library *MUIMasterBase;
  the current pen still costs a library call.
 **************************************************************************/
 
+/* SetAPen unless the pen is set already (a thick frame's rings share
+ * their pens: 3 of its 6 calls) */
+static inline __attribute__((always_inline)) void apen(struct RastPort *rp,
+    ULONG pen)
+{
+    if (rp->FgPen != (BYTE)pen)
+        SetAPen(rp, pen);
+}
+
 static inline void hline(struct RastPort *rp, int x1, int x2, int y, ULONG pen)
 {
     if (x1 > x2)
         return;
-    if (rp->FgPen != (BYTE)pen)
-        SetAPen(rp, pen);
+    apen(rp, pen);
     RectFill(rp, x1, y, x2, y);
 }
 
@@ -43,8 +52,7 @@ static inline void vline(struct RastPort *rp, int x, int y1, int y2, ULONG pen)
 {
     if (y1 > y2)
         return;
-    if (rp->FgPen != (BYTE)pen)
-        SetAPen(rp, pen);
+    apen(rp, pen);
     Move(rp, x, y1);
     Draw(rp, x, y2);
 }
@@ -80,7 +88,7 @@ static void rect_draw(const struct ZuneFrameGfx *zf,
     if (width <= 0 || height <= 0)
         return;
     rp = mri->mri_RastPort;
-    SetAPen(rp, mri->mri_Pens[zf->ul]);
+    apen(rp, mri->mri_Pens[zf->ul]);
     width += left - 1;
     height += top - 1;
     if (width == left || height == top)
@@ -117,7 +125,7 @@ static void button_draw(const struct ZuneFrameGfx *zf,
     known = fi ? fi->corners_bg : 0;
     if ((known & (FRAME_CORNER_TR | FRAME_CORNER_BL))
         != (FRAME_CORNER_TR | FRAME_CORNER_BL))
-        SetAPen(rp, mri->mri_Pens[MPEN_BACKGROUND]);
+        apen(rp, mri->mri_Pens[MPEN_BACKGROUND]);
     if (!(known & FRAME_CORNER_BL))
         WritePixel(rp, left, bottom);
     if (!(known & FRAME_CORNER_TR))
@@ -137,7 +145,6 @@ static __attribute__((optimize("no-function-cse"))) void frame_thin(
 
     if (width <= 3 || height <= 3)
         return;
-    SetAPen(rp, ul);
     vline(rp, left, top, top + height - 1, ul);
     hline(rp, left, left + width - 1, top, ul);
     vline(rp, left + width - 2, top + 2, top + height - 2, ul);
@@ -231,10 +238,10 @@ static __attribute__((noinline)) void bevel_ring(struct MUI_RenderInfo *mri,
 {
     struct RastPort *rp = mri->mri_RastPort;
 
-    SetAPen(rp, mri->mri_Pens[ul]);
+    apen(rp, mri->mri_Pens[ul]);
     fill_box(rp, l, t, (corners & TR_LR) ? r - 1 : r, t);
     fill_box(rp, l, t + 1, l + cw - 1, (corners & BL_LR) ? b - 1 : b);
-    SetAPen(rp, mri->mri_Pens[lr]);
+    apen(rp, mri->mri_Pens[lr]);
     fill_box(rp, l + 1, b, r, b);
     fill_box(rp, r - cw + 1, t + 1, r, b - 1);
     if (corners & TR_LR)
@@ -378,6 +385,7 @@ const struct ZuneFrameGfx *zune_zframe_get_with_state(
         struct dt_frame_image *fi;
 
         if (type < FST_COUNT && mri
+            && mri->mri_Tail->FrameImage
             && (fi = mri->mri_Tail->FrameImage[type - FST_CUSTOM1]))
             return &((struct dt_custom_frame *)fi)->gfx[state & 1];
         return &builtin_gfx[2 * FST_RECT];
@@ -414,6 +422,21 @@ const struct ZuneFrameGfx *
 zune_zframe_get(Object *obj, const struct MUI_FrameSpec_intern *frameSpec)
 {
     return zune_zframe_get_with_state(obj, frameSpec, frameSpec->state);
+}
+
+/* A box of a background: bg from the box's corner, else pen (a popup's
+ * inside; the round frame module's fill under a rounded popup frame) */
+void zune_frame_bg_box(struct MUI_RenderInfo *mri,
+    struct MUI_ImageSpec_intern *bg, ULONG pen, WORD x, WORD y, WORD w,
+    WORD h)
+{
+    if (bg)
+        zune_imspec_draw(bg, mri, x, y, w, h, x, y, 0);
+    else
+    {
+        SetAPen(mri->mri_RastPort, pen);
+        RectFill(mri->mri_RastPort, x, y, x + w - 1, y + h - 1);
+    }
 }
 
 /*------------------------------------------------------------------------*/

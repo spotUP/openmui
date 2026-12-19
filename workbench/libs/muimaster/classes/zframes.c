@@ -9,6 +9,7 @@
 #include "../arearound.c"
 #include <clib/alib_protos.h>
 #include "support.h"
+#include "imspec.h"
 #include <string.h>
 
 /* The active object's outline around a rounded (type B) frame (spotUP's
@@ -62,8 +63,65 @@ static BOOL zmod_active_outline(Object *obj, ULONG erase)
     return TRUE;
 }
 
+/* A box of the popup's background: the MUI 4 menu art (m4) when set, else
+ * zune_frame_bg_box's bg or pen */
+static void popup_box(struct MUI_RenderInfo *mri,
+    const struct ZuneMui4drawModule *m4, APTR art,
+    struct MUI_ImageSpec_intern *bg, ULONG pen, WORD x, WORD y, WORD w,
+    WORD h)
+{
+    if (w <= 0 || h <= 0)   /* RectFill upside down freezes OS 3.1 */
+        return;
+    if (m4)
+        m4->menu_draw(art, mri->mri_RastPort, 0, x, y, w, h);
+    else
+        zune_frame_bg_box(mri, bg, pen, x, y, w, h);
+}
+
+/* A rounded frame over a whole popup window without backfill
+ * (modules.h): the frame draws 1 pixel of 2 in its band, so as Area does
+ * the background goes under it first, but not outside its arc (centre r,
+ * r, as frame_rounded_draw): the rows of the top and bottom bands, the
+ * strips beside the inner box. */
+static BOOL zmod_popup_frame(Object *obj, const struct ZuneFrameGfx *zf,
+    struct MUI_ImageSpec_intern *bg, ULONG pen, APTR art, WORD w, WORD h)
+{
+    struct MUI_RenderInfo *mri = muiRenderInfo(obj);
+    const struct ZuneMui4drawModule *m4 = NULL;
+    Class *m4cl = NULL;
+    WORD r = zf->border_radius, x, y, d, dx, top, bottom;
+
+    if (art)
+        m4 = zune_module_get(ZMOD_MUI4DRAW, &m4cl);
+    if (w <= 2 * r + 4 || h <= 2 * r + 4)
+        r = 0;      /* the rounded frame draws nothing then */
+    top = r > zf->itop ? r : zf->itop;
+    bottom = h - (r > zf->ibottom ? r : zf->ibottom);
+    for (y = 0; y < h; y++)
+    {
+        if (y == top && top < bottom)
+        {
+            /* beside the inner box */
+            popup_box(mri, m4, art, bg, pen, 0, y, zf->ileft, bottom - y);
+            popup_box(mri, m4, art, bg, pen, w - zf->iright, y, zf->iright,
+                bottom - y);
+            y = bottom - 1;
+            continue;
+        }
+        /* WORD squares: muls.w, no 32 bit multiply call */
+        d = y < r ? r - y : r - (h - 1 - y);
+        for (x = 0, dx = r; d > 0 && dx * dx + d * d > r * r; x++, dx--)
+            ;
+        popup_box(mri, m4, art, bg, pen, x, y, w - 2 * x, 1);
+    }
+    zune_module_put(m4cl);
+    ZFRAME_DRAW(zf, NULL, mri, 0, 0, w, h);
+    return TRUE;
+}
+
 static const struct ZuneFramesModule frames_module = {
-    zune_round_frames, zmod_area_round_background, zmod_active_outline
+    zune_round_frames, zmod_area_round_background, zmod_active_outline,
+    zmod_popup_frame
 };
 
 BOOPSI_DISPATCHER(IPTR, Zframes_Dispatcher, cl, obj, msg)

@@ -365,13 +365,13 @@ static BOOL Buffer_GetMarkedRange(struct MUI_StringData *data, LONG *start,
             markstart = markstop;
             markstop = t;
         }
-        if (data->MultiClick == 1)
+        if (MULTICLICK_IS(data, MSDF_MULTICLICK1))
         {
             /* word select */
             markstart = Buffer_GetWordStartIndex(data, markstart);
             markstop = Buffer_GetWordEndIndex(data, markstop);
         }
-        else if (data->MultiClick)
+        else if (MULTICLICK_IS(data, MSDF_MULTICLICK2))
         {
             /* select all */
             markstart = 0;
@@ -407,8 +407,8 @@ static void Buffer_Select(struct MUI_StringData *data, LONG length)
         extent = MIN((ULONG)length, data->NumChars - cursor);
         data->MarkPos = cursor + extent;
     }
-    data->MultiClick = 0;
-    data->msd_Flags &= ~(MSDF_MARKING | MSDF_KEYMARKING | MSDF_TIMARK);
+    data->msd_Flags &= ~(MSDF_MULTICLICK | MSDF_MARKING | MSDF_KEYMARKING
+        | MSDF_TIMARK);
     if (data->MarkPos != cursor) data->msd_Flags |= MSDF_MARKING;
     data->msd_RedrawReason = MOVE_CURSOR;
 }
@@ -1874,7 +1874,8 @@ static __attribute__((noinline)) BOOL String_CallEditHook(Object *obj,
     {
         /* the edit undone; the activity and the acknowledged state are
          * not the edit's */
-        const ULONG keep = MSDF_ACTIVE | MSDF_ACKED | MSDF_TIPENDING;
+        const ULONG keep = MSDF_ACTIVE | MSDF_ACKED | MSDF_TIPENDING
+            | MSDF_MULTICLICK;
 
         memcpy(data->Buffer, previous, data->BufferSize);
         data->NumChars = info.NumChars;
@@ -1913,10 +1914,10 @@ static __attribute__((noinline)) int string_click(Object *obj,
     int update = 0;
 
     CurrentTime(&secs, &micros);
-    if (DoubleClick(data->OldClick_Sec, data->OldClick_Micro, secs, micros))
-        data->MultiClick++;
-    else
-        data->MultiClick = 0;
+    if (!DoubleClick(data->OldClick_Sec, data->OldClick_Micro, secs, micros))
+        data->msd_Flags &= ~MSDF_MULTICLICK;
+    else if (!(data->msd_Flags & MSDF_MULTICLICK2))     /* 0 -> 1 -> 2 */
+        data->msd_Flags += MSDF_MULTICLICK1;
     data->OldClick_Sec = secs;
     data->OldClick_Micro = micros;
     if (TI_MARKED(data))
@@ -1958,7 +1959,7 @@ static __attribute__((noinline)) int string_click(Object *obj,
 
     data->MarkPos = data->BufferPos;
 
-    if (data->MultiClick == 0)
+    if (!(data->msd_Flags & MSDF_MULTICLICK))
     {
         if (data->msd_Flags & MSDF_MARKING)
         {
@@ -2303,7 +2304,7 @@ static IPTR String_GoActive(struct IClass *cl, Object *obj, Msg msg)
     else
     {
         data->msd_RedrawReason = WENT_INACTIVE;
-        data->MultiClick = 0;
+        data->msd_Flags &= ~MSDF_MULTICLICK;
     }
     string_activity(obj, data, active);
     return 0;

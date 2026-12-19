@@ -107,6 +107,19 @@ static char *sappend(char *d, const char *s)
     return d;
 }
 
+/* The screen process's name: PROC_PREFIX and at most PSD_MAXLEN_NAME - 1
+ * characters of the screen's (public screen names may be 139: a longer
+ * one overran the caller's stack) */
+static void proc_name(char *d, const char *name)
+{
+    char *end;
+
+    d = sappend(d, PROC_PREFIX);
+    for (end = d + PSD_MAXLEN_NAME - 1; *name && d < end; )
+        *d++ = *name++;
+    *d = 0;
+}
+
 static int lower(int c)
 {
     return (c >= 'A' && c <= 'Z') ? c + 32 : c;
@@ -326,6 +339,11 @@ static struct MUI_PubScreenDesc *L_ReadPubFile(REG(a0, struct PubFile *pf))
         {
             d->Changed = 0;
             d->UserData = NULL;
+            /* a damaged file's strings end inside their fields */
+            d->Name[PSD_MAXLEN_NAME - 1] = 0;
+            d->Title[PSD_MAXLEN_TITLE - 1] = 0;
+            d->Font[PSD_MAXLEN_FONT - 1] = 0;
+            d->Background[PSD_MAXLEN_BACKGROUND - 1] = 0;
             if (d->DummyWasForeign)
                 continue;
             if (d->Version == 12)
@@ -761,7 +779,7 @@ static void screen_process(void)
 
 static STRPTR L_OpenPubScreen(REG(a0, struct MUI_PubScreenDesc *d))
 {
-    char pname[sizeof(PROC_PREFIX) + 32];
+    char pname[sizeof(PROC_PREFIX) + PSD_MAXLEN_NAME];
     struct List *list;
     struct Node *n;
     struct MsgPort *port;
@@ -778,7 +796,7 @@ static STRPTR L_OpenPubScreen(REG(a0, struct MUI_PubScreenDesc *d))
     UnlockPubScreenList();
     if (!n->ln_Succ && (port = CreateMsgPort()))
     {
-        sappend(sappend(pname, PROC_PREFIX), d->Name);
+        proc_name(pname, d->Name);
         st.msg.mn_Node.ln_Type = NT_MESSAGE;
         st.msg.mn_ReplyPort = port;
         st.msg.mn_Length = sizeof(st);
@@ -805,13 +823,12 @@ static STRPTR L_OpenPubScreen(REG(a0, struct MUI_PubScreenDesc *d))
  * remain); TRUE when muiscreen.library had opened a screen of that name */
 static BOOL L_ClosePubScreen(REG(a0, STRPTR name))
 {
-    char pname[sizeof(PROC_PREFIX) + 32];
+    char pname[sizeof(PROC_PREFIX) + PSD_MAXLEN_NAME];
     struct Task *t;
 
     if (!name)
         return FALSE;
-    sappend(sappend(pname, PROC_PREFIX), name);
-    pname[sizeof(pname) - 1] = 0;
+    proc_name(pname, name);
     ObtainSemaphore(&Base->screens);
     Forbid();
     if ((t = FindTask(pname)))

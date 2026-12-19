@@ -496,13 +496,12 @@ extern struct Library *MUIMasterBase;
 *       Application_ReturnID.
 *
 *   INPUTS
-*       ULONG notification value; no implemented Window storage or getter.
+*       ULONG notification value; get answers 0, as MUI 3.8 does.
 *
 *   NOTES
 *       Use notification trigger data. Window does not retain the last action. A
 *       setter tag can trigger Notify even though this attribute has no Window
-*       field. The native menu path handles one selected item, not a complete
-*       NextSelect chain.
+*       field. Every item of a multiple selection (NextSelect) is notified.
 *
 */
 /****** Window.mui/MUIA_Window_Menustrip ************
@@ -1346,11 +1345,23 @@ static __attribute__((noinline)) void InitCustomFrames(Object *obj,
 {
     CONST_STRPTR *spec =
         &muiGlobalInfo(obj)->mgi_Prefs->customframe_config_1;
+    struct dt_frame_image *fi, **slots = NULL;
     int i;
 
     for (i = 0; i < 16; i++)
-        mri->mri_Tail->FrameImage[i] =
-            load_custom_frame(spec[i], mri->mri_Screen);
+        if ((fi = load_custom_frame(spec[i], mri->mri_Screen)))
+        {
+            /* the slots at the first that loads (no memory: as not
+             * loaded) */
+            if (!slots && !(slots = AllocVec(16 * sizeof(fi),
+                MEMF_ANY | MEMF_CLEAR)))
+            {
+                dispose_custom_frame(fi);
+                break;
+            }
+            slots[i] = fi;
+        }
+    mri->mri_Tail->FrameImage = slots;
 }
 
 /* Release each non-NULL custom-frame cache reference and clear its slot.
@@ -1361,16 +1372,15 @@ static __attribute__((noinline)) void InitCustomFrames(Object *obj,
  * tail's NULL test */
 static void __attribute__((noinline)) DisposeCustomFrames(struct MUI_RenderInfo *mri)
 {
+    struct dt_frame_image **slots;
     int i;
 
-    if (!mri->mri_Tail) /* never set up */
-        return;
+    if (!mri->mri_Tail || !(slots = mri->mri_Tail->FrameImage))
+        return;     /* never set up, or none loaded */
+    mri->mri_Tail->FrameImage = NULL;
     for (i = 0; i < 16; i++)
-    {
-        dispose_custom_frame(mri->mri_Tail->FrameImage[i]);
-
-        mri->mri_Tail->FrameImage[i] = NULL;
-    }
+        dispose_custom_frame(slots[i]);
+    FreeVec(slots);
 }
 
 static __attribute__((noinline)) void InitRenderInfoPens(Object *obj, struct MUI_RenderInfo *mri,
@@ -1428,7 +1438,7 @@ static __attribute__((noinline)) void InitRenderInfoPens(Object *obj, struct MUI
         if (c)
         {
             /* ObtainPen parses the spec immediately; no heap copy is needed. */
-            snprintf(derived.buf, sizeof(derived.buf), "r%08x,%08x,%08x",
+            snprintf(derived.buf, sizeof(derived.buf), "r%08lx,%08lx,%08lx",
                 (unsigned int)c[0], (unsigned int)c[1], (unsigned int)c[2]);
             spec = &derived;
         }
@@ -1476,19 +1486,10 @@ static __attribute__((noinline)) void ReleaseRenderScreen(
 static __attribute__((noinline)) BOOL SetupRenderInfo(Object *obj, struct MUI_WindowData *data,
     struct MUI_RenderInfo *mri)
 {
-    /* the system images by the border scrollers that need them,
-     * mri_LeftImage ... mri_SizeImage in this order (window.h); MUI 5's
-     * scroll wrap makes those it adds (ZUNE_SW_IMAGES) */
-    static const UBYTE which[5] = {
-        LEFTIMAGE, RIGHTIMAGE, UPIMAGE, DOWNIMAGE, SIZEIMAGE };
-    static const UBYTE need[5] = {
-        MUIWF_USEBOTTOMSCROLLER >> 8, MUIWF_USEBOTTOMSCROLLER >> 8,
-        MUIWF_USERIGHTSCROLLER >> 8, MUIWF_USERIGHTSCROLLER >> 8,
-        (MUIWF_USEBOTTOMSCROLLER | MUIWF_USERIGHTSCROLLER) >> 8 };
     struct MUI_GlobalInfo *mgi = muiGlobalInfo(obj);
     struct ZunePrefsNew *prefs = mgi->mgi_Prefs;
     struct Screen *scr;
-    Object **img, *temp_obj;
+    Object *temp_obj;
     ULONG deep;
     int i;
 
@@ -1517,7 +1518,7 @@ static __attribute__((noinline)) BOOL SetupRenderInfo(Object *obj, struct MUI_Wi
 
         if (data->wd_UserPublicScreen)
             scr = LockPubScreen(data->wd_UserPublicScreen);
-        else if (name[0])
+        else if (name[0] && !(scr = LockPubScreen((STRPTR)name)))
             /* the application module (appx.c): opened from its
              * description if it is not open, or «Frontmost» */
             scr = zune_app_pubscreen(name);
@@ -1564,10 +1565,13 @@ static __attribute__((noinline)) BOOL SetupRenderInfo(Object *obj, struct MUI_Wi
     for (i = 0; i < -MUIV_Font_NegCount; i++)
         mri->mri_Fonts[i] = NULL;
 
-    img = &mri->mri_LeftImage;
-    for (i = 0; i < 5; i++)
-        img[i] = ((data->wd_Flags >> 8) & need[i])
-            ? CreateSysimage(mri->mri_DrawInfo, which[i]) : NULL;
+    /* the system images of the border scrollers, mri_LeftImage ...
+     * mri_SizeImage (window.h), made by the module that makes the
+     * scrollers; MUI 5's scroll wrap makes those it adds (ZUNE_SW_IMAGES) */
+    mri->mri_LeftImage = mri->mri_RightImage = mri->mri_UpImage =
+        mri->mri_DownImage = mri->mri_SizeImage = NULL;
+    if (data->wd_Flags & (MUIWF_USERIGHTSCROLLER | MUIWF_USEBOTTOMSCROLLER))
+        zune_window_scrollers(obj, mri, NULL, (data->wd_Flags >> 8) & 3);
 
     /* In fact borderless windows could also have borders (e.g. if they
      * have a window title) but since they look ugly anyway we ignore it
@@ -1678,7 +1682,7 @@ static void ShowRenderInfo(struct MUI_RenderInfo *mri)
 {
     if (mri->mri_BufferBM)
     {
-        mri->mri_RastPort = &mri->mri_Tail->BufferRP;
+        mri->mri_RastPort = mri->mri_Tail->BufferRP;
     }
     else
     {
@@ -1702,7 +1706,7 @@ static ULONG GetDefaultEvents(void)
 {
     return IDCMP_NEWSIZE | IDCMP_CHANGEWINDOW | IDCMP_REFRESHWINDOW
         | IDCMP_MOUSEBUTTONS | IDCMP_MOUSEMOVE | IDCMP_MENUPICK | IDCMP_MENUVERIFY
-        | IDCMP_CLOSEWINDOW | IDCMP_RAWKEY | IDCMP_INTUITICKS
+        | IDCMP_MENUHELP | IDCMP_CLOSEWINDOW | IDCMP_RAWKEY | IDCMP_INTUITICKS
         | IDCMP_ACTIVEWINDOW | IDCMP_INACTIVEWINDOW | IDCMP_GADGETUP;
 }
 
@@ -1750,8 +1754,6 @@ static void ChangeEvents(struct MUI_WindowData *data, ULONG new_events)
 
 static __attribute__((noinline)) void CalcWindowPosition(Object *obj, struct MUI_WindowData *data,
     ULONG flags);
-static void CreateWindowScrollbars(Object *obj,
-    struct MUI_WindowData *data);
 /* Modify the supplied writable alternate IBox for the next opening using
  * screen size and content limits. NoChange and Moused coordinates both
  * become unchanged; Centered uses normal inner size. Both MinMax
@@ -1858,12 +1860,6 @@ void zune_title_gadgets_free(void)
 BOOL zune_window_sleeping(Object *win)
 {
     return muiWindowData(win)->wd_SleepCount != 0;
-}
-
-/* The active object as stored, unchecked (area.c's cleanup) */
-Object *ZuneWindowActiveObject(Object *win)
-{
-    return win ? muiWindowData(win)->wd_ActiveObject : NULL;
 }
 
 static void CreateNativeTitleGadgets(Object *obj, struct MUI_WindowData *data,
@@ -2040,7 +2036,9 @@ static __attribute__((noinline)) BOOL DisplayWindow(Object *obj, struct MUI_Wind
         FreeVisualInfo(visinfo);
     }
 
-    CreateWindowScrollbars(obj, data);
+    if (data->wd_Flags & (MUIWF_USERIGHTSCROLLER | MUIWF_USEBOTTOMSCROLLER))
+        zune_window_scrollers(obj, &data->wd_RenderInfo, &data->wd_VertProp,
+            (data->wd_Flags >> 8) & 3);
     altdims = data->wd_AltDim;
     CalcAltDimensions(obj, data, &altdims);
 
@@ -2129,10 +2127,11 @@ static __attribute__((noinline)) BOOL DisplayWindow(Object *obj, struct MUI_Wind
             0) ? TRUE : FALSE, WA_ExtraGadget_Iconify,
         (IPTR) ((buttons & MUIV_Window_Button_Iconify) != 0) ? TRUE : FALSE,
 #endif
-        /* MUI 3.9 also traps the right button without a menu strip */
+        /* MUI 3.9 also traps the right button without a menu strip; with
+         * one, the Help key on an item is IDCMP_MENUHELP (MUI 3.8) */
         data->wd_NoMenus || !menu ?
         WA_RMBTrap :
-        TAG_IGNORE, (IPTR) TRUE,
+        WA_MenuHelp, (IPTR) TRUE,
         WA_Gadgets, (IPTR) gadgets,
         /* MUI 3.9 adds no zoom gadget to a window without a size gadget
          * (tests/native/titlegadgets.c) */
@@ -2505,103 +2504,6 @@ static void CalcAltDimensions(Object *obj, struct MUI_WindowData *data,
 }
 
 
-/* Create horiz/vert window scrollbars for DisplayWindow */
-/* Create requested right/bottom native prop and button gadgets using setup-
- * owned system images and allocated gadget IDs; store owned gadget pointers
- * for display/undisplay. Requires live non-NULL images. Allocation failures
- * are not propagated or fully unwound here; there is no result. Failed
- * gadget creation can leave an ID allocated until pool disposal.
- */
-/* One border arrow button; its gadget ID is allocated before it is made,
- * as before (the IDs come out in the same order) */
-static __attribute__((noinline)) Object *BorderButton(Object *obj,
-    Object *prev, struct Image *img, LONG relright, LONG relbottom,
-    ULONG border)
-{
-    return NewObject(NULL, "buttongclass",
-        GA_Image, (IPTR) img,
-        GA_RelRight, relright,
-        GA_RelBottom, relbottom,
-        border, TRUE,
-        GA_Previous, (IPTR) prev,
-        GA_ID, DoMethod(obj, MUIM_Window_AllocGadgetID),
-        ICA_TARGET, ICTARGET_IDCMP, TAG_DONE);
-}
-
-/* One border prop gadget: the four position and size tags are those of
- * the scroller's direction */
-static __attribute__((noinline)) Object *BorderProp(Object *obj,
-    Object *prev, ULONG relpostag, LONG relpos, ULONG postag, LONG pos,
-    ULONG sizetag, LONG size, ULONG relsizetag, LONG relsize,
-    ULONG border, ULONG freedom)
-{
-    return NewObject(NULL, "propgclass",
-        relpostag, relpos,
-        postag, pos,
-        sizetag, size,
-        relsizetag, relsize,
-        border, TRUE,
-        GA_ID, DoMethod(obj, MUIM_Window_AllocGadgetID),
-        prev ? GA_Previous : TAG_IGNORE, (IPTR) prev,
-        PGA_Borderless, TRUE,
-        PGA_NewLook, TRUE,
-        PGA_Freedom, freedom,
-        PGA_Top, 0,
-        PGA_Total, 2,
-        PGA_Visible, 1, ICA_TARGET, ICTARGET_IDCMP, TAG_DONE);
-}
-
-static void CreateWindowScrollbars(Object *obj,
-    struct MUI_WindowData *data)
-{
-    struct MUI_RenderInfo *mri = &data->wd_RenderInfo;
-    Object *prevgad = NULL;
-    struct Image *up = IM(mri->mri_UpImage), *down = IM(mri->mri_DownImage);
-    struct Image *left = IM(mri->mri_LeftImage);
-    struct Image *right = IM(mri->mri_RightImage);
-    struct Image *size = IM(mri->mri_SizeImage);
-
-    /* Create the right border scrollers now if requested */
-    if (data->wd_Flags & MUIWF_USERIGHTSCROLLER)
-    {
-        int voffset = down->Width / 4;
-
-        prevgad = data->wd_VertProp = BorderProp(obj, NULL,
-            GA_RelRight, 1 - (up->Width - voffset),
-            GA_Top, mri->mri_BorderTop + 2,
-            GA_Width, up->Width - voffset * 2,
-            GA_RelHeight, -(mri->mri_BorderTop + 2)
-            - up->Height - down->Height - size->Height - 2,
-            GA_RightBorder, FREEVERT);
-        prevgad = data->wd_UpButton = BorderButton(obj, prevgad, up,
-            1 - up->Width, 1 - up->Height - down->Height - size->Height,
-            GA_RightBorder);
-        prevgad = data->wd_DownButton = BorderButton(obj, prevgad, down,
-            1 - down->Width, 1 - down->Height - size->Height,
-            GA_RightBorder);
-    }
-
-    /* Create the bottom border scrollers now if requested */
-    if (data->wd_Flags & MUIWF_USEBOTTOMSCROLLER)
-    {
-        int hoffset = right->Height / 4;
-
-        prevgad = data->wd_HorizProp = BorderProp(obj, prevgad,
-            GA_RelBottom, 1 - (left->Height - hoffset),
-            GA_Left, mri->mri_BorderLeft,
-            GA_Height, left->Height - hoffset * 2,
-            GA_RelWidth, -(mri->mri_BorderLeft)
-            - left->Width - right->Width - size->Width - 2,
-            GA_BottomBorder, FREEHORIZ);
-        prevgad = data->wd_LeftButton = BorderButton(obj, prevgad, left,
-            1 - left->Width - right->Width - size->Width, 1 - left->Height,
-            GA_BottomBorder);
-        data->wd_RightButton = BorderButton(obj, prevgad, right,
-            1 - right->Width - size->Width, 1 - right->Height,
-            GA_BottomBorder);
-    }
-}
-
 /* return FALSE only if no resize (dx=dy=0) occured */
 /* For a live native window, temporarily relax limits, request the
  * difference between desired inner and current outer dimensions, then
@@ -2685,6 +2587,21 @@ static void KillHelpBubble(struct MUI_WindowData *data, Object *obj,
     if (kill_bubblemode)
         data->wd_Flags &= ~MUIWF_BUBBLEMODE;
     HELP_TICKER(data);
+}
+
+/* area.c's cleanup: the active object as stored, unchecked. A help bubble
+ * the object shows goes now: the object may be disposed next, and the
+ * next mouse move sent MUIM_DeleteBubble to freed memory */
+Object *ZuneWindowForget(Object *win, Object *obj)
+{
+    struct MUI_WindowData *data;
+
+    if (!win)
+        return NULL;
+    data = muiWindowData(win);
+    if (data->wd_HelpObject == obj)
+        KillHelpBubble(data, win, FALSE);
+    return data->wd_ActiveObject;
 }
 
 /**************/
@@ -2867,28 +2784,52 @@ static BOOL HandleDragging(Object *oWin, struct MUI_WindowData *data,
  * its check state and MUIA_Menuitem_Trigger (a copy of the item: the
  * notifications may rebuild the menus), then the application and the
  * window MUIA_..._MenuAction and the application the item's ID. Not
- * inlined: the copy stays off HandleWindowEvent's frame. */
+ * inlined: the copy stays off HandleWindowEvent's frame.
+ * IDCMP_MENUHELP (code + 0x10000): the Help key on an item sets only
+ * MUIA_Application_MenuHelp to its user data, no ReturnID (MUI 3.8). */
 static __attribute__((noinline)) void MenuPick(Object *oWin,
-    struct MUI_WindowData *data, UWORD code)
+    struct MUI_WindowData *data, ULONG code)
 {
     struct MenuItem *item, selected;
-    Object *item_obj, *app = NULL;
-    IPTR udata = 0;
+    Object *item_obj, *app;
+    IPTR udata;
 
-    if (!data->wd_Menu || MENUNUM(code) == NOMENU || ITEMNUM(code) == NOITEM
-        || !(item = ItemAddress(data->wd_Menu, code))
-        || !(item_obj = (Object *) GTMENUITEM_USERDATA(item)))
-        return;
-    selected = *item;
-    if (selected.Flags & CHECKIT)
-        set(item_obj, MUIA_Menuitem_Checked, !!(selected.Flags & CHECKED));
-    set(item_obj, MUIA_Menuitem_Trigger, (IPTR) &selected);
-    if (get(oWin, MUIA_ApplicationObject, &app) && app
-        && get(item_obj, MUIA_UserData, &udata))
+    /* Every item picked (drag-select, shift): Intuition chains them
+     * through NextSelect (MUI 3.8 walks the chain for Help too). The
+     * menus are looked up again for each: a notification may have
+     * rebuilt them. */
+    while (data->wd_Menu && MENUNUM(code) != NOMENU
+        && ITEMNUM(code) != NOITEM
+        && (item = ItemAddress(data->wd_Menu, (UWORD)code)))
     {
-        set(app, MUIA_Application_MenuAction, udata);
-        set(oWin, MUIA_Window_MenuAction, udata);
-        DoMethod(app, MUIM_Application_ReturnID, udata);
+        item_obj = (Object *) GTMENUITEM_USERDATA(item);
+        selected = *item;
+        code = selected.NextSelect | (code & 0x10000);
+        if (!item_obj)
+            continue;
+        if (!(code & 0x10000))
+        {
+            if (selected.Flags & CHECKIT)
+                set(item_obj, MUIA_Menuitem_Checked,
+                    !!(selected.Flags & CHECKED));
+            set(item_obj, MUIA_Menuitem_Trigger, (IPTR) &selected);
+        }
+        /* the fields, not two GetAttr: MUI 3.8 makes no GetAttr for a
+         * menu pick (tests/native/syscount.h, opbench "menu select"); the
+         * notifications above may have taken the window from its
+         * application */
+        if (muiGlobalInfo(oWin) && (app = _app(oWin)))
+        {
+            udata = muiNotifyData(item_obj)->mnd_UserData;
+            if (code & 0x10000)
+            {
+                set(app, MUIA_Application_MenuHelp, udata);
+                continue;
+            }
+            set(app, MUIA_Application_MenuAction, udata);
+            set(oWin, MUIA_Window_MenuAction, udata);
+            DoMethod(app, MUIM_Application_ReturnID, udata);
+        }
     }
 }
 
@@ -3061,8 +3002,12 @@ BOOL HandleWindowEvent(Object *oWin, struct MUI_WindowData *data,
         return TRUE;
 
     case IDCMP_MENUPICK:
+    case IDCMP_MENUHELP:
     {
-        UWORD code = imsg->Code;
+        /* the code, and above it 1 for MENUHELP (one variable: the frame
+         * stays) */
+        ULONG code = imsg->Code
+            | (imsg->Class == IDCMP_MENUHELP ? 0x10000 : 0);
         ReplyMsg((struct Message *)imsg);
         replied = TRUE;
         MenuPick(oWin, data, code);
@@ -3999,8 +3944,11 @@ static void SetActiveObject(struct MUI_WindowData *data, Object *obj,
     }
 
     default:
-        /* MUI 3.8 leaves none active for a hidden or disabled object */
-        if (ChainEligible((Object *)newval))
+        /* MUI 3.8 leaves none active for a hidden or disabled object.
+         * In the tree first: wd_OldActive may name an object the program
+         * removed or disposed while the window was closed */
+        if (DoMethod(data->wd_RootObject, MUIM_FindAreaObject, newval)
+                && ChainEligible((Object *)newval))
             data->wd_ActiveObject = (Object *) newval;
         break;
     }
@@ -4501,6 +4449,9 @@ IPTR Window__OM_SET(struct IClass *cl, Object *obj, struct opSet *msg)
 /*              D(bug("MUIA_Window_ActiveObject %ld (%p)\n", */
 /*                  tag->ti_Data, tag->ti_Data)); */
             SetActiveObject(data, obj, tag->ti_Data);
+            /* TriggerValue: the object, not MUIV_Window_ActiveObject_Next */
+            if ((LONG) tag->ti_Data < 0 && (data->wd_Flags & MUIWF_OPENED))
+                tag->ti_Data = (IPTR) data->wd_ActiveObject;
             break;
 
         case MUIA_Window_DefaultObject:
@@ -4692,6 +4643,7 @@ IPTR Window__OM_GET(struct IClass *cl, Object *obj, struct opGet *msg)
             v = (IPTR)data->wd_ActiveObject;
         break;
     case MUIA_Window_CloseRequest:
+    case MUIA_Window_MenuAction: /* notified only; MUI 3.8 answers 0 */
         v = FALSE;
         break;
     case MUIA_Window_DefaultObject:

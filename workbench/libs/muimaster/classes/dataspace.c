@@ -457,17 +457,19 @@ static IPTR Dataspace_Get(struct IClass *cl, Object *obj,
 *       IPTR result = DoMethod(obj, MUIM_Dataspace_Merge, (IPTR)dataspace);
 *
 *   FUNCTION
-*       Return 1 without copying or changing records. This is a stub.
+*       Add every record of the other dataspace to this one, as
+*       MUIM_Dataspace_Add does: a record of an id already here replaces it.
+*       The other dataspace is not changed.
 *
 *   INPUTS
-*       dataspace - Declared source-object argument; ignored.
+*       dataspace - a Dataspace object (or one of a subclass), not obj.
 *
 *   RESULT
-*       Always 1. This value does not indicate that a merge occurred.
+*       The number of records added or replaced (MUI 3.8's result): less
+*       than the other's count when memory ran out.
 *
 *   NOTES
-*       The dispatcher takes and releases the destination object's exclusive
-*       semaphore even though the method body does no work.
+*       Holds this object's semaphore exclusively and the other's shared.
 *
 *   SEE ALSO
 *       MUIM_Dataspace_Add
@@ -476,7 +478,19 @@ static IPTR Dataspace_Get(struct IClass *cl, Object *obj,
 IPTR Dataspace__MUIM_Merge(struct IClass *cl, Object *obj,
     struct MUIP_Dataspace_Merge *msg)
 {
-    return 1;
+    Object *src = msg->dataspace;
+    struct Dataspace_Node *node;
+    IPTR n = 0;
+
+    if (!src || src == obj)
+        return 0;
+    DoMethod(src, MUIM_Semaphore_ObtainShared);
+    for (node = DS_FIRST((struct MUI_DataspaceData *)INST_DATA(cl, src));
+            DS_VALID(node); node = DS_NEXT(node))
+        n += CoerceMethod(cl, obj, MUIM_Dataspace_Add, (IPTR)(node + 1),
+            node->len, node->id);
+    DoMethod(src, MUIM_Semaphore_Release);
+    return n;
 }
 
 /****** Dataspace.mui/MUIM_Dataspace_Remove ************

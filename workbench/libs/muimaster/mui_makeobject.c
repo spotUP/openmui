@@ -92,11 +92,15 @@ STATIC Object *CreateMenuString(struct NewMenu * newmenu, ULONG flags,
             char *label = (char *)newmenu[i].nm_Label;
             char *commkey;
 
+            /* "X\0Title": the key, then the title; only for an item with
+             * no nm_CommKey (MUI 3.8 shows "Y\0Title" with a CommKey as
+             * Y) */
             if ((flags & MUIO_MenustripNM_CommandKeyCheck)
-                && label != (char *)NM_BARLABEL && label[1] == '\0')
+                && label != (char *)NM_BARLABEL && label[1] == '\0'
+                && !newmenu[i].nm_CommKey)
             {
-                label += 2;
                 commkey = label;
+                label += 2;
             }
             else
                 commkey = (char *)newmenu[i].nm_CommKey;
@@ -414,7 +418,8 @@ STATIC Object *CreateMenuString(struct NewMenu * newmenu, ULONG flags,
                 MUIA_InputMode    , MUIV_InputMode_RelVerify,
                 MUIA_Background   , MUII_ButtonBack,
                 control_char ? MUIA_ControlChar : TAG_IGNORE, control_char,
-                MUIA_CycleChain,    1,
+                /* not in the cycle chain: no MUIO object is on MUI 3.8
+                 * or 5 (get CycleChain 0, Tab passes it by) */
                 TAG_DONE);
         }
     case MUIO_ImageButton: /* AROS's; in the module Zmui45 (makeobj45.c) */
@@ -451,7 +456,6 @@ STATIC Object *CreateMenuString(struct NewMenu * newmenu, ULONG flags,
                 MUIA_Font, MUIV_Font_Button,
                 MUIA_Cycle_Entries, params[1],
                 control_char ? MUIA_ControlChar : TAG_IGNORE, control_char,
-                MUIA_CycleChain, 1,
                 TAG_DONE);
             break;
         }

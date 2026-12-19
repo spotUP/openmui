@@ -96,7 +96,7 @@ SOURCES = \
   gcc/format.c gcc/runtime.c muimaster_init.c identity.c datatypescache.c font.c \
   frame.c pointer.c imspec.c imspec_vector.c imspec_gradient.c muigfx.c \
   modules.c penspec.c support.c support_amigaos.c \
-  support_classes.c textengine.c bubbleengine.c locale.c \
+  support_classes.c textengine.c  locale.c \
   mui_addclipping.c mui_addclipregion.c mui_allocaslrequest.c \
   staticlib/mui_newobject.c staticlib/mui_makeobject.c staticlib/mui_request.c staticlib/mui_allocaslrequesttags.c mui_aslrequest.c \
   staticlib/mui_aslrequesttags.c mui_beginrefresh.c \
@@ -131,7 +131,7 @@ SOURCES = \
   classes/zgradient.c classes/zwintitle.c classes/zframes.c \
   classes/zlist.c classes/zmui45.c classes/zprefs.c classes/zapp.c \
   classes/zstring.c classes/zpropknob.c classes/zmui4draw.c classes/zpng.c \
-  classes/zdarkpens.c
+  classes/zdarkpens.c classes/zcycle.c classes/zbubble.c
 # The functions the checks trap, kept out of line in an LTO build (above).
 # `make trapped-list` regenerates the list from a run of the checks on an
 # LTO=0 build (tests/symbols.py records every name they look up).
@@ -157,9 +157,9 @@ CLASSFILES ?= balance boopsi coloradjust colorfield dirlist floattext \
   popscreen scale scrollgroup volumelist \
   fontpanel filepanel selectorpanel keyadjust title datamap textdata \
   selectgroup process dtpic register bitmap bodychunk chunkyimage \
-  settingsgroup settings crawling \
+  settingsgroup settings crawling radio aboutmui \
   zmenu zpicture zdragdrop zrequest zgradient zwintitle zframes \
-  zlist zmui45 zprefs zapp zstring zpropknob zmui4draw zpng zdarkpens
+  zlist zmui45 zprefs zapp zstring zpropknob zmui4draw zpng zdarkpens zcycle zbubble
 CF_SOURCES = $(addprefix classes/,$(CLASSFILES:=.c))
 CF_OBJECTS = $(addprefix $(BUILD)/cf/,$(CLASSFILES:=.o))
 CF_FILES = $(foreach c,$(CLASSFILES),$(BUILD)/OpenMUI/$(shell echo $(c) | awk '{print toupper(substr($$0,1,1)) substr($$0,2)}').mui)
