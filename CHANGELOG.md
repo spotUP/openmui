@@ -203,9 +203,10 @@ pixel as before.
 
 ### Changed
 
-- Extras: every UP-MCC class, UP-MCC.mcp and up-mcc.library are up-mcc
-  5.0.0 (14.12.2026), the build the native Amiga Partyline ships. UP-Field
-  5.0.0 hides the password in secret mode; 1.0 showed it (spotUP).
+- Extras: the eleven UP-MCC classes, UP-MCC.mcp and up-mcc.library are
+  from the UP-MCC 5.1.1 release. UP-Field hides the password in secret
+  mode; 1.0 showed it. UP-Text without MUIA_Text_SetMax is no longer 0
+  pixels wide when its text is set before the window opens (spotUP).
 
 ## 1.1b5 (2026-12-18)
 

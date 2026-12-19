@@ -1,32 +1,20 @@
-UP-MCC 1.0 by Spot (spotUP), released 2026-11-12
-https://github.com/spotUP/selecta (source; the classes are in plugins/shared/mcc)
-Release assets: UP-MCC.lha
+UP-MCC by Spot (spotUP), https://github.com/spotUP/up-mcc
+
+Libs: UP-MCC 5.1.1, released 2026-12-15
+https://github.com/spotUP/up-mcc/releases/tag/v5.1.1
+Release asset: UP-MCC-5.1.1.lha
+SHA256 783bc27f80ba8385f48ab2a6dd7bbd6d359c5287dd1c0690830b57cc4efcd738
+Eleven of its classes, UP-MCC.mcp and up-mcc.library, unchanged from the
+archive (not rebuilt, not stripped). The release holds 102 classes; these
+eleven open only each other and up-mcc.library, so replace them as a set.
+
+Docs, Include, Themes, Fonts and README: UP-MCC 1.0, released 2026-11-12
+https://github.com/spotUP/selecta (plugins/shared/mcc)
+Release asset: UP-MCC.lha
 SHA256 db07096b288d7371cb771030ac7c8cf1e5658d133d53261991f5ad8df4ff154d
-and UP-MCC-Dark.theme / UP-MCC-Light.theme (identical to Themes/Dark.theme
-and Themes/Light.theme in the archive).
-The archive's Libs, Fonts, Themes, Docs, Include and README are kept here
-unchanged; Docs/updemo.c is the archive's Demo/updemo.c. The binaries are
-shipped as released (not rebuilt, not stripped).
+Unchanged from that archive; Docs/updemo.c is its Demo/updemo.c. They
+describe 1.0: for what later versions added, see the 5.1.1 release.
+
 Licences: Docs/LICENSE (MIT, the package code), Docs/LICENSE.Lucide (ISC,
 the Lucide icons baked into up-mcc.library), Docs/LICENSE.Inter (SIL Open
 Font License 1.1, Fonts/Inter-Regular.ttf).
-
-Exception, 2026-12-08 (owner's choice): Libs/mui/UP-Cycle.mcc (13244 bytes) and
-Libs/up-mcc.library (108736 bytes, $VER 4.0 08.12.2026), and Libs/mui/UP-List.mcc
-(29608 bytes) and Libs/mui/UP-Scroller.mcc (6616 bytes), are built from
-spotUP/up-mcc main 5da95080 (PRs #10 and #11; same Amiga build as the
-makerelease one, built 2026-12-08), not the 1.0 release files. This
-UP-Cycle answers the stock MUIA_Cycle_Entries/Active tags (Patina flat passes
-those) and works only with up-mcc.library 3.0 or newer (here 4.0). Both UP-Cycle builds carry
-$VER 1.0 (07.11.2026), so Version cannot tell them apart; tell them by size.
-UP-Cycle opens UP-List and UP-Scroller by name for its popup, so the 3.0+
-pair is vendored with it (the 1.0 files were 71532 and 64836 bytes). The other
-classes are still the 1.0 release files.
-
-Superseded, 2026-12-14 (owner's choice): every file under Libs/ is now the UP-
-MCC 5.0.0 build (14.12.2026) from the makerelease tree (amiga/build/upmcc),
-the same build the native Amiga Partyline ships in its archive. UP-Field 5.0.0
-hides the password in secret mode; UP-Field 1.0 showed it in plain text. The
-whole set is replaced at once, because the classes open each other and up-
-mcc.library (UP-Cycle opens UP-List and UP-Scroller). The 1.0 and 4.0 notes
-above describe the earlier files.

@@ -74,8 +74,8 @@ components' sources.
 The following components, in the OpenMUI Extras package (its own archive,
 paths below are in it), are distributed under the terms of the MIT License,
 as specified in the file "vendor/upmcc/Docs/LICENSE" (Docs/UP-MCC/LICENSE in
-that package); they are UP-MCC 1.0 by Spot (spotUP), shipped as released
-(https://github.com/spotUP/selecta, vendor/upmcc/ORIGIN):
+that package); they are UP-MCC 5.1.1 by Spot (spotUP), shipped as released
+(https://github.com/spotUP/up-mcc, vendor/upmcc/ORIGIN):
 
 + Libs/MUI/UP-#?.mc? Libs/up-mcc.library [vendor/upmcc]
 
