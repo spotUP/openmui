@@ -201,6 +201,12 @@ pixel as before.
   (`tests/native/syscount.h`), so a subclass that answers UserData itself
   is read the same way as there.
 
+### Changed
+
+- Extras: every UP-MCC class, UP-MCC.mcp and up-mcc.library are up-mcc
+  5.0.0 (14.12.2026), the build the native Amiga Partyline ships. UP-Field
+  5.0.0 hides the password in secret mode; 1.0 showed it (spotUP).
+
 ## 1.1b5 (2026-12-18)
 
 The first public release since 1.0: 1.1b4 was tagged but never published,
@@ -280,9 +286,6 @@ MUI 3 settings never loads. The library file is 236,844 bytes stripped
 
 ### Changed
 
-- Extras: every UP-MCC class, UP-MCC.mcp and up-mcc.library are up-mcc
-  5.0.0 (14.12.2026), the build the native Amiga Partyline ships. UP-Field
-  5.0.0 hides the password in secret mode; 1.0 showed it (spotUP).
 - Up Rough themes: readable group titles, visible field edges, framed
   groups, register and pages in the paper colour (Dark no longer shows empty
   outlines), button faces a visible step apart, roomier groups (spotUP, #16).
