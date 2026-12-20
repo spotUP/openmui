@@ -6,7 +6,21 @@ real Amiga. A1200 = 68EC020 14 MHz, A600 = 68000 7 MHz, OS 3.1, 4 MB fast RAM.
 
 OpenMUI is not MUI and is not affiliated with MUI's authors.
 
-## 1.1b6 (not released yet)
+## 1.1b7 (not released yet)
+
+### Changed
+
+- Extras: the eleven UP-MCC classes, UP-MCC.mcp and up-mcc.library are
+  from the UP-MCC 5.1.3 release. UP-Field hides the password in secret
+  mode; 1.0 showed it. UP-Text without MUIA_Text_SetMax is no longer 0
+  pixels wide when its text is set before the window opens (spotUP).
+  UP-MCC.mcp is version 11 now, so its "UP-MCC" page shows in OpenMUI's
+  settings (and real MUI's); the 1.0 page hung, this one opens. Its
+  Cancel undoes the changes, and a theme change recolours open windows
+  fully. Headings are no longer drawn stretched or narrow (tested on
+  OpenMUI and on MUI 5.0-20210831, emulated).
+
+## 1.1b6 (2026-12-18, test build)
 
 ### Smaller
 
@@ -200,13 +214,6 @@ pixel as before.
   objects instead of two GetAttr; MUI 3.8 makes no GetAttr there either
   (`tests/native/syscount.h`), so a subclass that answers UserData itself
   is read the same way as there.
-
-### Changed
-
-- Extras: the eleven UP-MCC classes, UP-MCC.mcp and up-mcc.library are
-  from the UP-MCC 5.1.1 release. UP-Field hides the password in secret
-  mode; 1.0 showed it. UP-Text without MUIA_Text_SetMax is no longer 0
-  pixels wide when its text is set before the window opens (spotUP).
 
 ## 1.1b5 (2026-12-18)
 
