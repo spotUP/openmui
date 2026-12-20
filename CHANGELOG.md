@@ -11,12 +11,14 @@ OpenMUI is not MUI and is not affiliated with MUI's authors.
 ### Changed
 
 - Extras: the eleven UP-MCC classes, UP-MCC.mcp and up-mcc.library are
-  from the UP-MCC 5.1.1 release. UP-Field hides the password in secret
+  from the UP-MCC 5.1.3 release. UP-Field hides the password in secret
   mode; 1.0 showed it. UP-Text without MUIA_Text_SetMax is no longer 0
   pixels wide when its text is set before the window opens (spotUP).
   UP-MCC.mcp is version 11 now, so its "UP-MCC" page shows in OpenMUI's
-  settings (and real MUI's); the 1.0 page hung, this one opens (tested
-  on OpenMUI, OS 3.1, emulated).
+  settings (and real MUI's); the 1.0 page hung, this one opens. Its
+  Cancel undoes the changes, and a theme change recolours open windows
+  fully. Headings are no longer drawn stretched or narrow (tested on
+  OpenMUI and on MUI 5.0-20210831, emulated).
 
 ## 1.1b6 (2026-12-18, test build)
 
