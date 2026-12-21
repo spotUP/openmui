@@ -1,9 +1,9 @@
 UP-MCC by Spot (spotUP), https://github.com/spotUP/up-mcc
 
-Libs: UP-MCC 5.1.3, released 2026-12-20
-https://github.com/spotUP/up-mcc/releases/tag/v5.1.3
-Release asset: UP-MCC-5.1.3.lha
-SHA256 da4e5f6ec2a668676cbda573fa1fdcfd3eacd9463f81a25c02937a8f50c9636f
+Libs: UP-MCC 5.1.5, released 2026-12-21
+https://github.com/spotUP/up-mcc/releases/tag/v5.1.5
+Release asset: UP-MCC-5.1.5.lha
+SHA256 4797f95e1a2d7eca79e63da2372408fff646f7f83ad78886889d605d3050a1ce
 Eleven of its classes, UP-MCC.mcp and up-mcc.library, unchanged from the
 archive (not rebuilt, not stripped). The release holds 102 classes; these
 eleven open only each other and up-mcc.library, so replace them as a set.
@@ -13,7 +13,7 @@ https://github.com/spotUP/selecta (plugins/shared/mcc)
 Release asset: UP-MCC.lha
 SHA256 db07096b288d7371cb771030ac7c8cf1e5658d133d53261991f5ad8df4ff154d
 Unchanged from that archive; Docs/updemo.c is its Demo/updemo.c. They
-describe 1.0: for what later versions added, see the 5.1.3 release.
+describe 1.0: for what later versions added, see the 5.1.5 release.
 
 Licences: Docs/LICENSE (MIT, the package code), Docs/LICENSE.Lucide (ISC,
 the Lucide icons baked into up-mcc.library), Docs/LICENSE.Inter (SIL Open

@@ -140,7 +140,7 @@ behaviour):
 - **Bundled MUI classes** with their preference pages: NList, NListtree,
   TextEditor, BetterString, TheBar, Busy, Listtree and others.
 - **OpenMUI Extras**, a separate archive with its own installer: Spot's
-  [UP-MCC](https://github.com/spotUP/up-mcc) 5.1.3 (eleven flat-look classes,
+  [UP-MCC](https://github.com/spotUP/up-mcc) 5.1.5 (eleven flat-look classes,
   `up-mcc.library`, the Inter font, Dark and Light themes; MIT) and the Up
   Rough Dark and Light themes for the preferences program.
 - **Installer** that leaves a real MUI alone, keeps every file it replaces and
