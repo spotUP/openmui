@@ -23,7 +23,7 @@ BUILTINS = {
     'set', 'if', 'while', 'foreach', 'procedure', 'cat', 'tackon', 'exists',
     'getversion', 'getsize', 'getassign', 'getenv', 'expandpath', 'pathonly', 'fileonly',
     'substr', 'strlen', 'abort', 'exit', 'message', 'welcome', 'working',
-    'complete', 'askbool', 'copyfiles', 'makedir', 'textfile', 'run',
+    'complete', 'askbool', 'database', 'copyfiles', 'makedir', 'textfile', 'run',
     'onerror', 'and', 'or', 'not', 'bitand', '=', '<>', '<', '>', '<=', '>=',
     '+', '-', '*', '/',
     # parameters
@@ -165,6 +165,9 @@ def main():
         if name.startswith(('Themes/', 'Fonts/')) or name == 'Libs/up-mcc.library':
             if f'"{name.rsplit("/", 1)[1]}")' not in extras:
                 eproblems.append(f'{name} is in the package but never installed')
+    # UP-MCC's binaries are 68020 code (vendor/upmcc, bfextu and friends)
+    if '(if #up020 (' not in extras or '(database "cpu")' not in extras:
+        eproblems.append('UP-MCC (68020 code) is installed without a look at the CPU')
     if '(set #home (tackon #omhome "Extras"))' not in extras:
         eproblems.append('the record is not SYS:OpenMUI/Extras\' own')
     if '" UNINSTALL QUIET HOME="' not in extras:

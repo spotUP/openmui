@@ -3,7 +3,7 @@ Author:       Tobias Karlsson, Spot (spotUP)
 Type:         util/libs
 Version:      [RELEASE] - [STAGE]
 Architecture: m68k-amigaos >= 3.1
-Requires:     AmigaOS 3.1+, 68000+, Installer 43+; OpenMUI or MUI
+Requires:     AmigaOS 3.1+, Installer 43+; OpenMUI or MUI; UP-MCC: 68020+
 
 OpenMUI Extras is what OpenMUI itself does not need, in an archive of its
 own with its own installer:

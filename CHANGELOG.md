@@ -8,6 +8,13 @@ OpenMUI is not MUI and is not affiliated with MUI's authors.
 
 ## 1.1b7 (not released yet)
 
+### Fixed
+
+- Extras: UP-MCC is 68020 code, but the installer put it on any Amiga and
+  the readme said 68000. On a 68000 or 68010 the installer now says so,
+  leaves UP-MCC out and installs the Up Rough themes only (reported by
+  creep).
+
 ### Changed
 
 - Extras: the eleven UP-MCC classes, UP-MCC.mcp and up-mcc.library are

@@ -132,27 +132,40 @@
 (P_SaveRecord)
 (complete 20)
 
-; ---- UP-MCC's classes, with the same care as OpenMUI's bundled ones ----
-(working "Installing UP-MCC...")
-(P_MakeDir #libsmui)
-(foreach (tackon #package "Libs/MUI") "#?.mc(c|p)"
-    (P_Class @each-name)
+; ---- UP-MCC is built for the 68020 (bit field instructions): on a 68000
+; or 68010 its classes would crash the first program that opens one, so
+; only the themes for OpenMUI's preferences program are installed there ----
+(set #cpu (database "cpu"))
+(set #up020 (and (<> #cpu "68000") (<> #cpu "68010")))
+(if (not #up020)
+    (message "UP-MCC needs a 68020 or better, and this Amiga has a " #cpu
+        ".\n\nUP-MCC is not installed. The Up Rough themes for OpenMUI's "
+        "preferences program are." (all))
 )
-(P_SaveRecord)
-(complete 50)
 
-; ---- its library, font and themes, where UP-MCC's own installer puts
-; them. No "theme" (the one in use) is chosen: UP-MCC starts with its
-; default look ----
-(P_Library (tackon #package "Libs/up-mcc.library") "up-mcc.library")
-(P_Keep (tackon #package "Fonts/Inter-Regular.ttf") (expandpath "FONTS:")
-    "Inter-Regular.ttf")
-(P_MakeDir "ENVARC:UP-MCC")
-(P_MakeDir "ENV:UP-MCC")
-(P_Keep (tackon #package "Themes/UP-MCC/Dark.theme") "ENVARC:UP-MCC" "Dark.theme")
-(P_Keep (tackon #package "Themes/UP-MCC/Light.theme") "ENVARC:UP-MCC" "Light.theme")
-(P_Keep (tackon #package "Themes/UP-MCC/Dark.theme") "ENV:UP-MCC" "Dark.theme")
-(P_Keep (tackon #package "Themes/UP-MCC/Light.theme") "ENV:UP-MCC" "Light.theme")
+; ---- UP-MCC's classes, with the same care as OpenMUI's bundled ones ----
+(if #up020 (
+    (working "Installing UP-MCC...")
+    (P_MakeDir #libsmui)
+    (foreach (tackon #package "Libs/MUI") "#?.mc(c|p)"
+        (P_Class @each-name)
+    )
+    (P_SaveRecord)
+    (complete 50)
+
+    ; ---- its library, font and themes, where UP-MCC's own installer puts
+    ; them. No "theme" (the one in use) is chosen: UP-MCC starts with its
+    ; default look ----
+    (P_Library (tackon #package "Libs/up-mcc.library") "up-mcc.library")
+    (P_Keep (tackon #package "Fonts/Inter-Regular.ttf") (expandpath "FONTS:")
+        "Inter-Regular.ttf")
+    (P_MakeDir "ENVARC:UP-MCC")
+    (P_MakeDir "ENV:UP-MCC")
+    (P_Keep (tackon #package "Themes/UP-MCC/Dark.theme") "ENVARC:UP-MCC" "Dark.theme")
+    (P_Keep (tackon #package "Themes/UP-MCC/Light.theme") "ENVARC:UP-MCC" "Light.theme")
+    (P_Keep (tackon #package "Themes/UP-MCC/Dark.theme") "ENV:UP-MCC" "Dark.theme")
+    (P_Keep (tackon #package "Themes/UP-MCC/Light.theme") "ENV:UP-MCC" "Light.theme")
+))
 (P_SaveRecord)
 (complete 70)
 

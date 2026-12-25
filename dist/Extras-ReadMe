@@ -7,7 +7,8 @@ What OpenMUI itself does not need, with its own installer:
   up-mcc.library, the Inter font and UP-MCC's Dark and Light themes.
   Tested with OpenMUI and with MUI 5.0-20210831 (emulated); not tested
   with MUI 3.8 or 4. All classes and up-mcc.library are up-mcc 5.1.6
-  (21.12.2026).
+  (21.12.2026). UP-MCC needs a 68020 or better: on a 68000 or 68010
+  the installer leaves it out and installs the themes below only.
 - Up Rough Dark and Up Rough Light (plus Lowres variants for AGA/ECS screens): themes for OpenMUI's preferences
   program (Theme cycle on the System page). None is chosen for you.
 
