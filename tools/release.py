@@ -113,7 +113,7 @@ def extras_files(build_dir):
         if not (extras / name).is_file():
             raise ValueError(f'{extras}: missing {name}')
     for name in files:
-        if name.startswith('Libs/'):
+        if '/Libs/' in name:
             component_version(extras / name)
     return files
 
@@ -145,7 +145,7 @@ def preflight_lines(files):
     for name in files:
         lines.append('(if (<> (exists (tackon #package "' + name + '")) 1)\n'
                      '    (abort "The package is incomplete. Extract the complete archive again."))')
-        if name == 'Prefs/OpenMUI' or name.startswith(('Libs/MUI/', 'Libs/OpenMUI/')):
+        if name == 'Prefs/OpenMUI' or name.startswith(('Libs/MUI/', 'Libs/OpenMUI/')) or '/Libs/MUI/' in name:
             lines.append(f'(if (= (getversion (tackon #package "{name}")) 0)\n'
                          f'    (abort "Cannot read the bundled version of {name}."))')
     return lines
@@ -415,7 +415,7 @@ def release_extras(build_dir, stage, archive, archiver, stripper, version, date,
         target = package / name
         target.parent.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(build_dir / 'Extras' / name, target)
-        if name.startswith('Libs/'):
+        if '/Libs/' in name:
             target.chmod(0o755)
     # the switch removes an installation by its record (Remove in the
     # installer); UP-MCC's own files are shipped as Spot released them

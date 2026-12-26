@@ -38,9 +38,11 @@ CLASS_FILES = (*PLUGINS.values(), *IMAGE_CLASSES)
 # OpenMUI Extras, a package of its own with its own installer (release.py
 # extras(), dist/Install-Extras): what OpenMUI itself does not need. Staged
 # by sdk() into Extras/ of the build, laid out as in the package.
-# - Spot's UP-MCC 5.1.6 (MIT; github.com/spotUP/up-mcc), eleven of its
-#   classes (vendor/upmcc, ORIGIN): its classes into Libs/MUI, up-mcc.library into
-#   Libs, the Inter font into Fonts, its themes into Themes/UP-MCC, its
+# - Spot's UP-MCC 5.2.0 (MIT; github.com/spotUP/up-mcc), eleven of its
+#   classes (vendor/upmcc, ORIGIN), in its two builds: the one for the
+#   68000 into 68000/Libs, the one for the 68020 into 68020/Libs (classes
+#   in Libs/MUI, up-mcc.library in Libs; the installer picks one by the
+#   processor), the Inter font into Fonts, its themes into Themes/UP-MCC, its
 #   documents into Docs/UP-MCC and its headers into SDK/include.
 # - Themes for the preferences program's Theme cycle (workbench/prefs/Zune/
 #   themes.h; the cycle itself is OpenMUI's): Up Rough Dark and Light
@@ -52,9 +54,13 @@ UPMCC = ROOT / 'vendor/upmcc'
 UPMCC_CLASSES = ('UP-Balance.mcc', 'UP-Button.mcc', 'UP-Cycle.mcc', 'UP-Field.mcc',
                  'UP-List.mcc', 'UP-Panel.mcc', 'UP-Progress.mcc', 'UP-Scroller.mcc',
                  'UP-Slider.mcc', 'UP-Tabs.mcc', 'UP-Text.mcc', 'UP-MCC.mcp')
+# its build per processor: (drawer in the Extras package, drawer in vendor/upmcc)
+UPMCC_BUILDS = (('68000', '000'), ('68020', '020'))
 # (path in the Extras package, its source in vendor/upmcc)
-UPMCC_FILES = (*(('Libs/MUI/' + n, 'Libs/mui/' + n) for n in UPMCC_CLASSES),
-               ('Libs/up-mcc.library', 'Libs/up-mcc.library'),
+UPMCC_FILES = (*((f'{cpu}/Libs/MUI/{n}', f'{drawer}/Libs/mui/{n}')
+                 for cpu, drawer in UPMCC_BUILDS for n in UPMCC_CLASSES),
+               *((f'{cpu}/Libs/up-mcc.library', f'{drawer}/Libs/up-mcc.library')
+                 for cpu, drawer in UPMCC_BUILDS),
                ('Fonts/Inter-Regular.ttf', 'Fonts/Inter-Regular.ttf'),
                ('Themes/UP-MCC/Dark.theme', 'Themes/Dark.theme'),
                ('Themes/UP-MCC/Light.theme', 'Themes/Light.theme'))

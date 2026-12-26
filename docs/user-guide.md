@@ -118,8 +118,9 @@ What OpenMUI itself does not need comes in an archive of its own,
 - Spot's [UP-MCC](https://github.com/spotUP/selecta) 1.0: eleven flat-look
   classes and their preference page (`LIBS:MUI`), `up-mcc.library` (`LIBS:`),
   the Inter font (`FONTS:`) and UP-MCC's Dark and Light themes
-  (`ENVARC:UP-MCC`). UP-MCC also works with a real MUI. It needs a 68020 or
-  better: on a 68000 or 68010 the installer leaves it out.
+  (`ENVARC:UP-MCC`). UP-MCC also works with a real MUI. The package
+  holds a build for the 68000 and one for the 68020; the installer picks the
+  one for your processor.
 - The themes *Up Rough Dark* and *Up Rough Light* (and *Lowres* variants of both for AGA/ECS screens) for the Theme cycle on the
   System page (`ENVARC:OpenMUI/Themes`). No theme is chosen for you.
 

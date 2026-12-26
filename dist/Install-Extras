@@ -7,7 +7,8 @@
 ; installers treat files the same way.
 ;
 ; What it does:
-; - Spot's UP-MCC: its classes into LIBS:MUI of the first LIBS: directory
+; - Spot's UP-MCC, the build for this Amiga's processor (68000 or 68020;
+;   the package holds both): its classes into LIBS:MUI of the first LIBS: directory
 ;   unless the user has the same or a newer one in a LIBS:MUI drawer (as
 ;   OpenMUI's installer does for its bundled classes; MUI's own drawer is
 ;   not looked at), its up-mcc.library into LIBS: unless the user has the
@@ -64,7 +65,7 @@
 
 ; ---- check the package ----
 (if (or
-        (<> (exists (tackon #package "Libs/up-mcc.library")) 1)
+        (<> (exists (tackon #package "68000/Libs/up-mcc.library")) 1)
         (<> (exists #tool) 1)
     )
     (abort "The package is incomplete. Extract the complete archive again.")
@@ -132,40 +133,39 @@
 (P_SaveRecord)
 (complete 20)
 
-; ---- UP-MCC is built for the 68020 (bit field instructions): on a 68000
-; or 68010 its classes would crash the first program that opens one, so
-; only the themes for OpenMUI's preferences program are installed there ----
+; ---- UP-MCC comes in two builds: 68020 holds bit field and long multiply
+; instructions, which crash a 68000 or 68010; 68000 runs on every
+; processor, so it is also what a processor not named here gets. P_Class
+; reads the classes from #package, so #package is the build's drawer
+; while UP-MCC's classes and library are installed ----
 (set #cpu (database "cpu"))
-(set #up020 (and (<> #cpu "68000") (<> #cpu "68010")))
-(if (not #up020)
-    (message "UP-MCC needs a 68020 or better, and this Amiga has a " #cpu
-        ".\n\nUP-MCC is not installed. The Up Rough themes for OpenMUI's "
-        "preferences program are." (all))
-)
+(set #up020 (or (or (= #cpu "68020") (= #cpu "68030"))
+                (or (= #cpu "68040") (= #cpu "68060"))))
+(set #wholepackage #package)
+(set #package (if #up020 (tackon #package "68020") (tackon #package "68000")))
 
 ; ---- UP-MCC's classes, with the same care as OpenMUI's bundled ones ----
-(if #up020 (
-    (working "Installing UP-MCC...")
-    (P_MakeDir #libsmui)
-    (foreach (tackon #package "Libs/MUI") "#?.mc(c|p)"
-        (P_Class @each-name)
-    )
-    (P_SaveRecord)
-    (complete 50)
+(working "Installing UP-MCC...")
+(P_MakeDir #libsmui)
+(foreach (tackon #package "Libs/MUI") "#?.mc(c|p)"
+    (P_Class @each-name)
+)
+(P_SaveRecord)
+(complete 50)
 
-    ; ---- its library, font and themes, where UP-MCC's own installer puts
-    ; them. No "theme" (the one in use) is chosen: UP-MCC starts with its
-    ; default look ----
-    (P_Library (tackon #package "Libs/up-mcc.library") "up-mcc.library")
-    (P_Keep (tackon #package "Fonts/Inter-Regular.ttf") (expandpath "FONTS:")
-        "Inter-Regular.ttf")
-    (P_MakeDir "ENVARC:UP-MCC")
-    (P_MakeDir "ENV:UP-MCC")
-    (P_Keep (tackon #package "Themes/UP-MCC/Dark.theme") "ENVARC:UP-MCC" "Dark.theme")
-    (P_Keep (tackon #package "Themes/UP-MCC/Light.theme") "ENVARC:UP-MCC" "Light.theme")
-    (P_Keep (tackon #package "Themes/UP-MCC/Dark.theme") "ENV:UP-MCC" "Dark.theme")
-    (P_Keep (tackon #package "Themes/UP-MCC/Light.theme") "ENV:UP-MCC" "Light.theme")
-))
+; ---- its library, font and themes, where UP-MCC's own installer puts
+; them. No "theme" (the one in use) is chosen: UP-MCC starts with its
+; default look ----
+(P_Library (tackon #package "Libs/up-mcc.library") "up-mcc.library")
+(set #package #wholepackage)
+(P_Keep (tackon #package "Fonts/Inter-Regular.ttf") (expandpath "FONTS:")
+    "Inter-Regular.ttf")
+(P_MakeDir "ENVARC:UP-MCC")
+(P_MakeDir "ENV:UP-MCC")
+(P_Keep (tackon #package "Themes/UP-MCC/Dark.theme") "ENVARC:UP-MCC" "Dark.theme")
+(P_Keep (tackon #package "Themes/UP-MCC/Light.theme") "ENVARC:UP-MCC" "Light.theme")
+(P_Keep (tackon #package "Themes/UP-MCC/Dark.theme") "ENV:UP-MCC" "Dark.theme")
+(P_Keep (tackon #package "Themes/UP-MCC/Light.theme") "ENV:UP-MCC" "Light.theme")
 (P_SaveRecord)
 (complete 70)
 
