@@ -31,6 +31,8 @@ OpenMUI is not MUI and is not affiliated with MUI's authors.
   on any Amiga, so a program opening a UP- class crashed there (reported by
   creep). The archive now has a 68000 and a 68020 build and the installer picks
   the one for the processor.
+- Settings program: the window no longer shrinks, for good, when a page of fixed
+  height is shown (UP-MCC, Busy, Listtree).
 - Textinput: the upper part of a last line that does not fit is shown, as in
   the original, and the cursor on a wide letter at the right edge leaves
   nothing behind (`tests/lean/probe/tipart.c`: 1,200 rounds of random editing

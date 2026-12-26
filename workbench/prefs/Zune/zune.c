@@ -690,9 +690,15 @@ int init_gui(void)
                         TextFrame,
                         InnerSpacing(6,6),
                         MUIA_Background, MUII_PageBack,
+                        MUIA_Group_VertSpacing, 0,
                         Child, main_page_group = VGroup,
                             Child, main_page_group_displayed = main_page_space = HVSpace,
                             End,
+                        /* a page of fixed height (UP-MCC, Busy, Listtree) would
+                         * make the window as low as itself: this stretches in its
+                         * place. Weight 1: other pages keep their height; no
+                         * spacing: the window just fits 256 lines */
+                        Child, RectangleObject, MUIA_VertWeight, 1, End,
                         End,
                     End,
                 End,
