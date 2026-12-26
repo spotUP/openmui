@@ -577,13 +577,15 @@ IPTR Numeric__OM_NEW(struct IClass *cl, Object *obj, struct opSet *msg)
  OM_SET
 **************************************************************************/
 /* Value changed: when a Min or Max moved it (no Value tag in the list
- * did, or the list's was dropped as unchanged), its notification, as on
- * MUI 3.8, which sends it after an nnset too (out of line: OM_SET's frame
- * stays) */
+ * did, the list's was dropped as unchanged, or a later bound moved it
+ * off the list's), its notification, as on MUI 3.8, which sends it after
+ * an nnset too (out of line: OM_SET's frame stays) */
 static __attribute__((noinline)) void numeric_value_moved(struct IClass *cl,
     Object *obj, struct opSet *msg, LONG value)
 {
-    if (!FindTagItem(MUIA_Numeric_Value, msg->ops_AttrList))
+    struct TagItem *t = FindTagItem(MUIA_Numeric_Value, msg->ops_AttrList);
+
+    if (!t || (LONG)t->ti_Data != value)
         SetSuperAttrs(cl, obj, MUIA_Numeric_Value, value, TAG_DONE);
 }
 

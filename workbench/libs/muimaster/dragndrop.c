@@ -806,6 +806,7 @@ struct BitMapNode *CreateBitMapNodeA(struct TagItem *tagList)
 //-------------------------------------
 VOID DeleteBitMapNode(struct BitMapNode *bmn)
 {
+    WaitBlit();     /* the undraw's last blit reads the bitmaps */
     FreeVec(bmn->bmn_GhostMask);
     if (bmn->bmn_GhostBitMap)
         FreeBitMap(bmn->bmn_GhostBitMap);

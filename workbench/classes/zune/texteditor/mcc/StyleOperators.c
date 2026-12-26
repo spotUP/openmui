@@ -2,7 +2,7 @@
 
  TextEditor.mcc - Textediting MUI Custom Class
  Copyright (C) 1997-2000 Allan Odgaard
- Copyright (C) 2005-2014 TextEditor.mcc Open Source Team
+ Copyright (C) 2005-2021 TextEditor.mcc Open Source Team
 
  This library is free software; you can redistribute it and/or
  modify it under the terms of the GNU Lesser General Public
@@ -235,6 +235,8 @@ void AddStyle(struct InstData *data, struct marking *realblock, UWORD style, BOO
     }
   }
   data->HasChanged = TRUE;
+  data->MetaDataChanged = TRUE;
+//data->ChangeEvent = TRUE; // Style changes won't make any difference to textlengths, that's why it is commented out!
 
   if(realblock->enabled == TRUE && (realblock->startx != realblock->stopx || realblock->startline != realblock->stopline))
   {

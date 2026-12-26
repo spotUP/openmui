@@ -34,6 +34,9 @@ struct MUIP_Lamp_SetRGB                 {STACKED ULONG methodid; STACKED ULONG r
 #define MUIV_Lamp_Type_Medium           2
 #define MUIV_Lamp_Type_Big              3
 #define MUIV_Lamp_Type_Huge             4
+#define MUIV_Lamp_Type_Mammoth          5
+#define MUIV_Lamp_Type_Gigantic         6
+#define MUIV_Lamp_Type_Size(pixels)     ((pixels) - 5)
 
 #define MUIV_Lamp_ColorType_UserDefined 0
 #define MUIV_Lamp_ColorType_Color       1

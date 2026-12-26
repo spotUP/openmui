@@ -448,7 +448,7 @@ BOOPSI_DISPATCHER(IPTR, Fontpanel_Dispatcher, cl, obj, msg)
         if (!d->list) goto fail;
         view = MUI_NewObject(MUIC_Listview, MUIA_Listview_List, d->list,
             MUIA_CycleChain, TRUE, TAG_DONE);
-        if (!view) { MUI_DisposeObject(d->list); d->list = NULL; goto fail; }
+        if (!view) { d->list = NULL; goto fail; }    /* the list went with it */
         font_add(obj, view);
         d->display.h_Entry = (HOOKFUNC)font_display; d->display.h_Data = d;
         set(d->list, MUIA_List_DisplayHook, &d->display);

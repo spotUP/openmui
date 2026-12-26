@@ -298,7 +298,7 @@ BOOPSI_DISPATCHER(IPTR, Filepanel_Dispatcher, cl, obj, msg)
         view = MUI_NewObject(MUIC_Listview, MUIA_Listview_List, d->list,
             MUIA_Listview_MultiSelect, d->multi ? MUIV_Listview_MultiSelect_Default : MUIV_Listview_MultiSelect_None,
             MUIA_CycleChain, TRUE, TAG_DONE);
-        if (!view) { MUI_DisposeObject(d->list); d->list = NULL; goto fail; }
+        if (!view) { d->list = NULL; goto fail; }    /* the list went with it */
         add(obj, view);
         action(d->list, MUIA_List_Active, MUIV_EveryTime, obj, FP_PICK);
         action(view, MUIA_Listview_DoubleClick, TRUE, obj, FP_OPEN);

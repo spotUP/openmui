@@ -2,7 +2,7 @@
 
  TextEditor.mcc - Textediting MUI Custom Class
  Copyright (C) 1997-2000 Allan Odgaard
- Copyright (C) 2005-2014 TextEditor.mcc Open Source Team
+ Copyright (C) 2005-2021 TextEditor.mcc Open Source Team
 
  This library is free software; you can redistribute it and/or
  modify it under the terms of the GNU Lesser General Public
@@ -77,12 +77,7 @@ void FreeTextMem(struct InstData *data, struct MinList *lines)
 
   while((line = RemFirstLine(lines)) != NULL)
   {
-    FreeVecPooled(data->mypool, line->line.Contents);
-    if(line->line.Styles != NULL)
-      FreeVecPooled(data->mypool, line->line.Styles);
-    if(line->line.Colors != NULL)
-      FreeVecPooled(data->mypool, line->line.Colors);
-
+    Free_LineNode(data, line);
     FreeVecPooled(data->mypool, line);
   }
 
@@ -136,6 +131,21 @@ BOOL Init_LineNode(struct InstData *data, struct line_node *line, CONST_STRPTR t
 
   RETURN(success);
   return(success);
+}
+
+///
+/// Free_LineNode()
+void Free_LineNode(struct InstData *data, struct line_node *line)
+{
+  ENTER();
+
+  FreeVecPooled(data->mypool, line->line.Contents);
+  if(line->line.Styles != NULL)
+    FreeVecPooled(data->mypool, line->line.Styles);
+  if(line->line.Colors != NULL)
+    FreeVecPooled(data->mypool, line->line.Colors);
+
+  LEAVE();
 }
 
 ///
@@ -239,7 +249,7 @@ LONG LineCharsWidth(struct InstData *data, CONST_STRPTR text)
   // take care of any of the word wrapping techniques we provide
   if(width > 0 && textlen > 0 && data->WrapMode != MUIV_TextEditor_WrapMode_NoWrap)
   {
-    struct TextExtent tExtend;
+    struct TextExtentNew tExtend;
     ULONG fontheight = data->font ? data->font->tf_YSize : 0;
 
     // see how many chars of our text fit to the current innerwidth of the
@@ -300,7 +310,7 @@ ULONG VisualHeight(struct InstData *data, struct line_node *line)
 
   ENTER();
 
-  if(isFlagSet(data->flags, FLG_HScroll))
+  if(data->WrapMode == MUIV_TextEditor_WrapMode_NoWrap)
     lines = 1;
   else
   {
@@ -425,11 +435,23 @@ void SetCursor(struct InstData *data, LONG x, struct line_node *line, BOOL Set)
   struct RastPort *rp = data->rport;
 
   UWORD styles[3] = {0, 0, 0};
-  UWORD colors[3] = {0, 0, 0};
+  struct TEColor colors[3];
+  struct TEColor highlightColor;
   LONG start = 0;
   LONG stop = 0;
   LONG c;
   UWORD flow;
+
+  if(data->rgbMode == TRUE)
+  {
+    highlightColor.isRGB = TRUE;
+    highlightColor.color = data->highlightRGB;
+  }
+  else
+  {
+    highlightColor.isRGB = FALSE;
+    highlightColor.color = data->highlightColor;
+  }
 
   ENTER();
 
@@ -448,10 +470,14 @@ void SetCursor(struct InstData *data, LONG x, struct line_node *line, BOOL Set)
     return;
   }
 
+  SetDefaultColor(data, &colors[0]);
+  SetDefaultColor(data, &colors[1]);
+  SetDefaultColor(data, &colors[2]);
+
   line_nr = LineToVisual(data, line) - 1;
   OffsetToLines(data, x, line, &pos);
 
-  if(line_nr + pos.lines <= data->maxlines && line_nr + pos.lines > 0)
+  if(line_nr + pos.lines <= data->maxlines+1 && line_nr + pos.lines > 0)
   {
     for(c = -1; c < 2; c++)
     {
@@ -463,7 +489,7 @@ void SetCursor(struct InstData *data, LONG x, struct line_node *line, BOOL Set)
           stop = c;
 
         styles[c+1] = GetStyle(x+c, line);
-        colors[c+1] = GetColor(x+c, line);
+        GetColor(data, x+c, line, &colors[c+1]);
         chars[c+1] = (line->line.Contents[x+c] != '\n') ? line->line.Contents[x+c] : ' ';
       }
     }
@@ -475,13 +501,30 @@ void SetCursor(struct InstData *data, LONG x, struct line_node *line, BOOL Set)
     else
       cursor_width = data->CursorWidth;
 
-    xplace  = _mleft(data->object) + TextLengthNew(&data->tmprp, &line->line.Contents[x-pos.x], pos.x+start, data->TabSizePixels);
+    xplace  = _mleft(data->object) - data->xpos + TextLengthNew(&data->tmprp, &line->line.Contents[x-pos.x], pos.x+start, data->TabSizePixels);
     flow = FlowSpace(data, line->line.Flow, &line->line.Contents[pos.bytes]);
     xplace += flow;
     yplace  = data->ypos + (data->fontheight * (line_nr + pos.lines - 1));
     cursorxplace = xplace + TextLengthNew(&data->tmprp, &line->line.Contents[x+start], 0-start, data->TabSizePixels);
 
+    // do not do draw operations under some contitions if in NoWrap mode
+    if(data->WrapMode == MUIV_TextEditor_WrapMode_NoWrap)
+    {
+      // do not draw the cursor if it is not in the field of view (even partially)
+      if(Set == TRUE && (cursorxplace < _mleft(data->object) || (cursorxplace + cursor_width - 1) > _mright(data->object)))
+        return;
+      // do not clear the cursor it is not in the field of view (totally)
+      else if(Set == FALSE && ((cursorxplace + cursor_width - 1) < _mleft(data->object) || cursorxplace > _mright(data->object)))
+        return;
+    }
+
     //D(DBF_STARTUP, "xplace: %ld, yplace: %ld cplace: %ld, innerwidth: %ld width: %ld %ld", xplace, yplace, cursorxplace, _mwidth(data->object), _width(data->object), _mleft(data->object));
+
+    if((data->font->tf_Flags & FPF_PROPORTIONAL) || data->WrapMode != MUIV_TextEditor_WrapMode_NoWrap)
+    {
+      clipping = TRUE;
+      AddClipping(data);
+    }
 
     if(xplace <= _mright(data->object))
     {
@@ -489,8 +532,8 @@ void SetCursor(struct InstData *data, LONG x, struct line_node *line, BOOL Set)
       DoMethod(data->object, MUIM_DrawBackground, xplace, yplace,
                                                   TextLengthNew(&data->tmprp, start == 0 ? (STRPTR)chars+1 : (STRPTR)chars, stop-start+1, data->TabSizePixels),
                                                   data->fontheight,
-                                                  cursorxplace - (isFlagSet(data->flags, FLG_InVGrp) ? _mleft(data->object) : 0),
-                                                  (isFlagSet(data->flags, FLG_InVGrp) ? 0 : _mtop(data->object)) + data->fontheight*(data->visual_y+line_nr+pos.lines-2),
+                                                  isFlagSet(data->flags, FLG_InVGrp) ? xplace + data->xpos - _mleft(data->object) : xplace + data->xpos,
+                                                  isFlagSet(data->flags, FLG_InVGrp) ? data->fontheight*(data->visual_y+line_nr+pos.lines-2) : _mtop(data->object) + data->fontheight*(data->visual_y+line_nr+pos.lines-2),
                                                   0);
 
       if(Set == TRUE ||
@@ -539,15 +582,11 @@ void SetCursor(struct InstData *data, LONG x, struct line_node *line, BOOL Set)
       SetFont(rp, data->font);
       Move(rp, xplace, yplace + rp->TxBaseline);
 
-      if(data->font->tf_Flags & FPF_PROPORTIONAL)
-      {
-        clipping = TRUE;
-        AddClipping(data);
-      }
-
       for(c = start; c <= stop; c++)
       {
-        SetAPen(rp, ConvertPen(data, colors[1+c], line->line.Highlight));
+        SetColor(data, rp, &colors[1+c], line->line.Highlight, TRUE);
+        if(line->line.Highlight)
+          SetColor(data, rp, &highlightColor, FALSE, FALSE);
         SetSoftStyle(rp, ConvertStyle(styles[1+c]), AskSoftStyle(rp));
         TextNew(rp, (STRPTR)&chars[1+c], 1, data->TabSizePixels);
       }
@@ -561,9 +600,11 @@ void SetCursor(struct InstData *data, LONG x, struct line_node *line, BOOL Set)
         LONG Y, Height;
 
         LeftX = _mleft(data->object);
-        LeftWidth = flow-3;
-        RightX = _mleft(data->object) + flow + TextLengthNew(&data->tmprp, &line->line.Contents[pos.bytes], pos.extra-pos.bytes-1, data->TabSizePixels) + 3;
-        RightWidth = _mleft(data->object)+_mwidth(data->object) - RightX;
+        LeftWidth = flow - data->xpos - 3;
+        LeftWidth = LeftWidth < 0 ? 0 : LeftWidth;
+        RightX = LeftX - data->xpos + flow + TextLengthNew(&data->tmprp, &line->line.Contents[pos.bytes], pos.extra-pos.bytes-1, data->TabSizePixels) + 3;
+        RightX = RightX < LeftX ? LeftX : RightX;
+        RightWidth = LeftX +_mwidth(data->object) - RightX;
         Y = yplace;
         Height = isFlagSet(line->line.Separator, LNSF_Thick) ? 2 : 1;
 
@@ -582,10 +623,10 @@ void SetCursor(struct InstData *data, LONG x, struct line_node *line, BOOL Set)
         }
         DrawSeparator(data, rp, LeftX, Y, LeftWidth, Height);
       }
-
-      if(clipping)
-        RemoveClipping(data);
     }
+
+    if(clipping)
+      RemoveClipping(data);
   }
 
   LEAVE();
@@ -601,9 +642,16 @@ void DumpText(struct InstData *data, LONG visual_y, LONG line_nr, LONG lines, BO
   struct pos_info pos;
   struct line_node *line;
   LONG x;
-  BOOL drawbottom = (visual_y + (lines-line_nr) - 1) > data->totallines;
+  LONG y_smoothFix = _mtop(data->object) - data->ypos;
+  BOOL drawbottom;
 
   ENTER();
+
+  // if the gadget height is not proportional to fontheight print one more line to be partially visible at the bottom
+  if((data->maxlines * data->fontheight) < _mheight(data->object))
+    lines++;
+
+  drawbottom = (visual_y + lines - line_nr - 1) > data->totallines;
 
   if(data->update == TRUE && data->shown == TRUE && isFlagClear(data->flags, FLG_Quiet))
   {
@@ -611,7 +659,7 @@ void DumpText(struct InstData *data, LONG visual_y, LONG line_nr, LONG lines, BO
     line = pos.line;
     x = pos.x;
 
-    if(lines-line_nr < 3 || doublebuffer == TRUE)
+    if(doublebuffer == TRUE || lines-line_nr < 3 || lines > data->maxlines)
     {
       doublebuffer = TRUE;
     }
@@ -621,24 +669,33 @@ void DumpText(struct InstData *data, LONG visual_y, LONG line_nr, LONG lines, BO
       doublebuffer = FALSE;
     }
 
-    while(line != NULL && line_nr != lines)
+    if(isFlagClear(data->flags, FLG_Active) && IsEmptyContents(data) == TRUE)
     {
-      while(x < line->line.Length && line_nr != lines)
-        x = x + PrintLine(data, x, line, ++line_nr, doublebuffer);
+      PrintLine(data, x, &data->inactiveContents, 1, doublebuffer);
+    }
+    else
+    {
+      while(line != NULL && line_nr != lines)
+      {
+        while(x < line->line.Length && line_nr != lines)
+          x = x + PrintLine(data, x, line, ++line_nr, doublebuffer);
 
-      line = GetNextLine(line);
-      x = 0;
+        line = GetNextLine(line);
+        x = 0;
+      }
     }
 
-    if(drawbottom && (data->maxlines > (data->totallines-data->visual_y+1)))
+    if(drawbottom)
     {
+      LONG start_y = data->ypos + (MIN((data->totallines - data->visual_y + 1), data->maxlines))*data->fontheight;
+
       DoMethod(data->object, MUIM_DrawBackground,
             _mleft(data->object),
-            data->ypos+((data->totallines-data->visual_y+1)*data->fontheight),
+            start_y,
             _mwidth(data->object),
-            (data->maxlines*data->fontheight) - ((data->totallines-data->visual_y+1)*data->fontheight),
-            (isFlagSet(data->flags, FLG_InVGrp) ? 0 : _mleft(data->object)),
-            (isFlagSet(data->flags, FLG_InVGrp) ? 0 : _mtop(data->object)) + data->totallines*data->fontheight,
+            _mbottom(data->object) - start_y + 1,
+            isFlagSet(data->flags, FLG_InVGrp) ? data->xpos : _mleft(data->object) + data->xpos,
+            isFlagSet(data->flags, FLG_InVGrp) ? start_y - _mtop(data->object) + (data->visual_y - 1)*data->fontheight + y_smoothFix : start_y + (data->visual_y - 1)*data->fontheight + y_smoothFix,
             0);
 
       if(isFlagSet(data->flags, FLG_Ghosted) && isFlagClear(data->flags, FLG_MUI4))
@@ -660,9 +717,9 @@ void DumpText(struct InstData *data, LONG visual_y, LONG line_nr, LONG lines, BO
         SetAfPt(data->rport, newPattern, 1);
         RectFill(data->rport,
               _mleft(data->object),
-              data->ypos+((data->totallines-data->visual_y+1)*data->fontheight),
+              start_y,
               _mright(data->object),
-              data->ypos+((data->totallines-data->visual_y+1)*data->fontheight)+(data->maxlines*data->fontheight) - ((data->totallines-data->visual_y+1)*data->fontheight)-1);
+              _mbottom(data->object));
         SetAfPt(data->rport, NULL, (UBYTE)-1);
       }
     }
@@ -772,6 +829,140 @@ LONG CountLines(struct InstData *data, struct MinList *lines)
 
   RETURN(lineCount);
   return lineCount;
+}
+
+///
+/// LongestLine()
+/*----------------------------------------------------------*
+ * Find the graphically longest line of the displayed lines *
+ *----------------------------------------------------------*/
+LONG LongestLine(struct InstData *data)
+{
+  struct line_node *line = GetFirstLine(&data->linelist);
+  LONG line_nr = 0;
+  LONG last_line;
+  LONG result = 0;
+  LONG cursor_width = data->CursorWidth == 6 ? TextLength(&data->tmprp, (char *)" ", 1) : data->CursorWidth;
+
+  /* Since this function will be only used in NoWrapMode and
+     in that mode line_nr's will always match the real lines
+     we can find the top (real) line just by traversing the list */
+
+  last_line = data->totallines - 1;
+
+  /* We found the top line displayed. Now we'll traverse until the
+     last displayed line meanwhile calculating their pixel lengths */
+  while(line != NULL && line_nr <= last_line)
+  {
+    result = MAX(result, TextLengthNew(&data->tmprp, line->line.Contents, line->line.Length - 1, data->TabSizePixels));
+    line = GetNextLine(line);
+    line_nr++;
+  }
+
+  return(result + cursor_width);
+}
+///
+/// ScrollIntoView()
+/* ***************************************************************** /
+/  Scrolls the gadget horizontally to make the cursor visible again. /
+/  Do not mistake this with ScrollIntoDisplay() function!            /
+/  (This function is supposed to be used only in NoWrapMode)         /
+/  ******************************************************************/
+void ScrollIntoView(struct InstData *data)
+{
+  struct line_node *line = data->actualline;
+  LONG cursor_width;
+  LONG xmin = 0;
+  LONG xmax;
+
+  if(isFlagClear(data->flags, FLG_HScroll))
+    return;
+
+  xmin  = TextLengthNew(&data->tmprp, line->line.Contents, data->CPos_X, data->TabSizePixels);
+  xmin += FlowSpace(data, line->line.Flow, line->line.Contents);
+
+  // calculate the cursor width
+  // if it is set to 6 then we should find out how the width of the current char is
+  if(data->CursorWidth == 6)
+    cursor_width = TextLength(&data->tmprp, line->line.Contents[data->CPos_X] < ' ' ? (char *)" " : (char *)&line->line.Contents[data->CPos_X], 1);
+  else
+    cursor_width = data->CursorWidth;
+
+  xmax = xmin + cursor_width;
+
+  if(xmin < data->xpos)
+  {
+    data->xpos = xmin;
+    DumpText(data, data->visual_y, 0, data->maxlines, FALSE);
+  }
+  else if(xmax > (data->xpos + _mwidth(data->object)))
+  {
+    data->xpos = xmax - _mwidth(data->object);
+    DumpText(data, data->visual_y, 0, data->maxlines, FALSE);
+  }
+}
+
+///
+/// ContainsMetaData()
+BOOL ContainsMetaData(struct InstData *data)
+{
+  struct marking newblock;
+  struct line_node *startline;
+  struct line_node *stopline;
+  BOOL hasMetaData = FALSE;
+
+  ENTER();
+
+  NiceBlock(&data->blockinfo, &newblock);
+  startline = newblock.startline;
+  stopline  = newblock.stopline;
+
+  if(startline->line.Colors != NULL ||
+     startline->line.Styles != NULL ||
+     startline->line.Flow != MUIV_TextEditor_Flow_Left)
+  {
+    hasMetaData = TRUE;
+  }
+
+  if(hasMetaData == FALSE && startline != stopline)
+  {
+    struct line_node *line = GetNextLine(startline);
+
+    while(line != stopline)
+    {
+      if(line->line.Colors != NULL ||
+         line->line.Styles != NULL ||
+         line->line.Flow != MUIV_TextEditor_Flow_Left)
+      {
+        hasMetaData = TRUE;
+        break;
+      }
+
+      line = GetNextLine(line);
+    }
+  }
+
+  RETURN(hasMetaData);
+  return hasMetaData;
+}
+
+///
+/// IsEmptyContents
+BOOL IsEmptyContents(struct InstData *data)
+{
+  BOOL empty;
+  struct line_node *first;
+
+  ENTER();
+
+  first = GetFirstLine(&data->linelist);
+  if(strcmp(first->line.Contents, "\n") != 0 || HasNextLine(first) == TRUE)
+    empty = FALSE;
+  else
+    empty = TRUE;
+
+  RETURN(empty);
+  return empty;
 }
 
 ///

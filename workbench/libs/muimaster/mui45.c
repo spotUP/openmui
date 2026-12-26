@@ -342,6 +342,8 @@ static IPTR string_gadget(struct MUI_StringData *data, IPTR *store)
     return TRUE;
 }
 
+static LONG Ml_LineOf(struct MUI_StringData *data, LONG pos);
+
 /* String's MUI 4/5 attributes (classes/string.c gives every Textinput
  * attribute that is not a String one by another name, MUIA_String_Integer64
  * and MUIA_Gadget_Gadget; the extension is made): the Textinput values that
@@ -444,7 +446,7 @@ IPTR zune_string_mui45(Object *obj, struct MUI_StringData *data, ULONG attr,
          * keeps the Textinput mark */
         Ti_FreezeMark(data);
         data->BufferPos = MIN((ULONG)value, data->NumChars);
-        data->msd_RedrawReason = MOVE_CURSOR;
+        data->msd_RedrawReason = NEW_CONTENTS;
         return 2;
 
     case MUIA_Textinput_MarkStart:
@@ -457,7 +459,7 @@ IPTR zune_string_mui45(Object *obj, struct MUI_StringData *data, ULONG attr,
         Ti_SetMark(data, attr == MUIA_Textinput_MarkEnd, (LONG)value);
         if (init)
             break;
-        data->msd_RedrawReason = MOVE_CURSOR;
+        data->msd_RedrawReason = NEW_CONTENTS;
         return 2;
 
     case MUIA_Textinput_Editable:
@@ -477,6 +479,60 @@ IPTR zune_string_mui45(Object *obj, struct MUI_StringData *data, ULONG attr,
         else if (init)
             _handle_bool_tag(data->msd_Flags, value,
                 MSDF_NOINPUT | MSDF_TINOINPUT);
+        break;
+
+    /* a Multiline String's view, for Textinputscroll.mcc's scrollers */
+    case MUIA_Textinput_TopLine:
+    case MUIA_Textinput_LeftOffset:
+        {
+            LONG *first = attr == MUIA_Textinput_TopLine ? &x->MlTopLine
+                : &x->MlLeftCol;
+
+            if (store)
+            {
+                *store = *first;
+                break;
+            }
+            if ((LONG)value < 0)
+                value = 0;
+            if (attr == MUIA_Textinput_TopLine)
+                value = MIN((LONG)value, Ml_LineOf(data, data->NumChars));
+            x->MlFree = TRUE;
+            if (*first == (LONG)value)
+                return TRUE;
+            *first = value;
+            data->msd_RedrawReason = NO_REASON;
+            return 2;
+        }
+
+    case MUIA_Textinput_Length:
+        if (!store)
+            return FALSE;
+        *store = data->NumChars;
+        break;
+
+    case MUIA_Textinput_Lines:
+        if (!store)
+            return FALSE;
+        *store = Ml_LineOf(data, data->NumChars) + 1;
+        break;
+
+    /* Textinput.mcc: room for value bytes (a program's own TRUE asks for
+     * one) */
+    case MUIA_Textinput_AutoExpand:
+        if (store)
+            *store = 0;
+        else if (value > data->BufferSize && !x->SecBuffer && !x->gadget)
+        {
+            STRPTR buf = AllocVec(value, MEMF_ANY);
+
+            if (!buf)
+                return FALSE;
+            CopyMem(data->Buffer, buf, data->NumChars + 1);
+            FreeVec(data->Buffer);
+            data->Buffer = buf;
+            data->BufferSize = value;
+        }
         break;
 
     case MUIA_Textinput_Multiline:
@@ -576,14 +632,14 @@ static void TextM(Object *obj, struct MUI_StringData *data,
     SetDrMd(rp, JAM1);
 }
 
-/* Scroll so that the cursor is visible */
-static void Ml_Scroll(Object *obj, struct MUI_StringData *data)
+/* Scroll so that the cursor, in the line line that starts at start, is
+ * visible */
+static void Ml_Scroll(Object *obj, struct MUI_StringData *data, LONG line,
+    LONG start)
 {
     struct MUI_StringExt *x = data->ext;
     struct RastPort *rp = _rp(obj);
-    LONG rows = Ml_Rows(obj), line = Ml_LineOf(data, data->BufferPos);
-    LONG start = Ml_LineStart(data, data->BufferPos);
-    LONG column = data->BufferPos - start, cell;
+    LONG rows = Ml_Rows(obj), column = data->BufferPos - start, cell;
     STRPTR text = STRING_VISUAL(data) + start;
 
     if (line < x->MlTopLine)
@@ -591,7 +647,6 @@ static void Ml_Scroll(Object *obj, struct MUI_StringData *data)
     else if (line >= x->MlTopLine + rows)
         x->MlTopLine = line - rows + 1;
 
-    SetFont(rp, _font(obj));
     cell = TextLength(rp, column < Ml_LineEnd(data, start) - start ?
         text + column : (STRPTR)" ", 1);
     if (column < x->MlLeftCol)
@@ -600,6 +655,192 @@ static void Ml_Scroll(Object *obj, struct MUI_StringData *data)
             text + x->MlLeftCol, column - x->MlLeftCol) + cell
         > _mwidth(obj))
         x->MlLeftCol++;
+}
+
+/* The cursor's line (its start in *start), counted from the line of the
+ * last draw when a key is all that happened since; *same then tells that
+ * nothing but its row and the cursor's old one can differ from what is
+ * shown (unless the text scrolls) */
+static LONG Ml_CursorLine(struct MUI_StringData *data, LONG *start,
+    BOOL *same)
+{
+    struct MUI_StringExt *x = data->ext;
+    ULONG reason = data->msd_RedrawReason;
+    LONG pos = data->BufferPos, old = x->MlDrawnPos, line = x->MlDrawnLine - 1;
+    LONG added = reason == DO_ADDCHAR ? 1 : reason == DO_BACKSPACE ? -1 : 0;
+
+    *start = Ml_LineStart(data, pos);
+    *same = FALSE;
+    if (line < 0 || !STRING_KEY_REASON(reason)
+        || (LONG)data->NumChars != x->MlDrawnChars + added
+        || (added && (pos != old + added || *start != x->MlDrawnStart)))
+        return Ml_LineOf(data, pos);
+    *same = TRUE;
+    if (!added)
+    {
+        for (; old < pos; old++)
+            if (data->Buffer[old] == '\n')
+                line++;
+        for (; old > pos; old--)
+            if (data->Buffer[old - 1] == '\n')
+                line--;
+    }
+    return line;
+}
+
+/* Letters, and the cursor on one, may reach a pixel or two out of their
+ * box: the frame's inner spacing at both sides is cleared too */
+static LONG Ml_LeftMargin(Object *obj)
+{
+    return _addleft(obj) >= 4 ? 2 : 0;
+}
+
+static LONG Ml_RightMargin(Object *obj)
+{
+    return _subwidth(obj) - _addleft(obj) >= 4 ? 2 : 0;
+}
+
+/* One row: the line at pos (its end returned), or, with first not -1, what
+ * is right of the character before first, on a cleared background */
+static LONG Ml_DrawRow(Object *obj, struct MUI_StringData *data, LONG row,
+    LONG pos, LONG first, ULONG what, ULONG textpen, LONG markstart,
+    LONG markstop)
+{
+    struct RastPort *rp = _rp(obj);
+    struct TextExtent te;
+    STRPTR text = STRING_VISUAL(data);
+    LONG ysize = _font(obj)->tf_YSize, top = _mtop(obj) + row * ysize;
+    LONG end = Ml_LineEnd(data, pos);
+    LONG from = MIN(pos + data->ext->MlLeftCol, end), x = _mleft(obj), count;
+    LONG shown = from;
+
+    if (first >= 0)
+    {
+        LONG left = x;
+
+        if (first - 1 > from)
+        {
+            /* the character before that is drawn over itself: it may
+             * reach into the cleared part */
+            if (first - 2 > from)
+            {
+                x += TextLength(rp, text + from, first - 2 - from);
+                from = first - 2;
+            }
+            left = x + TextLength(rp, text + from, first - 1 - from);
+        }
+        else
+            left -= Ml_LeftMargin(obj);
+        DoMethod(obj, MUIM_DrawBackground, left, top, _mright(obj) - left + 1
+            + Ml_RightMargin(obj), MIN(ysize, _mheight(obj)), left, top, 0);
+    }
+    top += rp->Font->tf_Baseline;
+    /* (TextFit, the slow one, only for a line that may not fit, and from
+     * the first character shown, for the same answer) */
+    count = end - from;
+    if (x + TextLength(rp, text + from, count) + 8 > _mright(obj))
+        count = MAX(0, shown - from + (LONG)TextFit(rp, text + shown,
+            end - shown, &te, NULL, 1, _mwidth(obj), ysize));
+    Move(rp, x, top);
+    if (what & ZUNE_SD_MARKED)
+        TextM(obj, data, text + from, count, markstart - from,
+            markstop - from);
+    else
+    {
+        SetABPenDrMd(rp, textpen, _pens(obj)[MPEN_BACKGROUND], JAM1);
+        Text(rp, text + from, count);
+        if ((data->msd_Flags & MSDF_ACTIVE)
+            && (LONG)data->BufferPos >= from
+            && (LONG)data->BufferPos <= end)
+        {
+            SetABPenDrMd(rp, STRING_CURSORTEXT(data),
+                data->pens[SP_CURSOR], JAM2);
+            Move(rp, x + TextLength(rp, text + from,
+                data->BufferPos - from), top);
+            Text(rp, (LONG)data->BufferPos < end ?
+                text + data->BufferPos : (STRPTR)" ", 1);
+            SetDrMd(rp, JAM1);
+        }
+    }
+    return end;
+}
+
+/* A Multiline String */
+static void Ml_Draw(Object *obj, struct MUI_StringData *data, ULONG what,
+    ULONG textpen, LONG markstart, LONG markstop)
+{
+    struct MUI_StringExt *x = data->ext;
+    LONG ysize = _font(obj)->tf_YSize, rows = Ml_Rows(obj), row, pos;
+    LONG line, start;
+    BOOL same;
+    APTR clip = (APTR)-1;       /* (NULL is a clip) */
+
+    SetFont(_rp(obj), _font(obj));
+    line = Ml_CursorLine(data, &start, &same);
+    /* a cursor that moved comes into view again after a scroll */
+    if (data->msd_RedrawReason > WENT_INACTIVE)
+        x->MlFree = FALSE;
+    if (!x->MlFree)
+        Ml_Scroll(obj, data, line, start);
+
+    if (same && (what & (ZUNE_SD_UPDATE | ZUNE_SD_MARKED)) == ZUNE_SD_UPDATE
+        && x->MlTopLine == x->MlDrawnTop && x->MlLeftCol == x->MlDrawnLeft)
+    {
+        pos = data->BufferPos;
+        if (start == x->MlDrawnStart)
+            pos = MIN(pos, x->MlDrawnPos);
+        else
+            Ml_DrawRow(obj, data, x->MlDrawnLine - 1 - x->MlTopLine,
+                x->MlDrawnStart, x->MlDrawnPos, what, textpen, 0, 0);
+        Ml_DrawRow(obj, data, line - x->MlTopLine, start, pos, what, textpen,
+            0, 0);
+    }
+    else
+    {
+        if (what & ZUNE_SD_UPDATE)
+        {
+            LONG left = _mleft(obj) - Ml_LeftMargin(obj);
+
+            DoMethod(obj, MUIM_DrawBackground, left, _mtop(obj),
+                _mright(obj) - left + 1 + Ml_RightMargin(obj), _mheight(obj),
+                left, _mtop(obj), 0);
+        }
+        if (x->MlFree)
+            pos = Ml_LinePos(data, x->MlTopLine);
+        else
+            for (pos = start, row = line; row > x->MlTopLine; row--)
+                pos = Ml_LineStart(data, pos - 1);
+        for (row = 0;; row++)
+        {
+            if (row == rows)
+            {
+                /* the upper part of a line that does not fit */
+                LONG rest = _mheight(obj) - rows * ysize;
+
+                if (rest <= 0)
+                    break;
+                clip = MUI_AddClipping(muiRenderInfo(obj), _mleft(obj),
+                    _mtop(obj) + rows * ysize, _mwidth(obj), rest);
+            }
+            pos = Ml_DrawRow(obj, data, row, pos, -1, what, textpen,
+                markstart, markstop) + 1;
+            if (row == rows || pos > (LONG)data->NumChars)
+                break;
+        }
+        if (clip != (APTR)-1)
+            MUI_RemoveClipping(muiRenderInfo(obj), clip);
+    }
+
+    /* A full draw may be clipped to a window's damage: only an update
+     * tells what is shown */
+    x->MlDrawnLine = (what & (ZUNE_SD_UPDATE | ZUNE_SD_MARKED))
+        == ZUNE_SD_UPDATE && (data->msd_Flags & MSDF_ACTIVE) && !x->MlFree
+        ? line + 1 : 0;
+    x->MlDrawnStart = start;
+    x->MlDrawnPos = data->BufferPos;
+    x->MlDrawnChars = data->NumChars;
+    x->MlDrawnTop = x->MlTopLine;
+    x->MlDrawnLeft = x->MlLeftCol;
 }
 
 /* String's MUIM_Draw for a placeholder (an empty inactive String with
@@ -611,8 +852,6 @@ void zune_string_draw45(Object *obj, struct MUI_StringData *data,
 {
     struct RastPort *rp = _rp(obj);
     struct TextExtent te;
-    LONG ysize = _font(obj)->tf_YSize, rows, row, pos;
-    STRPTR text = STRING_VISUAL(data);
 
     if (what & ZUNE_SD_GADGET)
     {
@@ -657,45 +896,7 @@ void zune_string_draw45(Object *obj, struct MUI_StringData *data,
         return;
     }
 
-    Ml_Scroll(obj, data);
-    if (what & ZUNE_SD_UPDATE)
-        DoMethod(obj, MUIM_DrawBackground, _mleft(obj), _mtop(obj),
-            _mwidth(obj), _mheight(obj), _mleft(obj), _mtop(obj), 0);
-    rows = Ml_Rows(obj);
-    pos = Ml_LinePos(data, data->ext->MlTopLine);
-    for (row = 0; row < rows; row++)
-    {
-        LONG end = Ml_LineEnd(data, pos);
-        LONG from = MIN(pos + data->ext->MlLeftCol, end), count;
-        WORD top = _mtop(obj) + row * ysize + rp->Font->tf_Baseline;
-
-        count = TextFit(rp, text + from, end - from, &te, NULL, 1,
-            _mwidth(obj), ysize);
-        Move(rp, _mleft(obj), top);
-        if (what & ZUNE_SD_MARKED)
-            TextM(obj, data, text + from, count, markstart - from,
-                markstop - from);
-        else
-        {
-            SetABPenDrMd(rp, textpen, _pens(obj)[MPEN_BACKGROUND], JAM1);
-            Text(rp, text + from, count);
-            if ((data->msd_Flags & MSDF_ACTIVE)
-                && (LONG)data->BufferPos >= from
-                && (LONG)data->BufferPos <= end)
-            {
-                SetABPenDrMd(rp, data->pens[SP_ACTIVE],
-                    data->pens[SP_CURSOR], JAM2);
-                Move(rp, _mleft(obj) + TextLength(rp, text + from,
-                    data->BufferPos - from), top);
-                Text(rp, (LONG)data->BufferPos < end ?
-                    text + data->BufferPos : (STRPTR)" ", 1);
-                SetDrMd(rp, JAM1);
-            }
-        }
-        if (end >= (LONG)data->NumChars)
-            break;
-        pos = end + 1;
-    }
+    Ml_Draw(obj, data, what, textpen, markstart, markstop);
 }
 
 /* A Multiline String's buffer position at a point; outside the rows it is

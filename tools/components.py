@@ -31,19 +31,19 @@ PLUGINS = {
 }
 IMAGE_CLASSES = ('Rawimage.mcc', 'Pixmap.mui', 'Listtree.mcc', 'Listtree.mcp', 'Busy.mcc', 'Busy.mcp',
                  'Calltips.mcc', 'Textinput.mcc', 'Textinputscroll.mcc', 'Aboutbox.mcc', 'AboutWindow.mcc', 'Calendar.mcc',
-                 'Clock.mcc', 'Flexgroup.mcc', 'Graph.mcc', 'Hyperlink.mcc', 'IconImage.mcc',
-                 'Lamp.mcc', 'LoginWindow.mcc', 'PrefsEditor.mcc', 'PrefsWindow.mcc',
-                 'QRCode.mcc', 'SystemPrefsWindow.mcc')
+                 'Clock.mcc', 'Flexgroup.mcc', 'Hyperlink.mcc', 'IconImage.mcc',
+                 'Lamp.mcc', 'PrefsWindow.mcc', 'QRCode.mcc')
 CLASS_FILES = (*PLUGINS.values(), *IMAGE_CLASSES)
-# OpenMUI Extras, a package of its own with its own installer (release.py
-# extras(), dist/Install-Extras): what OpenMUI itself does not need. Staged
-# by sdk() into Extras/ of the build, laid out as in the package.
-# - Spot's UP-MCC 5.2.0 (MIT; github.com/spotUP/up-mcc), eleven of its
-#   classes (vendor/upmcc, ORIGIN), in its two builds: the one for the
-#   68000 into 68000/Libs, the one for the 68020 into 68020/Libs (classes
-#   in Libs/MUI, up-mcc.library in Libs; the installer picks one by the
-#   processor), the Inter font into Fonts, its themes into Themes/UP-MCC, its
-#   documents into Docs/UP-MCC and its headers into SDK/include.
+# The installer's options UP-MCC and the Up Rough themes (dist/Install, own
+# record SYS:OpenMUI/Extras): what OpenMUI itself does not need. Staged by
+# sdk() into Extras/ of the build, laid out as in the package's Extras drawer
+# (release.py).
+# - Spot's UP-MCC 5.3.0 (MIT; github.com/spotUP/up-mcc), eleven of its
+#   classes (vendor/upmcc, ORIGIN) in its two builds, for the 68000 into
+#   68000/Libs and for the 68020 into 68020/Libs (classes in Libs/MUI,
+#   up-mcc.library in Libs; the installer picks one by the processor), the
+#   Inter font into Fonts, its themes into Themes/UP-MCC, its documents into
+#   Docs/UP-MCC and its headers into SDK/include.
 # - Themes for the preferences program's Theme cycle (workbench/prefs/Zune/
 #   themes.h; the cycle itself is OpenMUI's): Up Rough Dark and Light
 #   (and their Lowres variants),
@@ -54,13 +54,14 @@ UPMCC = ROOT / 'vendor/upmcc'
 UPMCC_CLASSES = ('UP-Balance.mcc', 'UP-Button.mcc', 'UP-Cycle.mcc', 'UP-Field.mcc',
                  'UP-List.mcc', 'UP-Panel.mcc', 'UP-Progress.mcc', 'UP-Scroller.mcc',
                  'UP-Slider.mcc', 'UP-Tabs.mcc', 'UP-Text.mcc', 'UP-MCC.mcp')
-# its build per processor: (drawer in the Extras package, drawer in vendor/upmcc)
-UPMCC_BUILDS = (('68000', '000'), ('68020', '020'))
+# its build per processor: (Libs in the Extras package, Libs in vendor/upmcc)
+UPMCC_BUILDS = (('68000/Libs/', '000/Libs/'), ('68020/Libs/', '020/Libs/'))
+UPMCC_LIBS = tuple(libs for libs, _ in UPMCC_BUILDS)
 # (path in the Extras package, its source in vendor/upmcc)
-UPMCC_FILES = (*((f'{cpu}/Libs/MUI/{n}', f'{drawer}/Libs/mui/{n}')
-                 for cpu, drawer in UPMCC_BUILDS for n in UPMCC_CLASSES),
-               *((f'{cpu}/Libs/up-mcc.library', f'{drawer}/Libs/up-mcc.library')
-                 for cpu, drawer in UPMCC_BUILDS),
+UPMCC_FILES = (*((libs + 'MUI/' + n, source + 'mui/' + n)
+                 for libs, source in UPMCC_BUILDS for n in UPMCC_CLASSES),
+               *((libs + 'up-mcc.library', source + 'up-mcc.library')
+                 for libs, source in UPMCC_BUILDS),
                ('Fonts/Inter-Regular.ttf', 'Fonts/Inter-Regular.ttf'),
                ('Themes/UP-MCC/Dark.theme', 'Themes/Dark.theme'),
                ('Themes/UP-MCC/Light.theme', 'Themes/Light.theme'))
@@ -90,7 +91,6 @@ def catalog_jobs(build):
         ('workbench/libs/muimaster/catalogs', 'muimaster', 'System/Libs/muimaster.catalog'),
         ('workbench/classes/zune/prefswindow/catalogs', 'prefswindow', 'System/Classes/OpenMUI/PrefsWindow.catalog'),
         ('workbench/classes/zune/aboutwindow/catalogs', 'aboutwindow', 'System/Classes/OpenMUI/AboutWindow.catalog'),
-        ('workbench/classes/zune/systemprefswindow/catalogs', 'systemprefswindow', 'System/Classes/OpenMUI/SystemPrefsWindow.catalog'),
     ]:
         catalog_dir = ROOT / path
         for source in sorted(catalog_dir.glob('*.ct')):
@@ -193,9 +193,8 @@ def sdk(build):
     for path in ('calltips/Calltips_mcc.h', 'aboutbox/Aboutbox_mcc.h', 'lamp/Lamp_mcc.h',
                  'hyperlink/Hyperlink_mcc.h'):
         copy(CLASSES / path, build / 'SDK/include/mui' / Path(path).name)
-    for name in ('aboutwindow', 'calendar', 'clock', 'flexgroup', 'graph', 'iconimage',
-                 'loginwindow', 'prefseditor', 'prefswindow', 'qrcode',
-                 'systemprefswindow'):
+    for name in ('aboutwindow', 'calendar', 'clock', 'flexgroup', 'iconimage',
+                 'prefswindow', 'qrcode'):
         copy(CLASSES / name / (name + '.h'), build / 'SDK/include/zune' / (name + '.h'))
     copy(CLASSES / 'rawimage/MCC_Rawimage.doc', build / 'Docs/Rawimage/MCC_Rawimage.doc')
     for name in ('MCC_QRCode.doc', 'LICENSE.Nayuki.txt'):
@@ -216,7 +215,8 @@ def sdk(build):
     docs(build)
     copy(ROOT / 'tests/native/thebar_demo.c', build / 'SDK/examples/TheBarDemo.c')
     for source in (master / 'tutorial/examples').glob('*'):
-        if source.suffix in ('.c', '.h'):
+        # (PanelGroup.c: AROS's class, which OpenMUI does not have)
+        if source.suffix in ('.c', '.h') and source.name != 'PanelGroup.c':
             copy(source, build / 'SDK/examples' / source.name)
 
 

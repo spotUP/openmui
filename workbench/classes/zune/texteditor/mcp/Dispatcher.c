@@ -2,7 +2,7 @@
 
  TextEditor.mcc - Textediting MUI Custom Class
  Copyright (C) 1997-2000 Allan Odgaard
- Copyright (C) 2005-2014 TextEditor.mcc Open Source Team
+ Copyright (C) 2005-2021 TextEditor.mcc Open Source Team
 
  This library is free software; you can redistribute it and/or
  modify it under the terms of the GNU Lesser General Public
@@ -63,7 +63,7 @@ DISPATCHER(Text_Dispatcher)
     }
     break;
   }
-  
+
   return(DoSuperMethodA(cl, obj, msg));
 }
 
@@ -116,6 +116,14 @@ BOOL CreateSubClasses(void)
     {
       if((text_mcc = MUI_CreateCustomClass(NULL, "Text.mui", NULL, 0, ENTRY(Text_Dispatcher))))
       {
+        if(LIB_VERSION_IS_AT_LEAST(MUIMasterBase, 20, 0))
+        {
+          // set up unique names for our custom classes
+          widthslider_mcc->mcc_Class->cl_ID = (ClassID)MUIC_TextEditor_mcp "/widthslider";
+          speedslider_mcc->mcc_Class->cl_ID = (ClassID)MUIC_TextEditor_mcp "/speedslider";
+          text_mcc->mcc_Class->cl_ID = (ClassID)MUIC_TextEditor_mcp "/text";
+        }
+
         return TRUE;
       }
     }
@@ -144,4 +152,3 @@ void DeleteSubClasses(void)
     widthslider_mcc = NULL;
   }
 }
-

@@ -242,6 +242,7 @@ struct MUI_ListData
 #define LIST_QUIET         (1<<5)
 #define LIST_CHANGED    (1<<6)
 #define LIST_HORIZCHECK (1<<7)  /* check the horizontal scroller when quiet ends */
+#define LIST_ACTIVEFIRST (1<<9) /* made with MUIA_List_Active and no entries */
 #define LIST_DIMSVALID  (1<<8)  /* CalcWidths' results still hold (List_Dispatcher) */
 
 

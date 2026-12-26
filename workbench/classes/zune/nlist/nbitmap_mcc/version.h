@@ -29,7 +29,7 @@
 
 // for setting all necessary version information
 #define LIB_VERSION    15
-#define LIB_REVISION   23
+#define LIB_REVISION   32
 #define LIB_DATE       "05.04.2014"
 #define LIB_COPYRIGHT  "Copyright (C) 2007-2013 NList Open Source Team"
 

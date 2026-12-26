@@ -132,6 +132,13 @@ struct MUIMasterBase_intern
     APTR                        IdPrograms;   /* parsed per-program list */
     UBYTE                       IdGlobal;     /* ZUNE_ID_* or 0: automatic */
     UBYTE                       IdLoader;     /* ZUNE_ID_* or 0 */
+    /* counts the settings loads (a program's start, a change): pictures
+     * not found before one are looked for again, and a kept brush's file
+     * is compared with the one it was read from (datatypescache.c) */
+    UBYTE                       CfgLoads;
+    /* the picture module keeps brushes no window shows (datatypescache.c);
+     * the last close of the library frees them */
+    UBYTE                       PicturesKept;
     struct ZuneOpener {
         struct Task *task;
         APTR splower;   /* another task at the same address: not this */
@@ -155,6 +162,7 @@ void zune_vector_free_templates(void); /* imspec_vector.c, at expunge */
 void zune_cfg_global_free(void);       /* classes/configdata.c, before the classes go */
 void zune_keycache_free(void);         /* classes/configdata.c, at expunge */
 void zune_title_gadgets_free(void);    /* classes/window.c, at expunge */
+void dt_free_kept(void);               /* the picture module (modules.c), at the last close */
 #define MUIMB(b)	((struct MUIMasterBase_intern *)b)
 
 /* The stages in which MUI 3.8 sets a window larger than the screen up
@@ -179,6 +187,7 @@ extern struct Library *MUIMasterBase;
  * application object was made with, or, with no object at hand, the one
  * of the calling task. MUI 3.9+ behaviour only when it is not MUI 3.8. */
 UBYTE zune_task_identity(void);
+struct Library *zune_identity_library(void);
 #define ZUNE_MUI38() (zune_task_identity() == ZUNE_ID_MUI38)
 #define ZUNE_APP_MUI38(obj) \
     (MGI_IDENTITY(muiGlobalInfo(obj)) == ZUNE_ID_MUI38)

@@ -74,6 +74,38 @@ struct MUI_MenuitemData
 #define MENU_FAMILY_LIST(cl, obj) \
     ((struct MinList *)INST_DATA((cl)->cl_Super, (obj)))
 
+/* The class of obj that is Menustrip, Menu or Menuitem (obj may be of a
+ * subclass), or NULL for another object. Its data is then INST_DATA(c,
+ * obj) and its children MENU_FAMILY_LIST(c, obj): building a window's
+ * menus asked every item for eight attributes with GetAttr, each a trip
+ * through intuition and the classes (438 per opening of opbench's window;
+ * MUI 3.8: 3), and so skips a subclass's own OM_GET as MUI 3.8 does. */
+extern const struct __MUIBuiltinClass _MUI_Menuitem_desc, _MUI_Menu_desc,
+    _MUI_Menustrip_desc;
+static __attribute__((noinline)) struct IClass *menu_class_of(Object *obj)
+{
+    struct IClass *c;
+
+    for (c = OCLASS(obj); c; c = c->cl_Super)
+        if (c->cl_ID == _MUI_Menuitem_desc.name
+            || c->cl_ID == _MUI_Menu_desc.name
+            || c->cl_ID == _MUI_Menustrip_desc.name)
+            break;
+    return c;
+}
+#define MENU_DATA(c, obj) ((struct MUI_MenuitemData *)INST_DATA((c), (obj)))
+
+/* obj's children: a menu object's own list, another Family's by asking */
+static struct MinList *menu_children(Object *obj, struct IClass *c)
+{
+    struct MinList *children = NULL;
+
+    if (c)
+        return MENU_FAMILY_LIST(c, obj);
+    get(obj, MUIA_Family_List, &children);
+    return children;
+}
+
 static void Menuitem_Changed(Object *obj)
 {
     Object *parent = obj;
@@ -177,12 +209,12 @@ fail:
 
 static BOOL Menuitem_Changing(Object *obj)
 {
-    struct MinList *children = NULL;
+    struct IClass *c = menu_class_of(obj);
+    struct MinList *children;
     Object *state, *child;
-    IPTR depth = 0;
-    get(obj, MUIA_Menuitem_ChangeDepth, &depth);
-    if (depth) return TRUE;
-    get(obj, MUIA_Family_List, &children);
+
+    if (c && MENU_DATA(c, obj)->change_depth) return TRUE;
+    children = menu_children(obj, c);
     state = children ? (Object *)children->mlh_Head : NULL;
     while (state && (child = NextObject(&state)))
         if (Menuitem_Changing(child)) return TRUE;
@@ -648,10 +680,9 @@ static int Menuitem_GetTotalChildren(Object *obj)
 {
     Object *cstate;
     Object *child;
-    struct MinList *ChildList = NULL;
+    struct MinList *ChildList = menu_children(obj, menu_class_of(obj));
     int num = 0;
 
-    get(obj, MUIA_Family_List, &ChildList);
     cstate = (Object *) ChildList->mlh_Head;
     while ((child = NextObject(&cstate)))
     {
@@ -671,21 +702,15 @@ static int Menuitem_GetTotalChildren(Object *obj)
 #define MENU_IN_SENSITIVE 2
 static __attribute__((noinline)) ULONG menu_inherited(Object *obj)
 {
-    IPTR enabled = TRUE, sensitive = FALSE;
+    struct IClass *c = menu_class_of(obj);
     ULONG r;
 
-    get(obj, MUIA_Menustrip_Enabled, &enabled);
-    r = enabled ? 0 : MENU_IN_DISABLED;
-    while (obj)
-    {
-        Object *parent = NULL;
-
-        get(obj, MUIA_Menustrip_CaseSensitive, &sensitive);
-        if (sensitive)
+    r = !c || (MENU_DATA(c, obj)->flags & MENUF_ENABLED)
+        ? 0 : MENU_IN_DISABLED;
+    for (; obj; obj = muiNotifyData(obj)->mnd_ParentObject)
+        if ((c = menu_class_of(obj))
+            && (MENU_DATA(c, obj)->flags & MENUF_CASESENSITIVE))
             return r | MENU_IN_SENSITIVE;
-        get(obj, MUIA_Parent, &parent);
-        obj = parent;
-    }
     return r;
 }
 
@@ -700,7 +725,7 @@ static int Menuitem_FillNewMenu(Object *obj, struct NewMenu *menu,
 {
     Object *cstate;
     Object *child;
-    struct MinList *ChildList = NULL;
+    struct MinList *ChildList;
     int num = 0;
     ULONG inherit;
 
@@ -708,46 +733,48 @@ static int Menuitem_FillNewMenu(Object *obj, struct NewMenu *menu,
         return 0;
     inherit = menu_inherited(obj);
 
-    get(obj, MUIA_Family_List, &ChildList);
+    ChildList = menu_children(obj, menu_class_of(obj));
     cstate = (Object *) ChildList->mlh_Head;
     while ((child = NextObject(&cstate)))
     {
+        /* an object that is no menu object has nothing (as when it was
+         * asked and did not answer): no label, disabled */
+        struct IClass *c = menu_class_of(child);
+        ULONG flags = 0;
+        BOOL enabled;
         int entries;
-        IPTR checkit = 0, checked = 0, toggle = 0, enabled = 0, cmdstring = 0, exclude = 0;
 
-        get(child, MUIA_Menuitem_Title, &menu->nm_Label);
-        get(child, MUIA_Menuitem_Shortcut, &menu->nm_CommKey);
+        if (c)
+        {
+            const struct MUI_MenuitemData *d = MENU_DATA(c, child);
+
+            flags = d->flags;
+            menu->nm_Label = d->title;
+            menu->nm_CommKey = d->shortcut;
+            menu->nm_MutualExclude = d->exclude;
+        }
         if (menu->nm_CommKey == (STRPTR)MUIV_Menuitem_Shortcut_Check)
         {
             menu->nm_CommKey = menu->nm_Label;
             if (menu->nm_Label && menu->nm_Label != NM_BARLABEL)
                 menu->nm_Label += 2;
         }
-        get(child, MUIA_Menuitem_Checkit, &checkit);
-        get(child, MUIA_Menuitem_Checked, &checked);
-        get(child, MUIA_Menuitem_Toggle, &toggle);
-        get(child, MUIA_Menuitem_Enabled, &enabled);
-        if (inherit & MENU_IN_DISABLED)
-            enabled = FALSE;
-        get(child, MUIA_Menuitem_CommandString, &cmdstring);
-        if (checkit)
+        enabled = (flags & MENUF_ENABLED) && !(inherit & MENU_IN_DISABLED);
+        if (flags & MENUF_CHECKIT)
             menu->nm_Flags |= CHECKIT;
-        if (checked)
+        if (flags & MENUF_CHECKED)
             menu->nm_Flags |= CHECKED;
-        if (toggle)
+        if (flags & MENUF_TOGGLE)
             menu->nm_Flags |= MENUTOGGLE;
-        if (cmdstring || (inherit & MENU_IN_SENSITIVE))
+        if ((flags & MENUF_COMMANDSTRING) || (inherit & MENU_IN_SENSITIVE))
             menu->nm_Flags |= COMMSEQ;
-        get(child, MUIA_Menuitem_Exclude, &exclude);
-        menu->nm_MutualExclude = exclude;
 
         if (depth == 0)
         {
-            SIPTR type = 0;
-            struct MinList *kids = NULL;
-
-            get(child, MUIA_Menuitem_Type, &type);
-            get(child, MUIA_Family_List, &kids);
+            /* (an object that is no menu object had no type: a title) */
+            SIPTR type = c && !(flags & (MENUF_MENUSTRIP | MENUF_MENU))
+                ? MUIV_Menuitem_Type_Menuitem : 0;
+            struct MinList *kids = menu_children(child, c);
 
             /* A Menuitem directly in the strip is a menu when it has items
              * of its own, or comes first: MUI 3.8 makes every object of

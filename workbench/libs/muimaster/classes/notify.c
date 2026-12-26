@@ -503,9 +503,20 @@ IPTR Notify__OM_NEW(struct IClass *cl, Object *obj, struct opSet *msg)
     struct TagItem *tags = msg->ops_AttrList;
     struct TagItem *tag;
 
-    obj = (Object *) DoSuperMethodA(cl, obj, (Msg) msg);
-    if (!obj)
-        return FALSE;
+    /* rootclass's part made here, from the library's pool (support.c):
+     * obj is the true class until rootclass; the instance cleared and the
+     * class's object count kept, as rootclass does */
+    {
+        struct IClass *tc = (struct IClass *)obj;
+        struct _Object *o = zune_mem_alloc(tc->cl_InstOffset
+            + tc->cl_InstSize + sizeof(struct _Object));
+
+        if (!o)
+            return FALSE;
+        o->o_Class = tc;
+        tc->cl_ObjectCount++;
+        obj = BASEOBJECT(o);
+    }
 
     data = INST_DATA(cl, obj);
 
@@ -571,7 +582,15 @@ IPTR Notify__OM_DISPOSE(struct IClass *cl, Object *obj, Msg msg)
             zune_mem_free(list, sizeof(struct NotifyList));
         data->mnd_NotifyList = NULL;
     }
-    return DoSuperMethodA(cl, obj, msg);
+    /* rootclass's part: OM_NEW made the object */
+    {
+        struct IClass *tc = OCLASS(obj);
+
+        tc->cl_ObjectCount--;
+        zune_mem_free(_OBJECT(obj), tc->cl_InstOffset + tc->cl_InstSize
+            + sizeof(struct _Object));
+    }
+    return TRUE;
 }
 
 /* Match one tag against a live registered node and synchronously deliver
@@ -663,7 +682,12 @@ static void check_notify(NNode nnode, Object *obj, struct TagItem *tag)
             destobj = obj;
             break;
         case MUIV_Notify_Parent:
+        case MUIV_Notify_ParentParent:
+        case MUIV_Notify_ParentParentParent:
             destobj = _parent(obj);
+            for (i = (LONG)nnode->nn_DestObj - MUIV_Notify_Parent;
+                i && destobj; i--)
+                destobj = _parent(destobj);
             break;
         case MUIV_Notify_Window:
             /* Notify also has non-Area subclasses: do not read Area data. */
@@ -875,18 +899,19 @@ IPTR Notify__OM_GET(struct IClass *cl, Object *obj, struct opGet *msg)
         STORE = (IPTR) data->mnd_ParentObject;
         return TRUE;
 
-    case MUIA_Revision:
-        lib = ClassLibrary(obj);
-        STORE = lib ? lib->lib_Revision : ZUNE68_BUILTIN_REVISION;
-        return TRUE;
 
     case MUIA_UserData:
         STORE = data->mnd_UserData;
         return TRUE;
 
+    /* a built-in class: the version of the MUI this program gets */
     case MUIA_Version:
+    case MUIA_Revision:
         lib = ClassLibrary(obj);
-        STORE = lib ? lib->lib_Version : ZUNE68_BUILTIN_VERSION;
+        if (!lib)
+            lib = zune_identity_library();
+        STORE = msg->opg_AttrID == MUIA_Version ? lib->lib_Version
+            : lib->lib_Revision;
         return TRUE;
     }
 

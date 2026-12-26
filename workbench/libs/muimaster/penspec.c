@@ -232,6 +232,8 @@ BOOL zune_penspec_setup(struct MUI_PenSpec_intern *psi,
         break;
 
     case PST_SYS:
+        if ((ULONG)psi->p_sys >= mri->mri_DrawInfo->dri_NumPens)
+            return FALSE;
         psi->p_pen = mri->mri_DrawInfo->dri_Pens[psi->p_sys];
         break;
 

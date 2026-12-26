@@ -250,7 +250,6 @@ static __attribute__((noinline)) BOOL redraw_outside_clip(Object *obj)
 
     if (((struct __dummyAreaData__ *)(obj))->mad.mad_Flags & MADF_INVIRTUALGROUP)
     {
-        Object *wnd = NULL;
         Object *parent;
         struct Rectangle bounds;
         BOOL have_bounds = FALSE;
@@ -258,12 +257,10 @@ static __attribute__((noinline)) BOOL redraw_outside_clip(Object *obj)
         if (redraw_outside_clip(obj))
             return;
 
-        get(obj, MUIA_WindowObject, &wnd);
         parent = obj;
-        while (get(parent, MUIA_Parent, &parent))
+        while ((parent = _parent(parent)) && parent != _win(obj))
         {
             struct Rectangle rect;
-            if (!parent || parent == wnd) break;
             if (!(_flags(parent) & MADF_ISVIRTUALGROUP)) continue;
 
             rect.MinX = _mleft(parent);

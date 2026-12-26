@@ -2,7 +2,7 @@
 
  NListtree.mcc - New Listtree MUI Custom Class
  Copyright (C) 1999-2001 by Carsten Scholling
- Copyright (C) 2001-2014 NList Open Source Team
+ Copyright (C) 2001-2021 NList Open Source Team
 
  This library is free software; you can redistribute it and/or
  modify it under the terms of the GNU Lesser General Public
@@ -131,10 +131,16 @@
 #include <proto/graphics.h>
 #include <proto/utility.h>
 #include <proto/exec.h>
+#include <proto/locale.h>
+
+// the menu's texts, with their numbers in the catalog
+#define MENUTEXTS_CATALOG "NListtree_mcp.catalog"
+#include "menutexts.h"
 
 #include "private.h"
 
 #include "NListtree.h"
+#include "QuickSort.h"
 #include "version.h"
 #include "muiextra.h"
 
@@ -142,21 +148,12 @@
 
 /*********************************************************************************************/
 
-// stack definition (where is this used!?)
-LONG __stack = 16384;
-
 /*
 **  Small helpful macros...
 */
 #define DIFF(a,b)       (MAX((a),(b))-MIN((a),(b)))
 #define CLN(x)          ((struct MUI_NListtree_ListNode *)(x))
 #define CTN(x)          ((struct MUI_NListtree_TreeNode *)(x))
-
-/*
-**  Type definition for compare function.
-*/
-
-void qsort2(struct MUI_NListtree_TreeNode **table, ULONG entries, struct NListtree_Data *data);
 
 /*
 **  Some prototypes.
@@ -182,14 +179,15 @@ static Object * VARARGS68K DoSuperNew(struct IClass *cl, Object *obj, ...)
 {
   Object *rc;
   VA_LIST args;
-
-  ENTER();
+  struct opSet msg;
 
   VA_START(args, obj);
-  rc = (Object *)DoSuperMethod(cl, obj, OM_NEW, VA_ARG(args, ULONG), NULL);
+  msg.MethodID = OM_NEW;
+  msg.ops_AttrList = VA_ARG(args, struct TagItem *);
+  msg.ops_GInfo = NULL;
+  rc = (Object *)DoSuperMethodA(cl, obj, (Msg)&msg);
   VA_END(args);
 
-  RETURN(rc);
   return rc;
 }
 #endif // __AROS__
@@ -643,31 +641,33 @@ DISPATCHER(TreeImage_Dispatcher)
 */
 DISPATCHER(NodeImage_Dispatcher)
 {
-  if ( msg->MethodID == MUIM_Show )
+  IPTR rc = DoSuperMethodA(cl, obj, msg);
+
+  if(msg->MethodID == MUIM_AskMinMax)
   {
     struct  MyImage *im;
     UWORD w, h;
 
-    im = (struct MyImage *)xget( obj, MUIA_UserData );
+    im = (struct MyImage *)xget(obj, MUIA_UserData);
 
     w = _defwidth( obj );
     h = _defheight( obj );
 
-    if ( im->nltdata->MaxImageWidth < w )
+    if(im->nltdata->MaxImageWidth < w)
       im->nltdata->MaxImageWidth = w;
 
-    if ( im->nltdata->MaxImageHeight < h )
+    if(im->nltdata->MaxImageHeight < h)
     {
       im->nltdata->MaxImageHeight = h;
 
-      if ( xget( obj, MUIA_NList_LineHeight ) < h )
-        nnset( im->nltdata->Obj, MUIA_NList_MinLineHeight, h );
+      if(xget(obj, MUIA_NList_LineHeight) < h)
+        nnset(im->nltdata->Obj, MUIA_NList_MinLineHeight, h);
     }
 
     D(DBF_IMAGES, "=====> DefWidth: %ld, DefHeight: %ld, MaxWidth: %ld", w, h, im->nltdata->MaxImageWidth);
   }
 
-  return( DoSuperMethodA( cl, obj, (Msg)msg) );
+  return rc;
 }
 
 /*****************************************************************************\
@@ -780,9 +780,9 @@ INLINE ULONG MyCallHookA(struct Hook *hook, struct NListtree_Data *data, struct 
 }
 #endif
 
-#ifdef __AROS__
+#if defined(__AROS__) || defined(__MORPHOS__)
 #define MyCallHook(hook, data, ...) \
- ({ IPTR __args[] = { AROS_PP_VARIADIC_CAST2IPTR(__VA_ARGS__) }; \
+ ({ IPTR __args[] = { SDI_VACAST(__VA_ARGS__) }; \
     CallHookPkt(hook, data->Obj, __args); })
 #else
 static IPTR STDARGS VARARGS68K MyCallHook(struct Hook *hook, struct NListtree_Data *data, ...)
@@ -1939,7 +1939,7 @@ VOID OpenTreeNode( struct NListtree_Data *data, struct MUI_NListtree_TreeNode *t
       {
         i = MUIV_NList_Insert_Bottom;
 
-        DoMethod( data->Obj, MUIM_NList_Clear, 0 );
+        DoMethod(data->Obj, MUIM_NList_Clear);
 
         CLEAR_FLAG(tn->tn_IFlags, TNIF_VISIBLE);
         InsertTreeVisible( data, CTN( &data->RootList ), &i );
@@ -2004,7 +2004,7 @@ VOID OpenTreeNodeListExpand( struct NListtree_Data *data, struct MUI_NListtree_L
   {
     i = MUIV_NList_Insert_Bottom;
 
-    DoMethod( data->Obj, MUIM_NList_Clear, 0 );
+    DoMethod(data->Obj, MUIM_NList_Clear);
 
     ExpandTree( data, CTN( ln ) );
     InsertTreeVisible( data, CTN( ln ), &i );
@@ -2014,7 +2014,7 @@ VOID OpenTreeNodeListExpand( struct NListtree_Data *data, struct MUI_NListtree_L
   {
     i = MUIV_NList_Insert_Bottom;
 
-    DoMethod( data->Obj, MUIM_NList_Clear, 0 );
+    DoMethod(data->Obj, MUIM_NList_Clear);
 
     ExpandTree( data, CTN( ln ) );
     InsertTreeVisible( data, CTN( &data->RootList ), &i );
@@ -2094,7 +2094,7 @@ VOID CloseTreeNode( struct NListtree_Data *data, struct MUI_NListtree_TreeNode *
     {
       i = MUIV_NList_Insert_Bottom;
 
-      DoMethod( data->Obj, MUIM_NList_Clear, 0 );
+      DoMethod(data->Obj, MUIM_NList_Clear);
 
       CLEAR_FLAG(tn->tn_IFlags, TNIF_VISIBLE);
       InsertTreeVisible( data, CTN( &data->RootList ), &i );
@@ -2152,7 +2152,7 @@ VOID CloseTreeNodeListCollapse( struct NListtree_Data *data, struct MUI_NListtre
   {
     i = MUIV_NList_Insert_Bottom;
 
-    DoMethod( data->Obj, MUIM_NList_Clear, 0 );
+    DoMethod(data->Obj, MUIM_NList_Clear);
 
     CollapseTree( data, CTN( ln ), TRUE );
     InsertTreeVisible( data, CTN( ln ), &i );
@@ -2162,7 +2162,7 @@ VOID CloseTreeNodeListCollapse( struct NListtree_Data *data, struct MUI_NListtre
   {
     i = MUIV_NList_Insert_Bottom;
 
-    DoMethod( data->Obj, MUIM_NList_Clear, 0 );
+    DoMethod(data->Obj, MUIM_NList_Clear);
 
     CollapseTree( data, CTN( ln ), TRUE );
     InsertTreeVisible( data, CTN( &data->RootList ), &i );
@@ -2802,7 +2802,8 @@ static void InsertTreeImages( struct NListtree_Data *data, struct MUI_NListtree_
 
       if ( otn->tn_Space > 0 )
       {
-        snprintf(tmp, sizeof(tmp), "\033O[%p;%x;%d,%d]", (APTR)data->Image[IMAGE_Tree].ListImage, (unsigned int)MUIA_TI_Spec, (int)SPEC_Space, (int)otn->tn_Space);
+        char tmp[64];
+        snprintf(tmp, sizeof(tmp), "\033O[%lx;%x;%d,%d]", (unsigned long)data->Image[IMAGE_Tree].ListImage, (unsigned int)MUIA_TI_Spec, (int)SPEC_Space, (int)otn->tn_Space);
         strlcat(data->buf, tmp, DATA_BUF_SIZE);
 
         otn->tn_ImagePos += otn->tn_Space;
@@ -2818,19 +2819,22 @@ static void InsertTreeImages( struct NListtree_Data *data, struct MUI_NListtree_
         */
         if(isFlagSet(data->Flags, NLTF_NO_ROOT_TREE) && gp->tn_Parent == NULL)
         {
-          snprintf(tmp, sizeof(tmp), "\033O[%p;%x;%d,%d]", (APTR)data->Image[IMAGE_Tree].ListImage, (unsigned int)MUIA_TI_Spec, (int)SPEC_Space, (int)x2);
+          char tmp[64];
+          snprintf(tmp, sizeof(tmp), "\033O[%lx;%x;%d,%d]", (unsigned long)data->Image[IMAGE_Tree].ListImage, (unsigned int)MUIA_TI_Spec, (int)SPEC_Space, (int)x2);
           strlcat(data->buf, tmp, DATA_BUF_SIZE);
 
           otn->tn_ImagePos += x2;
         }
         else
         {
+          char tmp[64];
+
           // ensures proper text alignment with subnodes in
           // case the user selected an additional indentwidth
           if(data->IndentWidth > 0)
             x2 += 2;
 
-          snprintf(tmp, sizeof(tmp), "\033O[%p;%x;%d,%d]", (APTR)data->Image[IMAGE_Tree].ListImage, (unsigned int)MUIA_TI_Spec, (int)x1, (int)x2);
+          snprintf(tmp, sizeof(tmp), "\033O[%lx;%x;%d,%d]", (unsigned long)data->Image[IMAGE_Tree].ListImage, (unsigned int)MUIA_TI_Spec, (int)x1, (int)x2);
           strlcat(data->buf, tmp, DATA_BUF_SIZE);
 
           otn->tn_ImagePos += x2;
@@ -2842,38 +2846,25 @@ static void InsertTreeImages( struct NListtree_Data *data, struct MUI_NListtree_
 
 static void InsertImage( struct NListtree_Data *data, struct MUI_NListtree_TreeNode *otn )
 {
-  struct MUI_NListtree_ListNode *ln = CLN( otn );
-  char tmp[128];
-  LONG x1 = -1;
+  InsertTreeImages(data, otn, otn, 0);
 
-  InsertTreeImages( data, otn, otn, 0 );
-
-  if((isFlagSet(otn->tn_Flags, TNF_LIST) && isFlagClear(otn->tn_Flags, TNF_NOSIGN)) && ( !IsListEmpty((struct List *)&ln->ln_List ) || isFlagClear(data->Flags, NLTF_EMPTYNODES)))
+  if((isFlagSet(otn->tn_Flags, TNF_LIST) && isFlagClear(otn->tn_Flags, TNF_NOSIGN)) && (!IsListEmpty((struct List *)&(CLN(otn))->ln_List) || isFlagClear(data->Flags, NLTF_EMPTYNODES)))
   {
-    if(isFlagSet(otn->tn_Flags, TNF_OPEN))
-    {
-      x1 = IMAGE_Open;
-    }
-    else
-    {
-      x1 = IMAGE_Closed;
-    }
+    char tmp[64];
 
-    snprintf(tmp, sizeof(tmp), "\033O[%p]", (APTR)data->Image[x1].ListImage);
+    snprintf(tmp, sizeof(tmp), "\033O[%lx]", (unsigned long)data->Image[isFlagSet(otn->tn_Flags, TNF_OPEN) ? IMAGE_Open : IMAGE_Closed].ListImage);
     strlcat(data->buf, tmp, DATA_BUF_SIZE);
-
-    x1 = SPEC_Hor;
 
     // add some indent width
     if(data->IndentWidth > 0)
     {
-      snprintf(tmp, sizeof(tmp), "\033O[%p;%x;%d,%d]", (APTR)data->Image[IMAGE_Tree].ListImage, (unsigned int)MUIA_TI_Spec, (int)x1, (int)data->IndentWidth);
+      snprintf(tmp, sizeof(tmp), "\033O[%lx;%x;%d,%d]", (unsigned long)data->Image[IMAGE_Tree].ListImage, (unsigned int)MUIA_TI_Spec, (unsigned int)SPEC_Hor, (unsigned int)data->IndentWidth);
       strlcat(data->buf, tmp, DATA_BUF_SIZE);
     }
 
     if(data->UseFolderImage == TRUE)
     {
-      snprintf(tmp, sizeof(tmp), "\033O[%p]\033O[%p;%x;%d,%d]", (APTR)data->Image[IMAGE_Folder].ListImage, (APTR)data->Image[IMAGE_Tree].ListImage, (unsigned int)MUIA_TI_Spec, (int)SPEC_Space, (int)3);
+      snprintf(tmp, sizeof(tmp), "\033O[%lx]\033O[%lx;%x;%d,%d]", (unsigned long)data->Image[IMAGE_Folder].ListImage, (unsigned long)data->Image[IMAGE_Tree].ListImage, (unsigned int)MUIA_TI_Spec, (unsigned int)SPEC_Space, 3);
       strlcat(data->buf, tmp, DATA_BUF_SIZE);
     }
   }
@@ -5297,6 +5288,13 @@ IPTR _New(struct IClass *cl, Object *obj, struct opSet *msg)
         {
           if((data->CL_NodeImage = MUI_CreateCustomClass(NULL, (STRPTR)MUIC_Image, NULL, sizeof(struct TreeImage_Data), ENTRY(NodeImage_Dispatcher))))
           {
+            if(LIB_VERSION_IS_AT_LEAST(MUIMasterBase, 20, 0))
+            {
+              // set up unique names for our custom classes
+              data->CL_TreeImage->mcc_Class->cl_ID = (ClassID)MUIC_NListtree "/treeimage";
+              data->CL_NodeImage->mcc_Class->cl_ID = (ClassID)MUIC_NListtree "/nodeimage";
+            }
+
             ActivateNotify( data );
 
             return( (IPTR)obj );
@@ -6535,32 +6533,25 @@ IPTR _ContextMenuBuild(struct IClass *cl, Object *obj, struct MUIP_NList_Context
 {
   struct NListtree_Data *data = INST_DATA(cl, obj);
 
-  STATIC struct NewMenu ContextMenu[] =
-  {
-    /*
-    ** Type   Label               Key Flg MX  UserData
-    ** ======== ===============================   === === === ==============
-    */
-    { NM_TITLE, (STRPTR)"NListtree",          0,  0,  0,  NULL,   },
-
-    { NM_ITEM,  (STRPTR)"Copy to clipboard",  0,  0,  0,  NULL,   },
-
-    { NM_SUB,   (STRPTR)"Unit 0",             0,  0,  0,  (APTR)0,  },
-    { NM_SUB,   (STRPTR)"Unit 1",             0,  0,  0,  (APTR)1,  },
-    { NM_SUB,   (STRPTR)"Unit 2",             0,  0,  0,  (APTR)2,  },
-    { NM_SUB,   (STRPTR)"Unit 3",             0,  0,  0,  (APTR)3,  },
-
-    { NM_END, NULL,               0,  0,  0,  NULL,   }
-  };
-
   data->MenuChoice.pos = msg->pos;
   data->MenuChoice.col = msg->column;
   data->MenuChoice.ontop = msg->ontop;
 
-  if ( !msg->ontop )
-    return( (IPTR)MUI_MakeObject( MUIO_MenustripNM, ContextMenu, 0 ) );
+  if(msg->ontop == FALSE)
+  {
+    return (IPTR)MenustripObject,
+      Child, MenuObjectT("NListtree"),
+        Child, MenuitemObject, MUIA_Menuitem_Title, tr(76, "Copy to clipboard"),
+          Child, MenuitemObject, MUIA_Menuitem_Title, tr(77, "Unit 0"), MUIA_UserData, 0, End,
+          Child, MenuitemObject, MUIA_Menuitem_Title, tr(78, "Unit 1"), MUIA_UserData, 1, End,
+          Child, MenuitemObject, MUIA_Menuitem_Title, tr(79, "Unit 2"), MUIA_UserData, 2, End,
+          Child, MenuitemObject, MUIA_Menuitem_Title, tr(80, "Unit 3"), MUIA_UserData, 3, End,
+        End,
+      End,
+    End;
+  }
 
-  return( DoSuperMethodA( cl, obj, (Msg)msg) );
+  return DoSuperMethodA(cl, obj, (Msg)msg);
 }
 
 
@@ -7793,7 +7784,7 @@ IPTR _NListtree_Clear(struct IClass *cl, Object *obj, UNUSED struct MUIP_NListtr
     **  memory pointer which refers to the old pool. Then initialize
     **  active node and list.
     */
-    DoMethod( obj, MUIM_NList_Clear, 0 );
+    DoMethod(obj, MUIM_NList_Clear);
 
     QuickRemoveNodes( data, ln );
 

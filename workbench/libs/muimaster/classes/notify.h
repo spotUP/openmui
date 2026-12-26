@@ -239,6 +239,8 @@ enum
     MUIV_Notify_Window,
     MUIV_Notify_Application,
     MUIV_Notify_Parent,
+    MUIV_Notify_ParentParent,   /* MUI 4/5 */
+    MUIV_Notify_ParentParentParent,
 };
 
 extern const struct __MUIBuiltinClass _MUI_Notify_desc; /* PRIV */

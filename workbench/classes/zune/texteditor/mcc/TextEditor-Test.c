@@ -2,7 +2,7 @@
 
  TextEditor.mcc - Textediting MUI Custom Class
  Copyright (C) 1997-2000 Allan Odgaard
- Copyright (C) 2005-2014 TextEditor.mcc Open Source Team
+ Copyright (C) 2005-2021 TextEditor.mcc Open Source Team
 
  This library is free software; you can redistribute it and/or
  modify it under the terms of the GNU Lesser General Public
@@ -44,6 +44,8 @@
 
 #include "SDI_hook.h"
 
+//#define USE_EXPORT_BLOCK_HOOK 1
+
 // global data
 Object *editorgad = NULL;
 
@@ -66,6 +68,7 @@ HOOKPROTONHNO(URLHookCode, LONG, struct ClickMessage *cm)
 }
 MakeStaticHook(URLHook, URLHookCode);
 
+#if defined(USE_EXPORT_BLOCK_HOOK)
 HOOKPROTONHNONP(PosHookCode, void)
 {
   unsigned int x, y, sx, sy;
@@ -78,7 +81,9 @@ HOOKPROTONHNONP(PosHookCode, void)
     printf("Cursor: (%d, %d) - (%d, %d)\n", crsr->MinX, crsr->MinY, crsr->MaxX, crsr->MaxY);
 }
 MakeStaticHook(PosHook, PosHookCode);
+#endif
 
+#if defined(USE_EXPORT_BLOCK_HOOK)
 HOOKPROTONHNONP(ExportBlockCode, void)
 {
   STRPTR text;
@@ -93,6 +98,7 @@ HOOKPROTONHNONP(ExportBlockCode, void)
   }
 }
 MakeStaticHook(ExportBlockHook, ExportBlockCode);
+#endif
 
 HOOKPROTONH(ARexxHookCode, LONG, Object *app, struct RexxMsg *rexxmsg)
 {
@@ -129,6 +135,7 @@ struct Library *MUIMasterBase = NULL;
 struct Library *RexxSysBase = NULL;
 struct Library *UtilityBase = NULL;
 struct Library *WorkbenchBase = NULL;
+struct Library *CyberGfxBase = NULL;
 #elif defined(__MORPHOS__)
 struct Library *DiskfontBase = NULL;
 struct GfxBase *GfxBase = NULL;
@@ -140,6 +147,7 @@ struct Library *MUIMasterBase = NULL;
 struct Library *RexxSysBase = NULL;
 struct Library *UtilityBase = NULL;
 struct Library *WorkbenchBase = NULL;
+struct Library *CyberGfxBase = NULL;
 #else
 struct Library *DiskfontBase = NULL;
 struct GfxBase *GfxBase = NULL;
@@ -149,12 +157,13 @@ struct Library *LayersBase = NULL;
 struct Library *LocaleBase = NULL;
 struct Library *MUIMasterBase = NULL;
 struct Library *RexxSysBase = NULL;
-#if defined(__AROS__)
+#if defined(__AROS__) || defined(__amigaos3__)
 struct UtilityBase *UtilityBase = NULL;
 #else
 struct Library *UtilityBase = NULL;
 #endif
 struct Library *WorkbenchBase = NULL;
+struct Library *CyberGfxBase = NULL;
 #endif
 
 #if defined(__amigaos4__)
@@ -168,6 +177,7 @@ struct MUIMasterIFace *IMUIMaster = NULL;
 struct RexxSysIFace *IRexxSys = NULL;
 struct UtilityIFace *IUtility = NULL;
 struct WorkbenchIFace *IWorkbench = NULL;
+struct CyberGfxIFace *ICyberGfx = NULL;
 #endif
 
 DISPATCHERPROTO(_Dispatcher);
@@ -176,7 +186,7 @@ static const char *page_titles[] = { "Shown", "Hidden", NULL };
 
 int main(void)
 {
-  void    *slider;
+  void    *slider, *hslider;
   long    argarray[6] = {0,0,0,0,0,0};
   struct  MUI_CustomClass *mcc;
   struct  RDArgs        *args;
@@ -208,6 +218,11 @@ int main(void)
       }
     }
 
+    // cybergraphics.library is allowed to fail
+    if((CyberGfxBase = OpenLibrary("cybergraphics.library", 41)) &&
+      GETINTERFACE(ICyberGfx, CyberGfxBase))
+    { }
+
     #if defined(DEBUG)
     SetupDebug();
     #endif
@@ -220,10 +235,10 @@ int main(void)
           GETINTERFACE(IMUIMaster, MUIMasterBase))
         {
             Object *app, *window, *clear, *cut, *copy, *paste, *erase,
-                   *bold, *italic, *underline, *ischanged, *undo, *redo, *string,
-                   *xslider, *yslider, *flow, *search, *replace, *wrapmode, *wrapborder,
+                   *bold, *italic, *underline, *ischanged, *contentschanged, *metadatachanged, *undo, *redo, *string,
+                   *xslider, *yslider, *xyslider, *flow, *search, *replace, *wrapmode, *wrapborder,
                    *rgroup, *isdisabled, *isreadonly, *converttabs, *wrapwords;
-            Object *lower,*upper;
+            Object *lower,*upper, *foo, *bar, *null;
             Object *undoslider;
 
             const char *flow_text[] = { "Left", "Center", "Right", NULL };
@@ -262,6 +277,9 @@ int main(void)
                         Child, replace = MUI_MakeObject(MUIO_Button, "Replace"),
                         Child, lower = MUI_MakeObject(MUIO_Button, "lower"),
                         Child, upper = MUI_MakeObject(MUIO_Button, "upper"),
+                        Child, foo = MUI_MakeObject(MUIO_Button, "foo"),
+                        Child, bar = MUI_MakeObject(MUIO_Button, "bar"),
+                        Child, null = MUI_MakeObject(MUIO_Button, "null"),
 
                       End,
 
@@ -301,6 +319,8 @@ int main(void)
                         End,
 
                         Child, ischanged = MUI_MakeObject(MUIO_Checkmark, "Is changed?"),
+                        Child, contentschanged = MUI_MakeObject(MUIO_Checkmark, "Contents changed?"),
+                        Child, metadatachanged = MUI_MakeObject(MUIO_Checkmark, "Metadata changed?"),
                         Child, isdisabled = MUI_MakeObject(MUIO_Checkmark, "Is disabled?"),
                         Child, isreadonly = MUI_MakeObject(MUIO_Checkmark, "Is read-only?"),
                         Child, flow = MUI_MakeObject(MUIO_Cycle, NULL, flow_text),
@@ -359,7 +379,9 @@ int main(void)
   */
                               Child, rgroup = RegisterGroup(page_titles),
                                 MUIA_Register_Frame, TRUE,
-                                Child,HGroup,
+                                Child, VGroup,
+                                 MUIA_Group_Spacing, 0,
+                                 Child,HGroup,
                                   MUIA_Group_Spacing, 0,
                                   Child, editorgad = NewObject(mcc->mcc_Class, NULL,
   //                                MUIA_Frame, "602211",
@@ -367,18 +389,17 @@ int main(void)
   //                                MUIA_Background, MUII_GroupBack,
   //                                MUIA_TextEditor_FixedFont, TRUE,
                                     MUIA_TextEditor_AutoClip, FALSE,
-  //                        MUIA_TextEditor_ReadOnly, TRUE,
-  //                                 MUIA_TextEditor_ActiveObjectOnClick, TRUE,
+  //                                MUIA_TextEditor_ReadOnly, TRUE,
+  //                                MUIA_TextEditor_ActiveObjectOnClick, TRUE,
                                     MUIA_TextEditor_DoubleClickHook, &URLHook,
-  //                                MUIA_TextEditor_HorizontalScroll, TRUE,
-                                  MUIA_TextEditor_ImportWrap, 10023,
-  //                                  MUIA_TextEditor_WrapBorder, wrap_border,
+                                    MUIA_TextEditor_ImportWrap, 10023,
+  //                                MUIA_TextEditor_WrapBorder, wrap_border,
   //                                MUIA_TextEditor_ExportWrap, 80,
                                     MUIA_TextEditor_WrapMode, MUIV_TextEditor_WrapMode_NoWrap,
                                     MUIA_TextEditor_ConvertTabs, FALSE,
                                     MUIA_TextEditor_WrapWords, FALSE,
 
-                                  MUIA_TextEditor_ExportHook, MUIV_TextEditor_ExportHook_NoStyle,
+                                    MUIA_TextEditor_ExportHook, MUIV_TextEditor_ExportHook_NoStyle,
   //                                MUIA_TextEditor_ImportHook, MUIV_TextEditor_ImportHook_EMail,
                                     MUIA_CycleChain,    TRUE,
   //                                MUIA_TextEditor_ReadOnly, TRUE,
@@ -388,6 +409,13 @@ int main(void)
   //                                MUIA_TextEditor_CursorX, 30,
   //                                MUIA_TextEditor_CursorY, 7,
                                     MUIA_ControlChar, 'a',
+                                    MUIA_TextEditor_RGBMode, TRUE,
+                                    MUIA_TextEditor_GlobalFlow, TRUE,
+//                                    MUIA_TextEditor_Flow, MUIV_TextEditor_Flow_Right,
+                                    MUIA_TextEditor_InactiveContents, "bla",
+                                    MUIA_TextEditor_Contents, "blubb",
+#if 1
+#else
                                     MUIA_TextEditor_Contents,
 
                                       "\n"
@@ -405,6 +433,8 @@ int main(void)
                                       "\33hThis gadget is not \33ifreeware\33n. You may not use it in your own programs without a licence. A licence can be obtained thru the author.\n"
                                       "\nColor test: \33b\33p[1]SHINE, \33p[2]HALFSHINE, \33p[3]BACKGROUND, \33p[4]HALFSHADOW, \33p[5]SHADOW, \33p[6]TEXT, \33p[7]FILL, \33p[8]MARK\33n\n"
                                       "\nStyle test: \33bBOLD\33n, \33iITALIC\33n, \33uUNDERLINE\33n, \33b\33iBOLD & ITALIC\33n, \33b\33uBOLD & UNDERLINE\33n, \33i\33uITALIC & UNDERLINE\33n, \33b\33i\33uBOLD & ITALIC & UNDERLINE\33n, PLAIN\n"
+                                      "\nRGB text: \033P[ff0000]red \033P[ffff00]yellow \033P[00ff00]green \033P[00ffff]cyan \033P[0000ff]blue \033P[ff00ff]magenta\n"
+                                      "\n"
                                       "\n"
                                       "\33[s:2]\33c\33u\33b Usage: \33n\n"
                                       "\33l\n"
@@ -426,8 +456,12 @@ int main(void)
                                       "  \33u  Delete combinations:  \33n\n"
                                       "Ctrl + Backspace, Delete = \"Delele To BOL\", \"Delele To EOL\".\n"
                                       "Alt + Backspace, Delete = \"Delele To BOW\", \"Delete To NextWord\".\n",
+#endif
                                   End,
                                   Child, slider = MUI_NewObject("Scrollbar.mui", End,
+                                 End,
+                                  Child, hslider = MUI_NewObject("Scrollbar.mui",
+                                  MUIA_Group_Horiz, TRUE, End,
                                 End,
                                 Child, VGroup,
                                   Child, TextObject,
@@ -448,6 +482,7 @@ int main(void)
   */                    Child, HGroup,
                           Child, xslider = MUI_MakeObject(MUIO_Slider, NULL, 0, 10000),
                           Child, yslider = MUI_MakeObject(MUIO_Slider, NULL, 0, 1000),
+                          Child, xyslider = MUI_MakeObject(MUIO_Slider, NULL, 0, 10000),
                         End,
                       Child, undoslider = MUI_MakeObject(MUIO_Slider, NULL, 0, 1000),
                       Child, string = StringObject,
@@ -479,14 +514,18 @@ int main(void)
             set(lower, MUIA_CycleChain, TRUE);
             set(upper, MUIA_CycleChain, TRUE);
             set(ischanged, MUIA_CycleChain, TRUE);
+            set(contentschanged, MUIA_CycleChain, TRUE);
+            set(metadatachanged, MUIA_CycleChain, TRUE);
             set(isdisabled, MUIA_CycleChain, TRUE);
             set(isreadonly, MUIA_CycleChain, TRUE);
             set(flow, MUIA_CycleChain, TRUE);
             set(wrapmode, MUIA_CycleChain, TRUE);
             set(wrapborder, MUIA_CycleChain, TRUE);
             set(editorgad, MUIA_TextEditor_Slider, slider);
+            set(editorgad, MUIA_TextEditor_HorizontalSlider, hslider);
             set(xslider, MUIA_CycleChain, TRUE);
             set(yslider, MUIA_CycleChain, TRUE);
+            set(xyslider, MUIA_CycleChain, TRUE);
 
             if(argarray[4])
             {
@@ -497,7 +536,7 @@ int main(void)
             {
               if((fh = Open((char *)argarray[0], MODE_OLDFILE)))
               {
-                char  *text = AllocVec(50*1024, 0L);
+                char  *text = AllocVecShared(50*1024, 0L);
                 char  *buffer = text;
                 int size;
 
@@ -536,9 +575,11 @@ int main(void)
             DoMethod(editorgad, MUIM_Notify, MUIA_TextEditor_Flow, MUIV_EveryTime, flow, 3, MUIM_NoNotifySet, MUIA_Cycle_Active, MUIV_TriggerValue);
 
             DoMethod(editorgad, MUIM_Notify, MUIA_TextEditor_CursorX, MUIV_EveryTime, xslider, 3, MUIM_NoNotifySet, MUIA_Numeric_Value, MUIV_TriggerValue);
-  //          DoMethod(xslider, MUIM_Notify, MUIA_Numeric_Value, MUIV_EveryTime, editorgad, 3, MUIM_NoNotifySet, MUIA_TextEditor_Position, MUIV_TriggerValue);
+            DoMethod(xslider, MUIM_Notify, MUIA_Numeric_Value, MUIV_EveryTime, editorgad, 3, MUIM_NoNotifySet, MUIA_TextEditor_CursorX, MUIV_TriggerValue);
             DoMethod(editorgad, MUIM_Notify, MUIA_TextEditor_CursorY, MUIV_EveryTime, yslider, 3, MUIM_NoNotifySet, MUIA_Numeric_Value, MUIV_TriggerValue);
             DoMethod(yslider, MUIM_Notify, MUIA_Numeric_Value, MUIV_EveryTime, editorgad, 3, MUIM_NoNotifySet, MUIA_TextEditor_CursorY, MUIV_TriggerValue);
+            DoMethod(editorgad, MUIM_Notify, MUIA_TextEditor_CursorIndex, MUIV_EveryTime, xyslider, 3, MUIM_NoNotifySet, MUIA_Numeric_Value, MUIV_TriggerValue);
+            DoMethod(xyslider, MUIM_Notify, MUIA_Numeric_Value, MUIV_EveryTime, editorgad, 3, MUIM_NoNotifySet, MUIA_TextEditor_CursorIndex, MUIV_TriggerValue);
 
             DoMethod(undoslider, MUIM_Notify, MUIA_Numeric_Value, MUIV_EveryTime, editorgad, 3, MUIM_Set, MUIA_TextEditor_UndoLevels, MUIV_TriggerValue);
 
@@ -553,11 +594,21 @@ int main(void)
             DoMethod(editorgad, MUIM_Notify, MUIA_TextEditor_HasChanged, MUIV_EveryTime, ischanged, 3, MUIM_NoNotifySet, MUIA_Image_State, MUIV_TriggerValue);
             DoMethod(ischanged, MUIM_Notify, MUIA_Selected, MUIV_EveryTime, editorgad, 3, MUIM_NoNotifySet, MUIA_TextEditor_HasChanged, MUIV_TriggerValue);
 
+            DoMethod(editorgad, MUIM_Notify, MUIA_TextEditor_ContentsChanged, MUIV_EveryTime, contentschanged, 3, MUIM_NoNotifySet, MUIA_Selected, MUIV_TriggerValue);
+            DoMethod(editorgad, MUIM_Notify, MUIA_TextEditor_ContentsChanged, MUIV_EveryTime, contentschanged, 3, MUIM_NoNotifySet, MUIA_Image_State, MUIV_TriggerValue);
+            DoMethod(contentschanged, MUIM_Notify, MUIA_Selected, MUIV_EveryTime, editorgad, 3, MUIM_NoNotifySet, MUIA_TextEditor_ContentsChanged, MUIV_TriggerValue);
+
+            DoMethod(editorgad, MUIM_Notify, MUIA_TextEditor_MetaDataChanged, MUIV_EveryTime, metadatachanged, 3, MUIM_NoNotifySet, MUIA_Selected, MUIV_TriggerValue);
+            DoMethod(editorgad, MUIM_Notify, MUIA_TextEditor_MetaDataChanged, MUIV_EveryTime, metadatachanged, 3, MUIM_NoNotifySet, MUIA_Image_State, MUIV_TriggerValue);
+            DoMethod(metadatachanged, MUIM_Notify, MUIA_Selected, MUIV_EveryTime, editorgad, 3, MUIM_NoNotifySet, MUIA_TextEditor_MetaDataChanged, MUIV_TriggerValue);
+
             DoMethod(isdisabled, MUIM_Notify, MUIA_Selected, MUIV_EveryTime, editorgad, 3, MUIM_Set, MUIA_Disabled, MUIV_TriggerValue);
             DoMethod(isreadonly, MUIM_Notify, MUIA_Selected, MUIV_EveryTime, editorgad, 3, MUIM_Set, MUIA_TextEditor_ReadOnly, MUIV_TriggerValue);
 
             DoMethod(clear, MUIM_Notify, MUIA_Pressed, FALSE, editorgad, 2, MUIM_TextEditor_ARexxCmd, "Clear");
-  //          DoMethod(clear, MUIM_Notify, MUIA_Pressed, FALSE, editorgad, 2, MUIM_CallHook, &ExportBlockHook);
+          #if defined(USE_EXPORT_BLOCK_HOOK)
+            DoMethod(clear, MUIM_Notify, MUIA_Pressed, FALSE, editorgad, 2, MUIM_CallHook, &ExportBlockHook);
+          #endif
   //          DoMethod(clear, MUIM_Notify, MUIA_Pressed, FALSE, editorgad, 3, MUIM_NoNotifySet, MUIA_TextEditor_HasChanged, FALSE);
 
             DoMethod(cut,   MUIM_Notify, MUIA_Pressed, FALSE, editorgad, 2, MUIM_TextEditor_ARexxCmd, "Cut");
@@ -571,6 +622,9 @@ int main(void)
             DoMethod(replace, MUIM_Notify, MUIA_Pressed, FALSE, editorgad, 3, MUIM_TextEditor_Replace, "replaced", 0);
             DoMethod(lower, MUIM_Notify, MUIA_Pressed, FALSE, editorgad, 2, MUIM_TextEditor_ARexxCmd, "ToLower");
             DoMethod(upper, MUIM_Notify, MUIA_Pressed, FALSE, editorgad, 2, MUIM_TextEditor_ARexxCmd, "ToUpper");
+            DoMethod(foo, MUIM_Notify, MUIA_Pressed, FALSE, editorgad, 3, MUIM_Set, MUIA_TextEditor_InactiveContents, "foo");
+            DoMethod(bar, MUIM_Notify, MUIA_Pressed, FALSE, editorgad, 3, MUIM_Set, MUIA_TextEditor_InactiveContents, "bar");
+            DoMethod(null, MUIM_Notify, MUIA_Pressed, FALSE, editorgad, 3, MUIM_Set, MUIA_TextEditor_InactiveContents, NULL);
 
             DoMethod(bold,      MUIM_Notify, MUIA_Selected, MUIV_EveryTime, editorgad, 3, MUIM_NoNotifySet, MUIA_TextEditor_StyleBold, MUIV_TriggerValue);
             DoMethod(italic,    MUIM_Notify, MUIA_Selected, MUIV_EveryTime, editorgad, 3, MUIM_NoNotifySet, MUIA_TextEditor_StyleItalic, MUIV_TriggerValue);
@@ -678,10 +732,17 @@ int main(void)
     #endif
   }
 
+  if(CyberGfxBase)
+  {
+    DROPINTERFACE(ICyberGfx);
+    CloseLibrary(CyberGfxBase);
+  }
+
+
   if(WorkbenchBase)
   {
     DROPINTERFACE(IWorkbench);
-    WorkbenchBase = NULL;
+    CloseLibrary(WorkbenchBase);
   }
 
   if(UtilityBase)

@@ -19,7 +19,6 @@
 
 #include <string.h>
 #include <stdio.h>
-#include <math.h>
 
 #include "clock.h"
 #include "clock_private.h"
@@ -222,6 +221,7 @@ IPTR Clock__MUIM_Cleanup(Class *cl, Object *obj, struct MUIP_Cleanup *msg)
  
     if (data->clockbm)
     {
+        WaitBlit();
         FreeBitMap(data->clockbm);
         FreeRaster(data->clockraster, data->clockbmw, data->clockbmh);
         data->clockbm = NULL;
@@ -248,38 +248,85 @@ IPTR Clock__MUIM_AskMinMax(Class *cl, Object *obj, struct MUIP_AskMinMax *msg)
 }
 
 
-#define MY_PI 3.14159265358979323846
+/* Angles in half degrees (720 to the turn, counter-clockwise from three
+ * o'clock): sin(0..90 degrees) * 32768. The clock is drawn once a second: 130
+ * sin() and cos() calls of the floating point maths libraries each time took
+ * a good part of a 68000. */
+#define TURN 720
+static const UWORD sine[TURN / 4 + 1] =
+{
+    0, 286, 572, 858, 1144, 1429, 1715, 2000, 2286, 2571,
+    2856, 3141, 3425, 3709, 3993, 4277, 4560, 4843, 5126, 5408,
+    5690, 5971, 6252, 6533, 6813, 7092, 7371, 7650, 7927, 8204,
+    8481, 8757, 9032, 9307, 9580, 9854, 10126, 10397, 10668, 10938,
+    11207, 11476, 11743, 12010, 12275, 12540, 12803, 13066, 13328, 13589,
+    13848, 14107, 14365, 14621, 14876, 15131, 15384, 15636, 15886, 16136,
+    16384, 16631, 16877, 17121, 17364, 17606, 17847, 18086, 18324, 18560,
+    18795, 19028, 19261, 19491, 19720, 19948, 20174, 20399, 20622, 20843,
+    21063, 21281, 21498, 21713, 21926, 22138, 22348, 22556, 22763, 22967,
+    23170, 23372, 23571, 23769, 23965, 24159, 24351, 24542, 24730, 24917,
+    25102, 25285, 25466, 25645, 25822, 25997, 26170, 26341, 26510, 26677,
+    26842, 27005, 27166, 27325, 27482, 27636, 27789, 27939, 28088, 28234,
+    28378, 28520, 28660, 28797, 28932, 29066, 29197, 29325, 29452, 29576,
+    29698, 29818, 29935, 30050, 30163, 30274, 30382, 30488, 30592, 30693,
+    30792, 30888, 30983, 31075, 31164, 31251, 31336, 31419, 31499, 31576,
+    31651, 31724, 31795, 31863, 31928, 31991, 32052, 32110, 32166, 32219,
+    32270, 32319, 32365, 32408, 32449, 32488, 32524, 32557, 32588, 32617,
+    32643, 32667, 32688, 32707, 32723, 32737, 32748, 32757, 32763, 32767,
+    32768
+};
+
+/* sin(angle) * radius, cut towards 0; angle 0 or more */
+static WORD sin_r(WORD angle, WORD radius)
+{
+    WORD v;
+    BOOL neg;
+
+    while (angle >= TURN)
+        angle -= TURN;
+    if ((neg = angle >= TURN / 2))
+        angle -= TURN / 2;
+    if (angle > TURN / 4)
+        angle = TURN / 2 - angle;
+    v = ((ULONG)sine[angle] * (UWORD)radius) >> 15;
+    return neg ? -v : v;
+}
+
+static WORD cos_r(WORD angle, WORD radius)
+{
+    return sin_r(angle + TURN / 4, radius);
+}
 
 static void DrawHand
 (
-    struct RastPort *rp, WORD cx, WORD cy, DOUBLE angle,
+    struct RastPort *rp, WORD cx, WORD cy, WORD angle,
     WORD radius1, WORD radius2
 )
 {
     WORD x, y;
     
-    x = cx + (WORD)(cos(angle + MY_PI) * radius1);
-    y = cy - (WORD)(sin(angle + MY_PI) * radius1);
+    x = cx + cos_r(angle + TURN / 2, radius1);
+    y = cy - sin_r(angle + TURN / 2, radius1);
     
     AreaMove(rp, x, y);
 
-    x = cx + (WORD)(cos(angle + MY_PI / 2.0) * radius1);
-    y = cy - (WORD)(sin(angle + MY_PI / 2.0) * radius1);
+    x = cx + cos_r(angle + TURN / 4, radius1);
+    y = cy - sin_r(angle + TURN / 4, radius1);
     
     AreaDraw(rp, x, y);
     
-    x = cx + (WORD)(cos(angle) * radius2);
-    y = cy - (WORD)(sin(angle) * radius2);
+    x = cx + cos_r(angle, radius2);
+    y = cy - sin_r(angle, radius2);
     
     AreaDraw(rp, x, y);
     
-    x = cx + (WORD)(cos(angle - MY_PI / 2.0) * radius1);
-    y = cy - (WORD)(sin(angle - MY_PI / 2.0) * radius1);
+    x = cx + cos_r(angle + TURN / 4 * 3, radius1);
+    y = cy - sin_r(angle + TURN / 4 * 3, radius1);
      
     AreaDraw(rp, x, y);
     
-    x = cx + (WORD)(cos(angle + MY_PI) * radius1);
-    y = cy - (WORD)(sin(angle + MY_PI) * radius1);
+    x = cx + cos_r(angle + TURN / 2, radius1);
+    y = cy - sin_r(angle + TURN / 2, radius1);
     
     AreaDraw(rp, x, y);
     
@@ -287,14 +334,14 @@ static void DrawHand
 }
 
 
-static void DrawThinHand(struct RastPort *rp, WORD cx, WORD cy, DOUBLE angle, WORD radius)
+static void DrawThinHand(struct RastPort *rp, WORD cx, WORD cy, WORD angle, WORD radius)
 {
     WORD x, y;
     
     Move(rp, cx, cy);
     
-    x = cx + (WORD)(cos(angle) * radius);
-    y = cy - (WORD)(sin(angle) * radius);
+    x = cx + cos_r(angle, radius);
+    y = cy - sin_r(angle, radius);
     
     Draw(rp, x, y);
 }
@@ -309,7 +356,7 @@ IPTR Clock__MUIM_Draw(Class *cl, Object *obj, struct MUIP_Draw *msg)
     WORD                 r, x, y, x2, y2, i, cx, cy, c;
     WORD                 new_clockbmw, new_clockbmh;
     WORD                 clock_posx, clock_posy;
-    DOUBLE               angle;
+    WORD                 angle;
 
     r = (_mwidth(obj) - SHADOW_OFFX) / 2;
     y = (_mheight(obj) - SHADOW_OFFY) / 2;
@@ -355,6 +402,7 @@ IPTR Clock__MUIM_Draw(Class *cl, Object *obj, struct MUIP_Draw *msg)
     {
         if (data->clockbm)
         {
+            WaitBlit();
             FreeBitMap(data->clockbm);
             FreeRaster(data->clockraster, data->clockbmw, data->clockbmh);
             data->clockraster = NULL;
@@ -404,15 +452,15 @@ IPTR Clock__MUIM_Draw(Class *cl, Object *obj, struct MUIP_Draw *msg)
 
     for(c = 0; c < 2; c++)
     {
-        for(angle = 0.0, i = 0; angle < 2.0 * MY_PI; angle += 2 * MY_PI / 60.0, i++)
+        for(angle = 0, i = 0; angle < TURN; angle += TURN / 60, i++)
         {
-            x = cx + (WORD)(cos(angle) * r);
-            y = cy - (WORD)(sin(angle) * r);
+            x = cx + cos_r(angle, r);
+            y = cy - sin_r(angle, r);
 
             if ((i % 5) == 0)
             {
-                x2 = cx + (WORD)(cos(angle) * (r * 90 / 100));
-                y2 = cy - (WORD)(sin(angle) * (r * 90 / 100));
+                x2 = cx + cos_r(angle, r * 90 / 100);
+                y2 = cy - sin_r(angle, r * 90 / 100);
                 Move(_rp(obj), x, y); Draw(_rp(obj), x2, y2);
             }
             else
@@ -433,12 +481,11 @@ IPTR Clock__MUIM_Draw(Class *cl, Object *obj, struct MUIP_Draw *msg)
     
     for(c = 0; c < 2; c++)
     {
-        DOUBLE angle, h;
-        
-        h = data->clockdata.hour + (data->clockdata.min / 60.0);
-        if (h > 12.0) h -= 12.0;
-        
-        angle = MY_PI / 2.0 + MY_PI * 2.0 * (12.0 - h) / 12.0;
+        WORD angle;
+
+        /* one unit a minute; twelve o'clock is TURN / 4 */
+        angle = TURN / 4 + TURN
+            - (data->clockdata.hour % 12) * 60 - data->clockdata.min;
         
         if (c == 1)
         {
@@ -459,7 +506,7 @@ IPTR Clock__MUIM_Draw(Class *cl, Object *obj, struct MUIP_Draw *msg)
                  r * 6 / 100,
                  r * 60 / 100);
 
-        angle = MY_PI / 2.0 + MY_PI * 2.0 * ((double)60 - data->clockdata.min) / 60.0;
+        angle = TURN / 4 + TURN - data->clockdata.min * (TURN / 60);
 
         if (c == 1)
         {
@@ -480,7 +527,7 @@ IPTR Clock__MUIM_Draw(Class *cl, Object *obj, struct MUIP_Draw *msg)
                  r * 4 / 100,
                  r * 85 / 100);
                  
-        angle = MY_PI / 2.0 + MY_PI * 2.0 * ((double)60 - data->clockdata.sec) / 60.0;
+        angle = TURN / 4 + TURN - data->clockdata.sec * (TURN / 60);
 
         if (c == 1)
         {

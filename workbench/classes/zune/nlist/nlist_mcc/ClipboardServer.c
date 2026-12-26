@@ -6,7 +6,7 @@
 
  Copyright (C) 2017 The AROS Dev Team
  Copyright (C) 1996-2001 by Gilles Masson
- Copyright (C) 2001-2014 NList Open Source Team
+ Copyright (C) 2001-2021 NList Open Source Team
 
  This library is free software; you can redistribute it and/or
  modify it under the terms of the GNU Lesser General Public
@@ -44,6 +44,10 @@
 #include "private.h"
 
 #include "Debug.h"
+
+#ifndef NP_ProgramDir
+#define NP_ProgramDir NP_HomeDir
+#endif
 
 static struct Library *IFFParseBase = NULL;
 #if defined(__amigaos4__)
@@ -291,6 +295,11 @@ BOOL StartClipboardServer(void)
                                       #elif defined(__MORPHOS__)
                                       NP_CodeType, CODETYPE_PPC,
                                       #endif
+                                      /* not the first program's drawers,
+                                       * locked as long as the class stays
+                                       * (upstream's fix) */
+                                      NP_CurrentDir, Lock("T:", SHARED_LOCK),
+                                      NP_HomeDir, Lock("T:", SHARED_LOCK),
                                       TAG_DONE);
     if(serverProcess !=  NULL)
     {

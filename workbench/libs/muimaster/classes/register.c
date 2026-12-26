@@ -785,7 +785,9 @@ IPTR Register__MUIM_Setup(struct IClass *cl, Object *obj,
 /*    D(bug("Register_AskMinMax : data->total_hspacing = %d\n",
           data->total_hspacing)); */
 
-    data->min_width = data->total_hspacing * 3;
+    /* a tab is 9 pixels wide at least: narrower, its lines cross */
+    data->min_width = data->total_hspacing
+        + MAX(data->total_hspacing * 2, 9 * data->columns);
     data->def_width = data->total_hspacing;
 
     for (i = 0; i < data->numitems; i++)

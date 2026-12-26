@@ -11,6 +11,7 @@
 
 struct ExpandString
 {
+    ULONG length;   /* of string, without its NUL */
     char *string;
     ULONG size;
 };

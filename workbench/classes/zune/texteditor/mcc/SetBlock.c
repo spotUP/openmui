@@ -2,7 +2,7 @@
 
  TextEditor.mcc - Textediting MUI Custom Class
  Copyright (C) 1997-2000 Allan Odgaard
- Copyright (C) 2005-2014 TextEditor.mcc Open Source Team
+ Copyright (C) 2005-2021 TextEditor.mcc Open Source Team
 
  This library is free software; you can redistribute it and/or
  modify it under the terms of the GNU Lesser General Public
@@ -94,7 +94,17 @@ IPTR mSetBlock(struct InstData *data, struct MUIP_TextEditor_SetBlock *msg)
 
     if(isFlagSet(msg->operation, MUIF_TextEditor_SetBlock_Color))
     {
-      AddColor(data, &newblock, (UWORD)msg->value);
+      struct TEColor color;
+
+      color.color = msg->value;
+      color.isRGB = ((msg->value & 0xff000000) == 0xff000000) ? TRUE : FALSE;
+      if(data->rgbMode == TRUE && IsRGBColor(&color) == FALSE && isFlagSet(data->flags, FLG_SetupDone))
+      {
+        color.color = ConvertSinglePenToRGB(data, color.color);
+        color.isRGB = TRUE;
+      }
+
+      AddColor(data, &newblock, &color);
     }
 
     if(isFlagSet(msg->operation, MUIF_TextEditor_SetBlock_StyleBold))

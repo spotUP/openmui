@@ -21,8 +21,9 @@
 #define PCH_NEWPEN      (1)
 #define PCH_NEWSPEC     (2)
 
-// Lamp sizes from MUIV_Lamp_Type_Tiny to MUIV_Lamp_Type_Huge
-const static ULONG lampsizes[] = {5, 6, 7, 8, 9};
+// MUIV_Lamp_Type_Tiny (0) is 5 pixels, each type one more; MUI 5's
+// MUIV_Lamp_Type_Size(pixels) is pixels - 5
+#define lampsize(type) ((type) > 251 ? 256 : (type) + 5)
 
 // Lamp default colors
 const static ULONG defaultcolors[][3] =
@@ -324,12 +325,12 @@ IPTR Lamp__MUIM_Draw(struct IClass *cl, Object *obj, struct MUIP_Draw *msg)
         data->lmp_PenChanged = PCH_NONE;
     }
 
-    right = _mleft(obj) + lampsizes[data->lmp_Type];
+    right = _mleft(obj) + lampsize(data->lmp_Type);
     if (right > _mright(obj))
         right = _mright(obj);
-    bottom = _mtop(obj) + lampsizes[data->lmp_Type];
+    bottom = _mtop(obj) + lampsize(data->lmp_Type);
     if (bottom > _mbottom(obj))
-        bottom = _bottom(obj);
+        bottom = _mbottom(obj);
 
     D(bug("[Lamp/Draw] right %d bottom %d\n", right, bottom));
 
@@ -350,7 +351,7 @@ IPTR Lamp__MUIM_AskMinMax(struct IClass *cl, Object *obj, struct MUIP_AskMinMax 
 {
     struct Lamp_DATA *data = INST_DATA(cl, obj);
 
-    ULONG size = lampsizes[data->lmp_Type];
+    ULONG size = lampsize(data->lmp_Type);
 
     DoSuperMethodA(cl, obj, (Msg)msg);
 

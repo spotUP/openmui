@@ -1296,6 +1296,34 @@ static __attribute__((noinline)) void area_set_plain(Object *obj,
     }
 }
 
+/* MUIA_InnerLeft, Top, Right, Bottom: kept as bytes without a limit, as
+ * MUI 3.9 does (tests/native/winsize.c) */
+static __attribute__((noinline)) void area_set_inner(
+    struct MUI_AreaData *data __asm("a0"), struct TagItem *tag __asm("a1"))
+{
+    BYTE v = (BYTE)tag->ti_Data;
+
+    switch (tag->ti_Tag)
+    {
+    case MUIA_InnerBottom:
+        data->mad_Flags |= MADF_INNERBOTTOM;
+        data->mad_InnerBottom = v;
+        break;
+    case MUIA_InnerLeft:
+        data->mad_Flags |= MADF_INNERLEFT;
+        data->mad_InnerLeft = v;
+        break;
+    case MUIA_InnerRight:
+        data->mad_Flags |= MADF_INNERRIGHT;
+        data->mad_InnerRight = v;
+        break;
+    case MUIA_InnerTop:
+        data->mad_Flags |= MADF_INNERTOP;
+        data->mad_InnerTop = v;
+        break;
+    }
+}
+
 static IPTR Area__OM_NEW(struct IClass *cl, Object *obj, struct opSet *msg)
 {
     struct MUI_AreaData *data;
@@ -1377,26 +1405,11 @@ static IPTR Area__OM_NEW(struct IClass *cl, Object *obj, struct opSet *msg)
             data->mad_FrameTitle = (STRPTR)tag->ti_Data;
             break;
 
-        /* MUI 3.9 keeps inner spacings as bytes, without a limit
-         * (tests/native/winsize.c) */
         case MUIA_InnerBottom:
-            data->mad_Flags |= MADF_INNERBOTTOM;
-            data->mad_InnerBottom = (BYTE)tag->ti_Data;
-            break;
-
         case MUIA_InnerLeft:
-            data->mad_Flags |= MADF_INNERLEFT;
-            data->mad_InnerLeft = (BYTE)tag->ti_Data;
-            break;
-
         case MUIA_InnerRight:
-            data->mad_Flags |= MADF_INNERRIGHT;
-            data->mad_InnerRight = (BYTE)tag->ti_Data;
-            break;
-
         case MUIA_InnerTop:
-            data->mad_Flags |= MADF_INNERTOP;
-            data->mad_InnerTop = (BYTE)tag->ti_Data;
+            area_set_inner(data, tag);
             break;
 
         case MUIA_MaxHeight:
@@ -1649,6 +1662,26 @@ static IPTR Area__OM_SET(struct IClass *cl, Object *obj, struct opSet *msg)
             }
             break;
 
+        /* MUI 3.8 and 5 take these after OM_NEW too: the next setup or
+         * MUIA_Frame uses them */
+        case MUIA_InnerBottom:
+        case MUIA_InnerLeft:
+        case MUIA_InnerRight:
+        case MUIA_InnerTop:
+            area_set_inner(data, tag);
+            break;
+
+        /* MUI 5 ([ISG]); MUI 3.8 has it for OM_NEW only */
+        case MUIA_FrameTitle:
+            if (muiGlobalInfo(obj) ? ZUNE_APP_MUI45(obj) : !ZUNE_MUI38()) {
+                BOOL shown = data->mad_FrameTitle && tag->ti_Data;
+
+                data->mad_FrameTitle = (STRPTR)tag->ti_Data;
+                if (shown)
+                    MUI_Redraw(obj, MADF_DRAWOBJECT | MADF_DRAWFRAME);
+            }
+            break;
+
         case MUIA_ControlChar:
             area_rechar(cl, obj, data, TRUE);
             data->mad_ControlChar = tag->ti_Data;
@@ -1858,7 +1891,8 @@ static IPTR Area__OM_GET(struct IClass *cl, Object *obj, struct opGet *msg)
         }
         return TRUE;
     case MUIA_Background:
-        STORE = (IPTR)data->mad_Background;
+        /* the spec given (a string), not what Setup made of it */
+        STORE = (IPTR)data->mad_BackgroundSpec;
         return TRUE;
 
     case MUIA_BottomEdge:
@@ -3529,8 +3563,8 @@ static IPTR Area__MUIM_Cleanup(struct IClass *cl, Object *obj,
     }
 
     /* It's safe to call the following function with NULL */
-    if ((data->mad_Flags & MADF_SHOWSELSTATE) && data->mad_Live &&
-            (data->mad_InputMode != MUIV_InputMode_None)) {
+    /* (not the input mode: it may have been set since Setup) */
+    if (data->mad_Live && data->mad_Live->SelBack) {
         zune_imspec_cleanup(data->mad_Live->SelBack);
         data->mad_Live->SelBack = NULL;
     }
@@ -3864,6 +3898,9 @@ static void handle_press(struct IClass *cl, Object *obj)
     case MUIV_InputMode_RelVerify:
         SetAttrs(obj, MUIA_Selected, TRUE, MUIA_Pressed, TRUE, TAG_DONE);
         set(obj, MUIA_Timer, ++muiAreaData(obj)->mad_Live->Timeval);
+        /* a notification may have closed the window */
+        if (!(_flags(obj) & MADF_SETUP))
+            break;
         {
             struct MUI_AreaLiveX *x = zune_area_livex(obj, data->mad_Live);
 

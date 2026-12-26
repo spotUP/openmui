@@ -31,15 +31,18 @@
 /*** Settings ***************************************************************/
 /* MUI 3.8's Busy settings (Busy.mcp) are in the configuration under 0x8002....:
    numbers as 4 bytes, the two colours as pen specs. Missing = MUI 3.8's defaults. */
+static ULONG clamp(ULONG v, ULONG min, ULONG max)
+{
+    return v < min ? min : v > max ? max : v;
+}
+
 static ULONG cfg_num(Object *obj, ULONG id, ULONG def, ULONG min, ULONG max)
 {
     IPTR d;
 
     if (DoMethod(obj, MUIM_GetConfigItem, id, (IPTR)&d) && d)
     {
-        def = *(ULONG *)d;
-        if (def < min) def = min;
-        if (def > max) def = max;
+        def = clamp(*(ULONG *)d, min, max);
     }
     return def;
 }
@@ -172,10 +175,10 @@ IPTR Busy__OM_SET(Class *cl, Object *obj, struct opSet *msg)
                 restart_timer(obj, data);
                 break;
             case MUIA_Busy_Style: data->style = tag->ti_Data & 3; data->flags |= FLG_STYLESET; redraw = TRUE; break;
-            case MUIA_Busy_Size: data->size = tag->ti_Data; redraw = TRUE; break;
-            case MUIA_Busy_Number: data->number = tag->ti_Data; redraw = TRUE; break;
-            case MUIA_Busy_Fade: data->fade = tag->ti_Data; redraw = TRUE; break;
-            case MUIA_Busy_Frame: data->frame = tag->ti_Data; redraw = TRUE; break;
+            case MUIA_Busy_Size: data->size = clamp(tag->ti_Data, 4, 20); redraw = TRUE; break;
+            case MUIA_Busy_Number: data->number = clamp(tag->ti_Data, 4, 32); redraw = TRUE; break;
+            case MUIA_Busy_Fade: data->fade = clamp(tag->ti_Data, 0, 16); redraw = TRUE; break;
+            case MUIA_Busy_Frame: data->frame = clamp(tag->ti_Data, 0, 4); redraw = TRUE; break;
             case MUIA_Busy_Color1:
             case MUIA_Busy_Color2:
             {

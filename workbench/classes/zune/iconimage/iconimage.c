@@ -98,6 +98,8 @@ IPTR IconImage__MUIM_Draw
 
     get(self, MUIA_Selected, &selected);
 
+    if (IconBase->lib_Version < 44)    /* no LayoutIcon() before OS 3.5 */
+        return rc;
     LayoutIcon(data->iid_DiskObject, _screen(self), TAG_END);
 
     DrawIconState
@@ -125,6 +127,8 @@ IPTR IconImage__MUIM_AskMinMax
     
     memset(&size, 0, sizeof(struct Rectangle));
     
+    if (IconBase->lib_Version < 44)
+        return rc;
     LayoutIcon(data->iid_DiskObject, _screen(self), TAG_END);
     if
     (

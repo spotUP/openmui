@@ -2,7 +2,7 @@
 
  TextEditor.mcc - Textediting MUI Custom Class
  Copyright (C) 1997-2000 Allan Odgaard
- Copyright (C) 2005-2014 TextEditor.mcc Open Source Team
+ Copyright (C) 2005-2021 TextEditor.mcc Open Source Team
 
  This library is free software; you can redistribute it and/or
  modify it under the terms of the GNU Lesser General Public
@@ -79,7 +79,8 @@ HOOKPROTONH(SelectCode, void, void *lvobj, long **parms)
     data->CPos_X += length;
     PasteChars(data, oldpos, data->actualline, length, entry, NULL);
   }
-  set(data->SuggestWindow, MUIA_Window_Open, FALSE);
+  if(data->SuggestWindow != NULL)
+    set(data->SuggestWindow, MUIA_Window_Open, FALSE);
   DoMethod(lvobj, MUIM_List_Clear);
   set(data->object, MUIA_TextEditor_AreaMarked, FALSE);
 
@@ -143,11 +144,8 @@ static BOOL SendRexx(CONST_STRPTR word, CONST_STRPTR command)
       SHOWSTRING(DBF_SPELL, buffer);
 
       rxmsg->rm_Action = RXCOMM;
-       #ifdef __AROS__
-      if((rxmsg->rm_Args[0] = (IPTR)CreateArgstring(buffer, strlen(buffer))) != 0)
-      #else
-      if((rxmsg->rm_Args[0] = CreateArgstring(buffer, strlen(buffer))) != 0)
-      #endif
+      // the artificial type cast to APTR is necessary to avoid warnings for certain systems
+      if((rxmsg->rm_Args[0] = (APTR)CreateArgstring(buffer, strlen(buffer))) != 0)
       {
         if(SafePutMsg("REXX", (struct Message *)rxmsg) == TRUE)
         {
@@ -338,57 +336,90 @@ static BOOL SendCLI(CONST_STRPTR word, CONST_STRPTR command)
 }
 
 ///
-/// SuggestWindow()
-Object *SuggestWindow(struct InstData *data)
+/// CreateSuggestWindow()
+BOOL CreateSuggestWindow(struct InstData *data)
 {
-  Object *window;
-  Object *lvobj;
+  BOOL result;
 
-  window = WindowObject,
-        MUIA_Window_Borderless,     TRUE,
-        MUIA_Window_CloseGadget,    FALSE,
-        MUIA_Window_DepthGadget,    FALSE,
-        MUIA_Window_DragBar,        FALSE,
-        MUIA_Window_SizeGadget,     FALSE,
-        WindowContents, VGroup,
-          MUIA_InnerBottom,       0,
-          MUIA_InnerLeft,         0,
-          MUIA_InnerRight,        0,
-          MUIA_InnerTop,          0,
-          MUIA_Group_PageMode,      TRUE,
-          Child, ListviewObject,
-            MUIA_Listview_Input, FALSE,
-            MUIA_Listview_List, FloattextObject,
-              MUIA_Floattext_Text, "Word is spelled correctly.",
-              MUIA_Frame, MUIV_Frame_ReadList,
-              MUIA_Background, MUII_ListBack,
-              End,
-            End,
-          Child, lvobj = ListviewObject,
-            MUIA_Listview_List, ListObject,
-              MUIA_Frame, MUIV_Frame_InputList,
-              MUIA_Background, MUII_ListBack,
-              MUIA_List_ConstructHook, MUIV_List_ConstructHook_String,
-              MUIA_List_DestructHook, MUIV_List_DestructHook_String,
-              MUIA_List_Pool, data->mypool,
-              End,
+  ENTER();
+
+  if(data->SuggestWindow == NULL)
+  {
+    Object *lvobj;
+
+    if((data->SuggestWindow = WindowObject,
+      MUIA_Window_Borderless,  TRUE,
+      MUIA_Window_CloseGadget, FALSE,
+      MUIA_Window_DepthGadget, FALSE,
+      MUIA_Window_DragBar,     FALSE,
+      MUIA_Window_SizeGadget,  FALSE,
+      WindowContents, data->SuggestPageGroup = VGroup,
+        MUIA_InnerBottom, 0,
+        MUIA_InnerLeft,   0,
+        MUIA_InnerRight,  0,
+        MUIA_InnerTop,    0,
+        MUIA_Group_PageMode,      TRUE,
+        Child, ListviewObject,
+          MUIA_Listview_Input, FALSE,
+          MUIA_Listview_List, FloattextObject,
+            MUIA_Floattext_Text, "Word is spelled correctly.",
+            MUIA_Frame, MUIV_Frame_ReadList,
+            MUIA_Background, MUII_ListBack,
             End,
           End,
-        End;
+        Child, lvobj = ListviewObject,
+          MUIA_Listview_List, ListObject,
+            MUIA_Frame, MUIV_Frame_InputList,
+            MUIA_Background, MUII_ListBack,
+            MUIA_List_ConstructHook, MUIV_List_ConstructHook_String,
+            MUIA_List_DestructHook, MUIV_List_DestructHook_String,
+            MUIA_List_Pool, data->mypool,
+            End,
+          End,
+        End,
+      End) != NULL)
+    {
+      DoMethod(lvobj, MUIM_Notify, MUIA_Listview_DoubleClick, TRUE, MUIV_Notify_Self, 3, MUIM_CallHook, &SelectHook, data);
+      DoMethod(data->SuggestWindow, MUIM_Notify, MUIA_Window_CloseRequest, TRUE, MUIV_Notify_Self, 3, MUIM_Set, MUIA_Window_Open, FALSE);
+      DoMethod(data->SuggestWindow, MUIM_Notify, MUIA_Window_Open, MUIV_EveryTime, data->object, 3, MUIM_Set, MUIA_TextEditor_PopWindow_Open, MUIV_TriggerValue);
 
-  DoMethod(lvobj, MUIM_Notify, MUIA_Listview_DoubleClick, TRUE,
-      MUIV_Notify_Self, 3, MUIM_CallHook, &SelectHook, data);
+      data->SuggestListview = lvobj;
 
-  DoMethod(window, MUIM_Notify, MUIA_Window_CloseRequest, TRUE,
-      MUIV_Notify_Self, 3, MUIM_Set, MUIA_Window_Open, FALSE);
+      DoMethod(_app(data->object), OM_ADDMEMBER, data->SuggestWindow);
 
-  DoMethod(window, MUIM_Notify, MUIA_Window_Open, MUIV_EveryTime,
-      data->object, 3, MUIM_Set, MUIA_TextEditor_PopWindow_Open, MUIV_TriggerValue);
+      result = TRUE;
+    }
+    else
+    {
+      result = FALSE;
+    }
+  }
+  else
+  {
+    result = TRUE;
+  }
 
-  data->SuggestListview = lvobj;
+  RETURN(result);
+  return result;
+}
 
-  RETURN(window);
-  return window;
+///
+/// DisposeSuggestWindow()
+void DisposeSuggestWindow(struct InstData *data)
+{
+  ENTER();
+
+  if(data->SuggestWindow != NULL)
+  {
+    set(data->SuggestWindow, MUIA_Window_Open, FALSE);
+    DoMethod(_app(data->object), OM_REMMEMBER, data->SuggestWindow);
+    MUI_DisposeObject(data->SuggestWindow);
+    data->SuggestWindow = NULL;
+    data->SuggestPageGroup = NULL;
+    data->SuggestListview = NULL;
+  }
+
+  LEAVE();
 }
 
 ///
@@ -452,7 +483,7 @@ void SuggestWord(struct InstData *data)
 
   ENTER();
 
-  if(IsAlpha(data->mylocale, line->line.Contents[data->CPos_X]))
+  if(IsAlpha(data->mylocale, (ULONG)line->line.Contents[data->CPos_X]) && CreateSuggestWindow(data) == TRUE)
   {
     if(Enabled(data))
     {
@@ -465,7 +496,7 @@ void SuggestWord(struct InstData *data)
     }
 */
 
-    while(data->CPos_X != 0 && (IsAlpha(data->mylocale, line->line.Contents[data->CPos_X-1]) || line->line.Contents[data->CPos_X-1] == '-' || line->line.Contents[data->CPos_X-1] == '\''))
+    while(data->CPos_X != 0 && (IsAlpha(data->mylocale, (ULONG)line->line.Contents[data->CPos_X-1]) || line->line.Contents[data->CPos_X-1] == '-' || line->line.Contents[data->CPos_X-1] == '\''))
     {
       GoPreviousWord(data);
     }
@@ -481,7 +512,7 @@ void SuggestWord(struct InstData *data)
     left  += _mleft(data->object) + FlowSpace(data, line->line.Flow, line->line.Contents+(data->CPos_X-pos.x)) + TextLength(&data->tmprp, line->line.Contents+(data->CPos_X-pos.x), pos.x);
     top += data->ypos + (data->fontheight * (line_nr + pos.lines));
 
-    while(data->CPos_X < line->line.Length && (IsAlpha(data->mylocale, line->line.Contents[data->CPos_X]) || line->line.Contents[data->CPos_X] == '-' || line->line.Contents[data->CPos_X] == '\''))
+    while(data->CPos_X < line->line.Length && (IsAlpha(data->mylocale, (ULONG)line->line.Contents[data->CPos_X]) || line->line.Contents[data->CPos_X] == '-' || line->line.Contents[data->CPos_X] == '\''))
     {
       data->CPos_X++;
     }
@@ -506,9 +537,7 @@ void SuggestWord(struct InstData *data)
 
       if(isFlagSet(data->flags, FLG_CheckWords) && LookupWord(data, word) == TRUE)
       {
-        Object *group = (Object *)xget(data->SuggestWindow, MUIA_Window_RootObject);
-
-        set(group, MUIA_Group_ActivePage, MUIV_Group_ActivePage_First);
+        set(data->SuggestPageGroup, MUIA_Group_ActivePage, MUIV_Group_ActivePage_First);
 
         SetAttrs(data->SuggestWindow, MUIA_Window_Activate, TRUE,
                                       MUIA_Window_DefaultObject, NULL,
@@ -568,7 +597,7 @@ void SpellCheckWord(struct InstData *data)
 {
   ENTER();
 
-  if(data->TypeAndSpell == TRUE && data->CPos_X != 0 && IsAlpha(data->mylocale, data->actualline->line.Contents[data->CPos_X-1]))
+  if(data->TypeAndSpell == TRUE && data->CPos_X != 0 && IsAlpha(data->mylocale, (ULONG)data->actualline->line.Contents[data->CPos_X-1]))
   {
     LONG start;
     LONG end = data->CPos_X;
@@ -583,12 +612,14 @@ void SpellCheckWord(struct InstData *data)
     start = data->CPos_X;
     data->CPos_X = end;
 
-    if(start-end < 256 && data->actualline == line)
+    if(data->actualline == line)
     {
       char word[256];
 
-      strlcpy(word, &data->actualline->line.Contents[start], end-start+1);
+      // make a copy of the selected word, 256 characters at most
+      strlcpy(word, &data->actualline->line.Contents[start], MIN((LONG)sizeof(word), end-start+1));
 
+      // now pass this to the spell checker
       if(LookupWord(data, word) == FALSE)
         DisplayBeep(NULL);
     }

@@ -306,23 +306,23 @@ IPTR Graph__OM_SET(Class *cl, Object *obj, struct opSet *msg)
 
             /* Set the input value ceiling and stepping */
             case MUIA_Graph_ValueCeiling:
-                data->graph_ValCeiling = tag->ti_Data;
+                data->graph_ValCeiling = tag->ti_Data ? tag->ti_Data : 1;
                 count++;
                 break;
 
             case MUIA_Graph_ValueStep:
-                data->graph_ValStepping = tag->ti_Data;
+                data->graph_ValStepping = tag->ti_Data ? tag->ti_Data : 1;
                 count++;
                 break;
 
             /* Set the period ceiling and stepping */
             case MUIA_Graph_PeriodCeiling:
-                data->graph_PeriodCeiling = tag->ti_Data;
+                data->graph_PeriodCeiling = tag->ti_Data ? tag->ti_Data : 1;
                 count++;
                 break;
 
             case MUIA_Graph_PeriodStep:
-                data->graph_PeriodStepping = tag->ti_Data;
+                data->graph_PeriodStepping = tag->ti_Data ? tag->ti_Data : 1;
                 count++;
                 break;
 
@@ -646,10 +646,9 @@ IPTR Graph__MUIM_Draw(Class *cl, Object *obj, struct MUIP_Draw *msg)
             struct RastPort *drp;
             if ((drp = CloneRastPort(renderPort)))
             {
-                IPTR dispDepth = GetBitMapAttr(drp->BitMap, BMA_DEPTH);
                 APTR tmpbuf;
 
-                if ((tmpbuf = (APTR)AllocMem(objWidth * objHeight * dispDepth, MEMF_CHIP | MEMF_CLEAR)))
+                if ((tmpbuf = (APTR)AllocMem(RASSIZE(objWidth, objHeight), MEMF_CHIP | MEMF_CLEAR)))
                 {
                     APTR vectors;
                     if ((vectors = AllocVec((data->graph_EntryCount + 5) * 5, MEMF_ANY | MEMF_CLEAR)))
@@ -665,7 +664,7 @@ IPTR Graph__MUIM_Draw(Class *cl, Object *obj, struct MUIP_Draw *msg)
 
                         drp->AreaInfo = &fAInfo;
 
-                        InitTmpRas(&fRasTmp, tmpbuf, objWidth * objHeight * dispDepth);
+                        InitTmpRas(&fRasTmp, tmpbuf, RASSIZE(objWidth, objHeight));
                         drp->TmpRas = &fRasTmp;
 
                         InitArea( &fAInfo, vectors, data->graph_EntryCount  + 4);
@@ -718,7 +717,8 @@ IPTR Graph__MUIM_Draw(Class *cl, Object *obj, struct MUIP_Draw *msg)
                         }
                         FreeVec(vectors);
                     }
-                    FreeMem(tmpbuf, objWidth * objHeight * dispDepth);
+                    WaitBlit();
+                    FreeMem(tmpbuf, RASSIZE(objWidth, objHeight));
                 }
                 drp->AreaInfo = NULL;
                 drp->TmpRas = NULL;

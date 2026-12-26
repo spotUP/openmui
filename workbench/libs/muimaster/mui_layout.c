@@ -73,11 +73,10 @@
     {
         /* I'm not yet sure what to do by virtual groups in virtual groups,
          * eighter add their offsets too or not, will be tested soon */
-        IPTR val = 0;
-        get(parent,MUIA_Virtgroup_Left,&val);
-        left -= val;
-        get(parent,MUIA_Virtgroup_Top,&val);
-        top -= val;
+        const LONG *off = zune_group_virt_offset(parent);
+
+        left -= off[0];
+        top -= off[1];
     }
 
     return ZuneLayoutInline(obj, left + _mleft(parent), top + _mtop(parent),

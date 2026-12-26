@@ -293,14 +293,40 @@ static BOOL make_bitmap(struct IClass *cl, Object *obj)
         return FALSE;
     }
 
+    bodyptr = data->body;
+
+    /* The BODY's rows are planes as the bitmap's are: copied. Through
+     * chunky pixels and WritePixelLine8 a 316 x 100 logo of 5 planes took
+     * over a second at every window opening on a 68020. */
+    if (GetBitMapAttr(data->bm, BMA_FLAGS) & BMF_STANDARD)
+    {
+        LONG at = 0;
+
+        for (y = 0; y < data->height; y++)
+        {
+            UBYTE *src = bodyptr;
+
+            if (data->compression)
+            {
+                bodyptr = unpack_byterun1(bodyptr, unpackptr, bpl);
+                src = unpackptr;
+            }
+            else
+                bodyptr += bpl;
+            for (x = 0; x < data->depth; x++, src += bpr)
+                CopyMem(src, data->bm->Planes[x] + at, bpr);
+            at += data->bm->BytesPerRow;
+        }
+        FreeVec(chunkyline);
+        return TRUE;
+    }
+
     /* a plane for each of the bitmap's: "a copy of rp" (bitmap.c) */
     InitRastPort(&temprp);
     temprp.BitMap = AllocBitMap(data->width, 1, data->depth, 0, NULL);
 
     InitRastPort(&bmrp);
     bmrp.BitMap = data->bm;
-
-    bodyptr = data->body;
 
     for (y = 0; y < data->height; y++)
     {

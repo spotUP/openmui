@@ -350,102 +350,32 @@ static void semiround_bevel_draw(const struct ZuneFrameGfx *zf,
  Modern frame styles - contemporary flat and minimal designs
 **************************************************************************/
 
-/**
- * Draw a smooth circle corner using Bresenham's circle algorithm
- * @param rp RastPort to draw on
- * @param cx Center X coordinate
- * @param cy Center Y coordinate
- * @param radius Circle radius
- * @param pen Pen color to use
- * @param quadrant Which quadrant to draw:
- *                 1 = Northeast (top-right corner)
- *                 2 = Northwest (top-left corner)
- *                 4 = Southwest (bottom-left corner)
- *                 8 = Southeast (bottom-right corner)
- */
-static void draw_smooth_corner(struct RastPort *rp, int cx, int cy, int radius,
-                               ULONG pen, int quadrant)
-{
-    int x = 0, y = radius;
-    int d = 3 - 2 * radius;
-
-    SetAPen(rp, pen);
-
-    while (y >= x) {
-        /* Draw pixels in selected quadrant only */
-        if (quadrant & 1) { /* Northeast (top-right corner) */
-            WritePixel(rp, cx + x, cy - y);
-            WritePixel(rp, cx + y, cy - x);
-        }
-        if (quadrant & 2) { /* Northwest (top-left corner) */
-            WritePixel(rp, cx - x, cy - y);
-            WritePixel(rp, cx - y, cy - x);
-        }
-        if (quadrant & 4) { /* Southwest (bottom-left corner) */
-            WritePixel(rp, cx - x, cy + y);
-            WritePixel(rp, cx - y, cy + x);
-        }
-        if (quadrant & 8) { /* Southeast (bottom-right corner) */
-            WritePixel(rp, cx + x, cy + y);
-            WritePixel(rp, cx + y, cy + x);
-        }
-
-        if (d > 0) {
-            y--;
-            d = d + 4 * (x - y) + 10;
-        } else {
-            d = d + 4 * x + 6;
-        }
-        x++;
-    }
-}
+/* One step of Bresenham's circle, from (x, y) to the next pixel of the
+ * octant */
+#define CIRCLE_STEP(x, y, d) \
+    do { \
+        if (d > 0) \
+        { \
+            y--; \
+            d += 4 * (x - y) + 10; \
+        } \
+        else \
+            d += 4 * x + 6; \
+        x++; \
+    } while (0)
 
 /**
- * Helper function to fill the connection pixels between circle and straight
- * edges This ensures no gaps appear between the curved corners and straight
- * lines
+ * B: Rounded frame, in one pen
  */
-static void fill_corner_connections(struct RastPort *rp, int left, int top,
-                                    int width, int height, int radius,
-                                    ULONG light_pen, ULONG dark_pen)
-{
-    /* Fill the exact pixels where curves should connect to straight lines */
-
-    /* Top-left corner connections */
-    SetAPen(rp, light_pen);
-    WritePixel(rp, left + radius, top); /* Top edge connection */
-    WritePixel(rp, left, top + radius); /* Left edge connection */
-
-    /* Top-right corner connections */
-    WritePixel(rp, left + width - radius - 1, top); /* Top edge connection */
-    SetAPen(rp, dark_pen);
-    WritePixel(rp, left + width - 1, top + radius); /* Right edge connection */
-
-    /* Bottom-left corner connections */
-    SetAPen(rp, light_pen);
-    WritePixel(rp, left, top + height - radius - 1); /* Left edge connection */
-    SetAPen(rp, dark_pen);
-    WritePixel(rp, left + radius, top + height - 1); /* Bottom edge connection */
-
-    /* Bottom-right corner connections */
-    WritePixel(rp, left + width - radius - 1, top + height - 1); /* Bottom edge */
-    WritePixel(rp, left + width - 1, top + height - radius - 1); /* Right edge */
-}
-
-/**
- * D: Rounded frame
- * Parameters moved from globals to struct dt_frame_image members
- */
-/* Frame parameters are now part of the dt_frame_image struct */
-
-static void frame_rounded_draw(const struct ZuneFrameGfx *zf, struct dt_frame_image *fi,
-                               struct MUI_RenderInfo *mri, int left, int top, int width,
-                               int height, ULONG light_pen, ULONG dark_pen)
+static void frame_rounded_draw(struct dt_frame_image *fi,
+    struct MUI_RenderInfo *mri, int left, int top, int width, int height,
+    ULONG pen)
 {
     struct RastPort *rp = mri->mri_RastPort;
-
-    /* Use the radius from the frame image struct */
     int radius = fi ? fi->border_radius : 8;
+    int x0 = left + radius, x1 = left + width - radius - 1;
+    int y0 = top + radius, y1 = top + height - radius - 1;
+    int x = 0, y = radius, d = 3 - 2 * radius, run = 0;
 
     if (width <= radius * 2 + 4 || height <= radius * 2 + 4)
         return; /* Need space for radius plus some margin */
@@ -461,79 +391,65 @@ static void frame_rounded_draw(const struct ZuneFrameGfx *zf, struct dt_frame_im
     if (frame_width > height / 2)
         frame_width = height / 2;
 
-    SetAPen(rp, light_pen);
-    /* Top edge: from end of left curve to start of right curve */
-    RectFill(rp, left + radius, top, left + width - radius - 1,
-             top + frame_width - 1);
-    /* Left edge: from end of top curve to start of bottom curve */
-    RectFill(rp, left, top + radius, left + frame_width - 1,
-             top + height - radius - 1);
+    /* the corners' pixels in the outermost row and column only make the
+     * edges longer */
+    if (frame_width < 2)
+        while (y == radius && y >= x)
+        {
+            run = x;
+            CIRCLE_STEP(x, y, d);
+        }
 
-    SetAPen(rp, dark_pen);
-    /* Bottom edge: from end of left curve to start of right curve */
-    RectFill(rp, left + radius, top + height - frame_width,
-             left + width - radius - 1, top + height - 1);
-    /* Right edge: from end of top curve to start of bottom curve */
-    RectFill(rp, left + width - frame_width, top + radius, left + width - 1,
-             top + height - radius - 1);
+    SetAPen(rp, pen);
+    /* Top, left, bottom and right edge */
+    RectFill(rp, x0 - run, top, x1 + run, top + frame_width - 1);
+    RectFill(rp, left, y0 - run, left + frame_width - 1, y1 + run);
+    RectFill(rp, x0 - run, top + height - frame_width, x1 + run,
+        top + height - 1);
+    RectFill(rp, left + width - frame_width, y0 - run, left + width - 1,
+        y1 + run);
 
-    if (frame_width < 2) {
-        /* Top-left corner: center at (left+radius, top+radius) */
-        draw_smooth_corner(rp, left + radius, top + radius, radius,
-                           light_pen, 2);
-
-        /* Top-right corner: center at (left+width-radius-1, top+radius) */
-        draw_smooth_corner(rp, left + width - radius - 1, top + radius, radius,
-                           light_pen, 1);
-
-        /* Bottom-left corner: center at (left+radius, top+height-radius-1) */
-        draw_smooth_corner(rp, left + radius, top + height - radius - 1, radius,
-                           dark_pen, 4);
-
-        /* Bottom-right corner: center at (left+width-radius-1, top+height-radius-1)
-         */
-        draw_smooth_corner(rp, left + width - radius - 1, top + height - radius - 1,
-                           radius, dark_pen, 8);
-    } else {
-        /* Draw solid rounded corners by filling the corner areas pixel by pixel */
-        int x, y;
-
-        for (y = 0; y < radius; y++) {
-            for (x = 0; x < radius; x++) {
-                int dx = radius - x - 1;
-                int dy = radius - y - 1;
-                int distance_sq = dx * dx + dy * dy;
-                int outer_radius_sq = radius * radius;
-                int inner_radius = radius - frame_width;
-                int inner_radius_sq = inner_radius * inner_radius;
-
-                /* Only draw if pixel is in the border area (between inner and outer
-                 * radius) */
-                if (distance_sq < outer_radius_sq &&
-                        (inner_radius <= 0 || distance_sq >= inner_radius_sq)) {
-                    /* Top-left corner */
-                    SetAPen(rp, light_pen);
-                    WritePixel(rp, left + x, top + y);
-
-                    /* Top-right corner - mirror x coordinate */
-                    WritePixel(rp, left + width - x - 1, top + y);
-
-                    /* Bottom-left corner - mirror y coordinate */
-                    SetAPen(rp, dark_pen);
-                    WritePixel(rp, left + x, top + height - y - 1);
-
-                    /* Bottom-right corner - mirror both x and y coordinates */
-                    WritePixel(rp, left + width - x - 1, top + height - y - 1);
-                }
+    if (frame_width < 2)
+    {
+        while (y >= x)
+        {
+            WritePixel(rp, x0 - x, y0 - y);
+            WritePixel(rp, x1 + x, y0 - y);
+            WritePixel(rp, x0 - x, y1 + y);
+            WritePixel(rp, x1 + x, y1 + y);
+            if (x != y)
+            {
+                WritePixel(rp, x0 - y, y0 - x);
+                WritePixel(rp, x1 + y, y0 - x);
+                WritePixel(rp, x0 - y, y1 + x);
+                WritePixel(rp, x1 + y, y1 + x);
             }
+            CIRCLE_STEP(x, y, d);
         }
     }
-    // 1,
-    //                    radius - 1, mri->mri_Pens[MPEN_HALFSHADOW], 8);
+    else
+    {
+        /* Solid corners: the pixels between the inner and outer radius */
+        WORD inner = radius - frame_width, dx, dy;
+        int outer_sq = radius * radius;
+        int inner_sq = inner > 0 ? inner * inner : 0;
 
-    /* Ensure perfect connections between curves and straight lines */
-    fill_corner_connections(rp, left, top, width, height, radius,
-                            light_pen, dark_pen);
+        for (y = 0; y < radius; y++)
+            for (x = 0; x < radius; x++)
+            {
+                dx = radius - x - 1;
+                dy = radius - y - 1;
+                d = dx * dx + dy * dy;
+                if (d < outer_sq && d >= inner_sq)
+                {
+                    WritePixel(rp, left + x, top + y);
+                    WritePixel(rp, left + width - x - 1, top + y);
+                    WritePixel(rp, left + x, top + height - y - 1);
+                    WritePixel(rp, left + width - x - 1,
+                        top + height - y - 1);
+                }
+            }
+    }
 }
 
 /* The outline's pen: the settings' MUICFG_Frame_OutlineColor if set,
@@ -545,28 +461,13 @@ static ULONG rounded_outline_pen(struct MUI_RenderInfo *mri)
     return pen != -1 ? MUIPEN(pen) : mri->mri_Pens[MPEN_HALFSHADOW];
 }
 
-/**
- * Rounded frame (raised state)
- */
+/* Rounded frame, raised and pressed alike */
 static void frame_rounded_up_draw(const struct ZuneFrameGfx *zf, struct dt_frame_image *fi,
                                   struct MUI_RenderInfo *mri, int left, int top, int width,
                                   int height)
 {
-    ULONG pen = rounded_outline_pen(mri);
-
-    frame_rounded_draw(zf, fi, mri, left, top, width, height, pen, pen);
-}
-
-/**
- * Rounded frame (pressed state)
- */
-static void frame_rounded_down_draw(const struct ZuneFrameGfx *zf, struct dt_frame_image *fi,
-                                    struct MUI_RenderInfo *mri, int left, int top,
-                                    int width, int height)
-{
-    ULONG pen = rounded_outline_pen(mri);
-
-    frame_rounded_draw(zf, fi, mri, left, top, width, height, pen, pen);
+    frame_rounded_draw(fi, mri, left, top, width, height,
+        rounded_outline_pen(mri));
 }
 
 #ifdef ZUNE_FRAMES_MODULE
@@ -583,6 +484,6 @@ const struct ZuneFrameGfx zune_round_frames[10] = {
     {semiround_bevel_draw, 2, 2, 2, 2, 2, 1, 0},
     {semiround_bevel_draw, 2, 2, 2, 2, 2, 1, 1},
     {frame_rounded_up_draw, 2, 2, 2, 2, 1, 8},
-    {frame_rounded_down_draw, 2, 2, 2, 2, 1, 8},
+    {frame_rounded_up_draw, 2, 2, 2, 2, 1, 8},
 };
 #endif

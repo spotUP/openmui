@@ -50,6 +50,7 @@ extern struct Library *MUIMasterBase;
 #define DTC_PICTURES 0
 #endif
 #if DTC_PICTURES
+#include "ilbmdecode.c"
 static struct List dt_list;
 static int dt_initialized;
 #endif
@@ -377,6 +378,11 @@ static struct BitMap *dt_node_bitmap(struct dt_node *node, APTR *mask,
     struct BitMap *bitmap = NULL;
 
     *mask = NULL;
+    if (node->ilbm)
+    {
+        *mask = node->ilbm->mask;
+        return node->ilbm->bm;
+    }
     if (node->png)
     {
         *mask = node->png->mask;
@@ -1136,9 +1142,182 @@ static __attribute__((noinline)) BOOL dt_load_png(struct dt_node *node,
     return TRUE;
 }
 
-struct dt_node *dt_load_picture(CONST_STRPTR filename, struct Screen *scr)
+/* The pictures that are not there: settings that name pictures of an
+ * uninstalled MUI had each looked for in up to eight places again, for
+ * every image of every window opened. Checksums of the last ones, all
+ * forgotten when settings are loaded (a program starts, or they change).
+ * Under ZuneSemaphore. */
+#define DT_MISSING 128
+static ULONG dt_missing[DT_MISSING];
+static UWORD dt_nmissing, dt_misspos;
+static UBYTE dt_missloads;
+
+/* Is filename known to be missing? With add: it did not load; keep it if
+ * there is no such file (a picture that is there may load later, with
+ * more memory). A name without a device means another file in each
+ * program's current drawer: the task is in its checksum. */
+static __attribute__((noinline)) ULONG dt_missing_sum(CONST_STRPTR filename)
+{
+    CONST_STRPTR s;
+    ULONG sum = 1;
+
+    if (dt_missloads != MUIMB(MUIMasterBase)->CfgLoads)
+    {
+        dt_missloads = MUIMB(MUIMasterBase)->CfgLoads;
+        dt_nmissing = dt_misspos = 0;
+    }
+    if (!strchr(filename, ':'))
+        sum = (ULONG)FindTask(NULL);
+    for (s = filename; *s; s++)
+        sum = (sum << 5) + sum + (UBYTE)*s;
+    return sum;
+}
+
+/* filename is not there */
+static __attribute__((noinline)) void dt_missing_add(CONST_STRPTR filename)
+{
+    dt_missing[dt_misspos] = dt_missing_sum(filename);
+    if (++dt_misspos > dt_nmissing)
+        dt_nmissing = dt_misspos;
+    if (dt_misspos == DT_MISSING)
+        dt_misspos = 0;
+}
+
+static __attribute__((noinline)) BOOL dt_is_missing(CONST_STRPTR filename,
+    BOOL add)
+{
+    struct Process *me = (struct Process *)FindTask(NULL);
+    ULONG sum = dt_missing_sum(filename);
+    UWORD i;
+    BPTR lock;
+    APTR win;
+
+    if (!add)
+    {
+        for (i = 0; i < dt_nmissing; i++)
+            if (dt_missing[i] == sum)
+                return TRUE;
+        return FALSE;
+    }
+    if (me->pr_Task.tc_Node.ln_Type != NT_PROCESS)
+        return FALSE;
+    win = me->pr_WindowPtr;
+    me->pr_WindowPtr = (APTR)-1;
+    if ((lock = Lock(filename, SHARED_LOCK)))
+        UnLock(lock);
+    else if (IoErr() != ERROR_NO_FREE_STORE)
+        dt_missing_add(filename);
+    me->pr_WindowPtr = win;
+    return FALSE;
+}
+
+/* Brushes OpenMUI read itself are kept when their last window closes
+ * (count 0, the newest last in dt_list): a window opened again, a popup,
+ * a program started next to another had every arrow and check mark read
+ * and made again, 9 files for an ordinary window. A kept one is plain
+ * memory (a planar bitmap, no pens or datatypes objects of a screen), is
+ * taken again for the same screen address, pens and depth, and after a
+ * settings load only if its file's date and size are still the same. At
+ * most DT_KEPT of them; all freed when the last program closes the
+ * library (dt_free_kept). */
+#define DT_KEPT 24
+static UWORD dt_nkept;
+
+static __attribute__((noinline)) void dt_node_free(struct dt_node *node)
+{
+    Remove((struct Node *)node);
+    if (node->bfi != NULL)
+    {
+        if (node->bfi->BitMap != NULL)
+        {
+            WaitBlit();
+            FreeBitMap(node->bfi->BitMap);
+        }
+        FreeVec(node->bfi);
+    }
+    if (node->mode == MODE_PROP)
+        FreePropConfig(node);
+    else if (node->ilbm)
+        ilbm_free(node->ilbm);
+    else if (node->png)
+        dt_png_free(node->png);
+    else
+        DisposeDTObject(node->o);
+    FreeVec(node->filename);
+    FreeVec(node);
+}
+
+/* May the brush be kept? Its file's date is known and its bitmap is plain
+ * planar memory (a graphics card's would have to be freed at times when
+ * that is not safe); its depth is remembered for the next window */
+static __attribute__((noinline)) BOOL dt_keepable(struct ilbm_pic *pic)
+{
+    if (!pic->stamp[3]
+        || !(GetBitMapAttr(pic->bm, BMA_FLAGS) & BMF_STANDARD))
+        return FALSE;
+    pic->depth = GetBitMapAttr(pic->bm, BMA_DEPTH);
+    return TRUE;
+}
+
+/* the oldest kept brush, or all of them */
+static void dt_kept_free(BOOL all)
+{
+    struct dt_node *node, *next;
+
+    for (node = List_First(&dt_list); node && dt_nkept; node = next)
+    {
+        next = Node_Next(node);
+        if (!node->count)
+        {
+            dt_node_free(node);
+            dt_nkept--;
+            if (!all)
+                break;
+        }
+    }
+}
+
+/* The library's last close: no task is in here, no semaphore */
+void dt_free_kept(void)
+{
+    MUIMB(MUIMasterBase)->PicturesKept = 0;
+    if (dt_initialized)
+        dt_kept_free(TRUE);
+}
+
+/* A name's checksum, letters folded: every lookup compared the name with
+ * each loaded picture's (utility's Stricmp over 40 characters that mostly
+ * begin alike, three lookups per brush, 18 pictures: 500 calls a window) */
+static __attribute__((noinline)) ULONG dt_name_sum(CONST_STRPTR s)
+{
+    ULONG sum = 1;
+    UBYTE c;
+
+    while ((c = *s++))
+        sum = (sum << 5) + sum + (c | 0x20);
+    return sum;
+}
+
+/* A kept brush (count 0) is taken for a window again if it is still good
+ * (ilbm_kept_valid), else freed: FALSE, the caller loads it */
+static __attribute__((noinline)) BOOL dt_kept_take(struct dt_node *node,
+    struct Screen *scr)
+{
+    dt_nkept--;
+    if (ilbm_kept_valid(node->ilbm, node->filename, scr))
+        return TRUE;
+    dt_node_free(node);
+    return FALSE;
+}
+
+/* pens: a brush's, NULL for a picture. drawers: for a name without a
+ * device, or one of those places put before it: only these are remembered
+ * as missing; a file a program names in full may be made at any time. */
+static struct dt_node *dt_load(CONST_STRPTR filename, struct Screen *scr,
+    const UWORD *pens, BOOL drawers)
 {
     struct dt_node *node;
+    ULONG sum = dt_name_sum(filename);
     ObtainSemaphore(&MUIMB(MUIMasterBase)->ZuneSemaphore);
     if (!dt_initialized)
     {
@@ -1149,8 +1328,13 @@ struct dt_node *dt_load_picture(CONST_STRPTR filename, struct Screen *scr)
     node = List_First(&dt_list);
     while (node)
     {
-        if (!Stricmp(filename, node->filename) && scr == node->scr)
+        if (node->namesum == sum && scr == node->scr
+            && !Stricmp(filename, node->filename)
+            && (node->ilbm ? pens && !memcmp(pens, node->ilbm->pens,
+                sizeof(node->ilbm->pens)) : node->brush == (pens != NULL)))
         {
+            if (!node->count && !dt_kept_take(node, scr))
+                break;
             node->count++;
             ReleaseSemaphore(&MUIMB(MUIMasterBase)->ZuneSemaphore);
             return node;
@@ -1158,12 +1342,18 @@ struct dt_node *dt_load_picture(CONST_STRPTR filename, struct Screen *scr)
         node = Node_Next(node);
     }
 
+    if (drawers && dt_is_missing(filename, FALSE))
+    {
+        ReleaseSemaphore(&MUIMB(MUIMasterBase)->ZuneSemaphore);
+        return NULL;
+    }
     if ((node =
         (struct dt_node *)AllocVec(sizeof(struct dt_node), MEMF_CLEAR)))
     {
 
         if ((node->filename = StrDup(filename)))
         {
+            node->namesum = sum;
             STRPTR part = FilePart(filename);
             /* create the datatypes object */
             D(bug("[Zune:DTC] %s: loading %s\n", __func__, filename));
@@ -1189,7 +1379,28 @@ struct dt_node *dt_load_picture(CONST_STRPTR filename, struct Screen *scr)
             }
             else
             {
-                if (dt_load_png(node, filename, scr)
+                BOOL nofile = FALSE;
+
+                if (pens && scr
+                    && (node->ilbm = ilbm_load(filename, scr, pens,
+                        &nofile)))
+                {
+                    node->width = node->ilbm->w;
+                    node->height = node->ilbm->h;
+                }
+                /* no such file (the name alone and two of the three
+                 * images drawers, for a brush of MUI's): nothing else is
+                 * asked for it */
+                if (nofile)
+                {
+                    FreeVec(node->filename);
+                    FreeVec(node);
+                    if (drawers)
+                        dt_missing_add(filename);
+                    ReleaseSemaphore(&MUIMB(MUIMasterBase)->ZuneSemaphore);
+                    return NULL;
+                }
+                if (node->ilbm || dt_load_png(node, filename, scr)
                     || (node->o = LoadDTPicture(filename, scr, TRUE, TRUE)))
                 {
                     struct BitMapHeader *bmhd = NULL;
@@ -1206,6 +1417,7 @@ struct dt_node *dt_load_picture(CONST_STRPTR filename, struct Screen *scr)
                         D(bug("[Zune:DTC] %s: picture @ 0x%p = %ldx%ld\n", __func__, node->o,
                                 node->width, node->height));
                     }
+                    node->brush = pens != NULL;
                     node->scr = scr;
                     node->count = 1;
                     AddTail((struct List *)&dt_list, (struct Node *)node);
@@ -1216,9 +1428,119 @@ struct dt_node *dt_load_picture(CONST_STRPTR filename, struct Screen *scr)
             FreeVec(node->filename);
         }
         FreeVec(node);
+        if (drawers)
+            dt_is_missing(filename, TRUE);
     }
     ReleaseSemaphore(&MUIMB(MUIMasterBase)->ZuneSemaphore);
     return NULL;
+}
+
+struct dt_node *dt_load_picture(CONST_STRPTR filename, struct Screen *scr)
+{
+    return dt_load(filename, scr, NULL, FALSE);
+}
+
+/* A brush by its spec's name: the name as it is, or for a name without a
+ * device in the images drawers. That was four lookups from the library
+ * for a brush of MUI's drawer (three that fail), each a call into this
+ * module and a path made and freed, for every image at every opening of
+ * a window. Now one call; the picture the name led to since the settings
+ * were last loaded (a program's start: then the places are searched
+ * again) is found by one walk of the pictures. */
+static __attribute__((noinline)) LONG dt_len(CONST_STRPTR s)
+{
+    CONST_STRPTR e = s;
+
+    while (*e)
+        e++;
+    return e - s;
+}
+
+static __attribute__((noinline)) BOOL dt_same_pens(const UWORD *a,
+    const UWORD *b)
+{
+    UWORD i;
+
+    for (i = 0; i < MPEN_COUNT; i++)
+        if (a[i] != b[i])
+            return FALSE;
+    return TRUE;
+}
+
+struct dt_node *dt_load_brush(CONST_STRPTR name, struct Screen *scr,
+    const UWORD *pens)
+{
+    static CONST_STRPTR const prefixes[] = {
+        IMSPEC_EXTERNAL_PREFIX,
+#ifdef IMSPEC_EXTERNAL_PREFIX2
+        IMSPEC_EXTERNAL_PREFIX2,
+#endif
+#ifdef IMSPEC_EXTERNAL_PREFIX3
+        IMSPEC_EXTERNAL_PREFIX3,
+#endif
+    };
+    struct dt_node *node, *dt;
+    ULONG sum;
+    LONG ln, lf;
+    int p, size;
+    STRPTR fullpath;
+
+    if (strchr(name, ':'))
+        return dt_load(name, scr, pens, FALSE);
+    sum = dt_name_sum(name);
+    ln = dt_len(name);
+    ObtainSemaphore(&MUIMB(MUIMasterBase)->ZuneSemaphore);
+    for (node = dt_initialized ? List_First(&dt_list) : NULL; node;
+        node = Node_Next(node))
+        if (node->specsum == sum && node->ilbm && node->scr == scr && pens
+            && node->specloads == MUIMB(MUIMasterBase)->CfgLoads
+            && dt_same_pens(pens, node->ilbm->pens)
+            && (lf = dt_len(node->filename)) >= ln
+            && !Stricmp(node->filename + lf - ln, name))
+        {
+            if (!node->count && !dt_kept_take(node, scr))
+                break;
+            node->count++;
+            ReleaseSemaphore(&MUIMB(MUIMasterBase)->ZuneSemaphore);
+            return node;
+        }
+    ReleaseSemaphore(&MUIMB(MUIMasterBase)->ZuneSemaphore);
+
+    dt = dt_load(name, scr, pens, TRUE);
+    for (p = 0; !dt && p < sizeof(prefixes) / sizeof(prefixes[0]); p++)
+    {
+        size = dt_len(prefixes[p]) + ln + 1;
+        if ((fullpath = (STRPTR)AllocVec(size, MEMF_ANY)))
+        {
+            strcpy(fullpath, prefixes[p]);
+            strcat(fullpath, name);
+            fullpath[size - 1] = 0;
+            dt = dt_load(fullpath, scr, pens, TRUE);
+            FreeVec(fullpath);
+        }
+    }
+    if (dt)
+    {
+        dt->specsum = sum;
+        dt->specloads = MUIMB(MUIMasterBase)->CfgLoads;
+    }
+    return dt;
+}
+
+/* Nobody shows node any more: kept (the newest last), or freed */
+static __attribute__((noinline)) void dt_node_drop(struct dt_node *node)
+{
+    if (!node->ilbm || !dt_keepable(node->ilbm))
+    {
+        dt_node_free(node);
+        return;
+    }
+    if (dt_nkept >= DT_KEPT)
+        dt_kept_free(FALSE);
+    Remove((struct Node *)node);
+    AddTail((struct List *)&dt_list, (struct Node *)node);
+    dt_nkept++;
+    MUIMB(MUIMasterBase)->PicturesKept = 1;
 }
 
 void dt_dispose_picture(struct dt_node *node)
@@ -1229,24 +1551,7 @@ void dt_dispose_picture(struct dt_node *node)
         node->count--;
         if (!node->count)
         {
-            Remove((struct Node *)node);
-            if (node->bfi != NULL)
-            {
-                if (node->bfi->BitMap != NULL)
-                {
-                    WaitBlit();
-                    FreeBitMap(node->bfi->BitMap);
-                }
-                FreeVec(node->bfi);
-            }
-            if (node->mode == MODE_PROP)
-                FreePropConfig(node);
-            else if (node->png)
-                dt_png_free(node->png);
-            else
-                DisposeDTObject(node->o);
-            FreeVec(node->filename);
-            FreeVec(node);
+            dt_node_drop(node);
         }
     }
     ReleaseSemaphore(&MUIMB(MUIMasterBase)->ZuneSemaphore);
@@ -1282,7 +1587,7 @@ void dt_put_on_rastport(struct dt_node *node, struct RastPort *rp, int x,
     BOOL doAlpha = TRUE;
 
     o = node->o;
-    if (NULL == o && NULL == node->png)
+    if (NULL == o && NULL == node->png && NULL == node->ilbm)
         return;
 
 #ifdef __mc68000
@@ -1350,7 +1655,7 @@ void dt_put_mim_on_rastport(struct dt_node *node, struct RastPort *rp,
     Object *o;
 
     o = node->o;
-    if (NULL == o && NULL == node->png)
+    if (NULL == o && NULL == node->png && NULL == node->ilbm)
         return;
     int width = dt_width(node) >> 1;
     BOOL doAlpha = TRUE;
@@ -1557,7 +1862,7 @@ void dt_put_on_rastport_tiled(struct dt_node *node, struct RastPort *rp,
     APTR mask;
 
     o = node->o;
-    if ((!o && !node->png) || dt_width(node) <= 0 || dt_height(node) <= 0
+    if ((!o && !node->png && !node->ilbm) || dt_width(node) <= 0 || dt_height(node) <= 0
         || x2 < x1 || y2 < y1)
         return;
 

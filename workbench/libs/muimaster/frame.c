@@ -347,7 +347,7 @@ static const struct ZuneFrameGfx builtin_gfx[2 * (FST_ROUNDED + 1)] = {
     {ROUND(frame_semiround_bevel_down_draw), 2, 2, 2, 2, 2, 1},
     /* B : FST_ROUNDED */
     {ROUND(frame_rounded_up_draw), 2, 2, 2, 2, 1, 8},
-    {ROUND(frame_rounded_down_draw), 2, 2, 2, 2, 1, 8},
+    {ROUND(frame_rounded_up_draw), 2, 2, 2, 2, 1, 8},
 };
 
 /* Thick frames, for render infos without MUIMRI_THINFRAMES: types 1, 2, 3,

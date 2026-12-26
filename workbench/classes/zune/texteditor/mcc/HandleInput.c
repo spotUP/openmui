@@ -2,7 +2,7 @@
 
  TextEditor.mcc - Textediting MUI Custom Class
  Copyright (C) 1997-2000 Allan Odgaard
- Copyright (C) 2005-2014 TextEditor.mcc Open Source Team
+ Copyright (C) 2005-2021 TextEditor.mcc Open Source Team
 
  This library is free software; you can redistribute it and/or
  modify it under the terms of the GNU Lesser General Public
@@ -97,7 +97,7 @@ static BOOL MatchQual(struct InstData *data, ULONG input, ULONG match, UWORD act
   if(input == match)
     result = TRUE;
 
-  if(result == FALSE && ((input & ~data->blockqual) == match))
+  if(result == FALSE && data->blockqual != 0 && (input & ~data->blockqual) == match)
   {
     if(action == MUIV_TextEditor_KeyAction_Up           ||
        action == MUIV_TextEditor_KeyAction_Down         ||
@@ -487,7 +487,8 @@ void Key_Normal(struct InstData *data, char key)
 
   // check if the user wants to do a direct spell checking while
   // writing some text.
-  if(key != '-' && IsAlpha(data->mylocale, key) == FALSE)
+  // make sure to strip any possibly implicitly extended sign
+  if(key != '-' && IsAlpha(data->mylocale, key & 0x000000ff) == FALSE)
   {
     // only perform a spell check if it has been enabled
     if(data->TypeAndSpell == TRUE)
@@ -609,13 +610,13 @@ static BOOL ReactOnRawKey(struct InstData *data, struct IntuiMessage *imsg)
     if(dummy == 1)
       data->pixel_x = 0;
 
-    if((data->CPos_X != oldCPos_X || oldactualline != data->actualline) || (!(imsg->Qualifier & data->blockqual) && data->blockinfo.enabled == TRUE))
+    if((data->CPos_X != oldCPos_X || oldactualline != data->actualline) || (data->blockqual != 0 && !(imsg->Qualifier & data->blockqual) && data->blockinfo.enabled == TRUE))
     {
       SetCursor(data, oldCPos_X, oldactualline, FALSE);
 
       if(isFlagClear(data->flags, FLG_ReadOnly))
       {
-        if(imsg->Qualifier & data->blockqual)
+        if(data->blockqual != 0 && (imsg->Qualifier & data->blockqual) != 0)
         {
           data->blockinfo.stopline = data->actualline;
           data->blockinfo.stopx = data->CPos_X;
@@ -969,7 +970,7 @@ IPTR mHandleInput(struct IClass *cl, Object *obj, struct MUIP_HandleEvent *msg)
               if(imsg->MouseX >= _left(obj) &&
                  imsg->MouseX <= _right(obj) &&
                  imsg->MouseY >= data->ypos &&
-                 imsg->MouseY <  data->ypos+(data->maxlines * data->fontheight))
+                 imsg->MouseY < _bottom(obj))
               {
                 if(isFlagClear(data->flags, FLG_Active) &&
                    isFlagClear(data->flags, FLG_Activated) &&
@@ -993,6 +994,10 @@ IPTR mHandleInput(struct IClass *cl, Object *obj, struct MUIP_HandleEvent *msg)
                   setFlag(data->flags, FLG_Activated);
                   SetCursor(data, data->CPos_X, data->actualline, FALSE);
                   PosFromCursor(data, imsg->MouseX, imsg->MouseY);
+
+                  // if the user clicked the partially displayed line at the bottom : make it totally visible
+                  if(imsg->MouseY > data->ypos+(data->maxlines * data->fontheight))
+                    ScrollIntoDisplay(data);
 
                   if(isFlagSet(imsg->Qualifier, IEQUALIFIER_LSHIFT) || isFlagSet(imsg->Qualifier, IEQUALIFIER_RSHIFT))
                     data->selectmode = 0;
@@ -1187,8 +1192,14 @@ static void EraseBlock(struct InstData *data, ULONG flags)
 
   if(Enabled(data))
   {
+    // check whether the block contains any meta data
+    BOOL hasMetaData = ContainsMetaData(data);
+
     DoBlock(data, flags|CUTF_CUT);
     data->HasChanged = TRUE;
+    data->ContentsChanged = TRUE;
+    data->MetaDataChanged |= hasMetaData;
+    data->ChangeEvent = TRUE;
   }
   else
   {
@@ -1539,8 +1550,8 @@ void MarkText(struct InstData *data, LONG x1, struct line_node *line1, LONG x2, 
     line_nr1 = 0;
 
   line_nr2 += pos2.lines-1;
-  if(line_nr2 >= data->maxlines)
-    line_nr2 = data->maxlines-1;
+  if(line_nr2 > data->maxlines)
+    line_nr2 = data->maxlines;
 
   if(line_nr1 <= line_nr2)
     DumpText(data, data->visual_y+line_nr1, line_nr1, line_nr2+1, FALSE);

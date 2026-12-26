@@ -209,6 +209,10 @@ ZMC_CHECK(ZunePictureModule, do_frame_rects, 28);
 ZMC_CHECK(ZunePictureModule, boopsi_open, 32);
 ZMC_CHECK(ZunePictureModule, boopsi_close, 36);
 ZMC_CHECK(ZunePictureModule, show_png, 40);
+#define ZMC_OFS_ZunePictureModule_free_kept 44
+ZMC_CHECK(ZunePictureModule, free_kept, 44);
+#define ZMC_OFS_ZunePictureModule_load_brush 48
+ZMC_CHECK(ZunePictureModule, load_brush, 48);
 
 #define ZMC_OFS_ZuneDragDropModule_create 0
 #define ZMC_OFS_ZuneDragDropModule_delete 4
@@ -382,6 +386,10 @@ ZMC(zmc_boopsi_image_close, ZMOD_PICTURE, ZunePictureModule, boopsi_close,
 
 /* Image's MUIM_Show for a PNG brush (datatypescache.c) */
 ZMC(dt_show_png, ZMOD_PICTURE, ZunePictureModule, show_png, 2, 0);
+/* the brushes kept for the next window (LibClose, the last opener) */
+ZMC(dt_free_kept, ZMOD_PICTURE, ZunePictureModule, free_kept, 0, 0);
+/* a brush by its spec's name: as it is, or in the images drawers */
+ZMC(dt_load_brush, ZMOD_PICTURE, ZunePictureModule, load_brush, 3, 0);
 
 struct dt_frame_image *zmc_load_custom_frame(CONST_STRPTR filename,
     struct Screen *scr);
@@ -603,8 +611,14 @@ ZMC(zune_mui4_register_backfill, ZMOD_MUI4DRAW, ZuneMui4drawModule,
  * format has no SORTABLE, so MUI 3 programs never get there). */
 #define ZMC_OFS_ZuneFramesModule_area_round_background 4
 ZMC_CHECK(ZuneFramesModule, area_round_background, 4);
-ZMC(zune_area_round_background, ZMOD_FRAMES, ZuneFramesModule,
-    area_round_background, 4, 0);
+/* called for every rounded object drawn: through the kept table */
+UBYTE zune_area_round_background(Object *obj, ULONG flags,
+    const struct ZuneFrameGfx *zframe, BOOL drawframe)
+{
+    const struct ZuneFramesModule *m = zune_frames_module();
+
+    return m ? m->area_round_background(obj, flags, zframe, drawframe) : 0;
+}
 #define ZMC_OFS_ZuneFramesModule_active_outline 8
 ZMC_CHECK(ZuneFramesModule, active_outline, 8);
 ZMC(zune_round_outline, ZMOD_FRAMES, ZuneFramesModule, active_outline, 2, 0);

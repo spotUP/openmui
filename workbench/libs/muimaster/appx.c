@@ -413,8 +413,10 @@ BOOL zune_app_iconify(struct MUI_ApplicationData *data, Object *obj,
     if (on)
     {
         struct ZunePrefsNew *prefs = data->app_GlobalInfo.mgi_Prefs;
-        STRPTR appname = data->app_Title ? data->app_Title
-            : (STRPTR) "Unnamed";
+        /* (got, not read: an older library still in memory has no such
+         * field) */
+        STRPTR title = (STRPTR)XGET(obj, MUIA_Application_IconifyTitle);
+        STRPTR appname = title ? title : data->app_Title ? data->app_Title : (STRPTR) "Unnamed";
         struct DiskObject *dobj =
             (struct DiskObject *)XGET(obj, MUIA_Application_DiskObject);
         /* the defaults: ENV(ARC):SYS/def_AppIcon, def_MUI, def_Zune,
@@ -444,7 +446,9 @@ BOOL zune_app_iconify(struct MUI_ApplicationData *data, Object *obj,
         data->app_AppIcon = AddAppIconA(0L, 0L, appname, data->app_AppPort,
             BNULL, dobj, NULL);
     back:
-        return data->app_AppIcon || data->app_AppMenu || data->app_Broker;
+        if (data->app_AppIcon || data->app_AppMenu || data->app_Broker)
+            return TRUE;
+        /* not iconified: the default icon goes as at an uniconify */
     }
     if (data->app_AppMenu)
         RemoveAppMenuItem(data->app_AppMenu);
@@ -455,7 +459,7 @@ BOOL zune_app_iconify(struct MUI_ApplicationData *data, Object *obj,
     if (data->app_DefaultDiskObject)
         FreeDiskObject(data->app_DefaultDiskObject);
     data->app_DefaultDiskObject = NULL;
-    return TRUE;
+    return !on;
 }
 
 /* A commodities message (the library replies it): Exchange's commands

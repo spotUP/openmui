@@ -2,7 +2,7 @@
 
  NListtree.mcc - New Listtree MUI Custom Class
  Copyright (C) 1999-2001 by Carsten Scholling
- Copyright (C) 2001-2014 NList Open Source Team
+ Copyright (C) 2001-2021 NList Open Source Team
 
  This library is free software; you can redistribute it and/or
  modify it under the terms of the GNU Lesser General Public
@@ -38,8 +38,10 @@ APTR NewObject( struct IClass *classPtr, CONST_STRPTR classID, Tag tag1, ... )
 { return NewObjectA(classPtr, classID, (struct TagItem *)&tag1); }
 ULONG SetAttrs( APTR object, ULONG tag1, ... )
 { return SetAttrsA(object, (struct TagItem *)&tag1); }
+#ifndef EasyRequest
 LONG EasyRequest( struct Window *window, CONST struct EasyStruct *easyStruct, ULONG *idcmpPtr, ... )
 { return EasyRequestArgs(window, easyStruct, idcmpPtr, (const APTR) ((ULONG) &idcmpPtr + sizeof(ULONG *))); }
+#endif
 
 #include <proto/dos.h>
 struct Process *CreateNewProcTags( ULONG tag1, ... )

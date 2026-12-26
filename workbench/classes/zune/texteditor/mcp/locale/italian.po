@@ -1,5 +1,5 @@
 # Translation catalog description file (pot-style)
-# $Id: italian.po 954 2014-04-05 11:31:14Z damato $
+# $Id$
 # 
 # version 2
 # Translators:
@@ -9,8 +9,8 @@ msgstr ""
 "Report-Msgid-Bugs-To: http://sf.net/p/texteditor-mcc/\n"
 "POT-Creation-Date: 2014-02-23 12:29+0100\n"
 "PO-Revision-Date: 2014-04-02 14:52+0000\n"
-"Last-Translator: tboeckel <tboeckel@gmx.de>\n"
-"Language-Team: Italian (http://www.transifex.com/projects/p/texteditor-mcc/language/it/)\n"
+"Last-Translator: Thore Böckelmann <tboeckel@gmx.de>\n"
+"Language-Team: Italian (http://www.transifex.com/ato/texteditor-mcc/language/it/)\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"

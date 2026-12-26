@@ -128,6 +128,11 @@ struct ZunePictureModule
         struct Library **, Object **, UWORD *);
     void (*boopsi_close)(struct Library *, Object *);
     void (*show_png)(Object *, struct MUI_ImageSpec_intern *);
+    /* (new entries at the end, the others as they were: a library of
+     * before an update, still in memory, may load a newer module) */
+    void (*free_kept)(void);
+    struct dt_node *(*load_brush)(CONST_STRPTR, struct Screen *,
+        const UWORD *);
 };
 
 /* PNG pictures OpenMUI decodes itself (pngdecode.c). Only Zpicture.mui

@@ -1,4 +1,4 @@
-; $VER: Install-OpenMUI 2.8 (03.12.2026) OpenMUI [EDITION]
+; $VER: Install-OpenMUI 3.0 (23.12.2026) OpenMUI [EDITION]
 ; Amiga Installer script, Installer 43 or newer (OS 3.1: Installer 43.3
 ; from Aminet; OS 3.2: SYS:System/Installer). tools/release.py fills in the
 ; lines marked COMPONENT_... when it builds the archive.
@@ -17,11 +17,22 @@
 ; - installs a bundled MUI class only when the user has no newer one of
 ;   their own (in any LIBS:MUI drawer but MUI's own; classes of a real MUI
 ;   are written for that MUI and are not used by OpenMUI);
-; - Spot's UP-MCC and the themes are in OpenMUI Extras, an archive with its
-;   own installer (dist/Install-Extras, which shares this script's
-;   procedures); release 1.0 (and builds before 03.12.2026) installed
-;   UP-MCC with OpenMUI, so an update from one of those removes it with
-;   the earlier installation and says that OpenMUI Extras brings it back;
+; - options (one question, all chosen by default): the bundled MUI classes
+;   (without it only Rawimage.mcc, which the preferences program uses); the
+;   translations;
+;   Spot's UP-MCC, in the build for this Amiga's processor (the package has
+;   one for the 68000 and one for the 68020; its classes into LIBS:MUI
+;   unless the user has the same or a newer one, as for the bundled classes;
+;   up-mcc.library into LIBS: unless the same or newer is there; its font and
+;   themes only where the user has none of that name); the Up Rough themes
+;   for the preferences program into ENVARC:OpenMUI/Themes (over older
+;   copies, kept in the backup), none chosen. UP-MCC and the themes are
+;   written down in their
+;   own record, SYS:OpenMUI/Extras/Data: "Use real MUI" leaves them (UP-MCC
+;   works with a real MUI too), Uninstall removes them with OpenMUI (the
+;   switch removes that record first). From 03.12.2026 to 1.1 they came in
+;   an archive of their own, OpenMUI Extras, with that same record: one
+;   installed is removed first like an earlier OpenMUI;
 ; - an earlier OpenMUI installation is removed first (its backups put
 ;   back), so that an update starts from the user's own files; the
 ;   settings (ENVARC:OpenMUI, ENV:OpenMUI) are kept;
@@ -63,9 +74,15 @@
 (set #manifest (tackon #data "Manifest"))
 (set #manifestnew (tackon #data "Manifest.new"))
 (set #repfile (tackon #data "InstallReport"))
+; the optional parts' own record (UP-MCC, the themes)
+(set #xhome (tackon #home "Extras"))
+(set #xdata (tackon #xhome "Data"))
+(set #xbackup (tackon #xdata "Backup"))
+(set #xmanifest (tackon #xdata "Manifest"))
+(set #extras (tackon #package "Extras"))
+; where P_Class takes the bundled classes from
+(set #classsrc (tackon #package "Libs/MUI"))
 
-; ==== shared with Install-Extras: begin (release.py copies the lines
-; between these markers into it, where it says COMPONENT_SHARED) ====
 (set #sysdir (expandpath "SYS:"))
 ; The first directory of LIBS: and LOCALE:. Through the assign itself a
 ; drawer that exists only in a later directory (MUI:Libs/mui, MUI:Locale)
@@ -255,7 +272,7 @@
 ; looked at for this: its classes belong to that MUI (Use real MUI brings
 ; them back) and are not used by OpenMUI.
 (procedure P_Class #name
-    (set #src (tackon (tackon #package "Libs/MUI") #name))
+    (set #src (tackon #classsrc #name))
     (set #bv (getversion #src))
     (set #best -1)
     (set #bestat "")
@@ -291,14 +308,14 @@
         (
             (set #nrebuilt (+ #nrebuilt 1))
             (P_Line (cat #name " " (P_Version #bv)
-                ": an earlier OpenMUI/Zune68 build, in the backup, updated."))
+                ": earlier build, updated."))
             (P_Put #src #libsmui #name)
         )
     (if (>= #best #bv)
         (
             (set #nkept (+ #nkept 1))
-            (P_Line (cat #name " " (P_Version #best) ": yours, kept ("
-                "bundled: " (P_Version #bv) ")."))
+            (P_Line (cat #name " " (P_Version #best) ": kept (bundled: "
+                (P_Version #bv) ")."))
         )
         (
             (if (>= #best 0)
@@ -306,8 +323,8 @@
                     (
                         (set #nolder (+ #nolder 1))
                         (P_Line (cat #name " " (P_Version #best)
-                            ": yours, older: in the backup, the bundled "
-                            (P_Version #bv) " installed."))
+                            ": older, now "
+                            (P_Version #bv) "."))
                     )
                     (
                         (set #nleft (+ #nleft 1))
@@ -345,8 +362,8 @@
     (if (>= #best #bv)
         (
             (set #nkept (+ #nkept 1))
-            (P_Line (cat #name " " (P_Version #best) ": yours, kept ("
-                "bundled: " (P_Version #bv) ")."))
+            (P_Line (cat #name " " (P_Version #best) ": kept (bundled: "
+                (P_Version #bv) ")."))
         )
         (P_Put #src #libsdir #name)
     )
@@ -363,37 +380,82 @@
     )
 )
 
-; The details on pages of 8 lines at most, one message each
-(procedure P_Pages
-    (set #np (/ (+ #nlines 7) 8))
+; Text on message pages. A page holds 13 rows above the buttons and the
+; Installer neither scrolls nor stops there: anything longer runs behind the
+; buttons. So every text whose length is not fixed goes through P_Paged,
+; which counts rows, not lines: a line of more than 50 characters wraps (the
+; page is about 52 wide), and as it breaks at words, each row after the
+; first is counted as 40.
+(procedure P_LineRows #n
+    (if (> #n 50) (+ 1 (/ (- #n 1) 40)) 1)
+)
+
+; One pass over #ptext: counts the pages in #pg, and shows them if #pshow.
+; At most 10 rows a page, under the title and a blank row.
+(procedure P_PageWalk #pshow
+    (set #pg 0)
     (set #pos 0)
-    (set #len (strlen #report))
-    (set #pg 1)
-    (while (<= #pg #np)
+    (set #start 0)
+    (set #rows 0)
+    (set #len (strlen #ptext))
+    (while (< #start #len)
         (
-            (set #start #pos)
-            (set #cnt 0)
-            (while (and (< #cnt 8) (< #pos #len))
+            ; the next line, #pos to #eol
+            (set #eol #pos)
+            (while (and (< #eol #len) (<> (substr #ptext #eol 1) "\n"))
+                (set #eol (+ #eol 1))
+            )
+            (set #lrows (P_LineRows (- #eol #pos)))
+            ; the page ends before a line that does not fit, and at the end
+            (if (or (>= #pos #len)
+                    (and (> #rows 0) (> (+ #rows #lrows) 10)))
                 (
-                    (while (and (< #pos #len) (<> (substr #report #pos 1) "\n"))
-                        (set #pos (+ #pos 1))
+                    (set #pg (+ #pg 1))
+                    (if #pshow
+                        (message #ptitle
+                            (if (> #np 1) (cat ", page " #pg " of " #np) "")
+                            ":\n\n" (substr #ptext #start (- #pos #start))
+                            (all))
                     )
-                    (set #pos (+ #pos 1))
-                    (set #cnt (+ #cnt 1))
+                    (set #start #pos)
+                    (set #rows 0)
+                )
+                (
+                    (set #rows (+ #rows #lrows))
+                    (set #pos (+ #eol 1))
+                    (if (> #pos #len) (set #pos #len))
                 )
             )
-            (message "Details, page " #pg " of " #np "\n\n"
-                (substr #report #start (- #pos #start))
-                (if (= #pg #np)
-                    (if (= @pretend 0)
-                        (cat "\nAll of it: " #repfile) "")
-                    "")
-                (all))
-            (set #pg (+ #pg 1))
         )
     )
 )
-; ==== shared with Install-Extras: end ====
+
+(procedure P_Paged #ptitle0 #ptext0
+    (set #ptitle #ptitle0)
+    (set #ptext #ptext0)
+    (set #np 0)
+    (P_PageWalk 0)
+    (set #np #pg)
+    (P_PageWalk 1)
+)
+
+; The rows of a text, for joining two texts on one page
+(procedure P_Rows #t
+    (set #rows 0)
+    (set #rp 0)
+    (set #rlen (strlen #t))
+    (while (< #rp #rlen)
+        (
+            (set #rs #rp)
+            (while (and (< #rp #rlen) (<> (substr #t #rp 1) "\n"))
+                (set #rp (+ #rp 1))
+            )
+            (set #rows (+ #rows (P_LineRows (- #rp #rs))))
+            (set #rp (+ #rp 1))
+        )
+    )
+    #rows
+)
 
 (onerror
     (P_SaveRecord)
@@ -411,6 +473,8 @@
 ; ---- check the package ----
 (if (or
         (<> (exists (tackon #package "Libs/muimaster.library")) 1)
+        (<> (exists (tackon #extras "68000/Libs/up-mcc.library")) 1)
+        (<> (exists (tackon #extras "68020/Libs/up-mcc.library")) 1)
         (<> (exists #tool) 1)
     )
     (abort "The package is incomplete. Extract the complete archive again.")
@@ -418,7 +482,6 @@
 ; COMPONENT_PREFLIGHT
 
 ; ---- what is there ----
-; ==== shared with Install-Extras: begin (its COMPONENT_DETECT) ====
 (set #found "")
 (set #muidir "")
 (set #muiname "")
@@ -442,9 +505,8 @@
                 (if (= #major 19) (set #muiname "MUI 3"))
                 (if (= #major 20) (set #muiname "MUI 4"))
                 (if (>= #major 21) (set #muiname "MUI 5"))
-                (set #found (cat #found #muiname " (muimaster.library "
-                    (P_Version #muiver) ") in " #muidir
-                    (if (<> #muiassign "") " (MUI:)" "") ".\n"))
+                (set #found (cat #found #muiname " " (P_Version #muiver)
+                    " in " #muidir (if (<> #muiassign "") " (MUI:)" "") ".\n"))
             )
             (set #found (cat #found "A MUI drawer " #muidir
                 " without Libs/muimaster.library.\n"))
@@ -485,7 +547,6 @@
         (set #i (+ #i 1))
     )
 )
-; ==== shared with Install-Extras: end ====
 (if (= (exists (tackon #libsdir "muimaster.library.zune68-old") (noreq)) 1)
     (set #found (cat #found (tackon #libsdir "muimaster.library.zune68-old")
         ": Zune68's earlier backup, left as it is.\n"))
@@ -496,6 +557,14 @@
 (if #old
     (set #found (cat #found "Zune68k lean (this program's old name) is in "
         #oldhome ": removed first, your files put back.\n"))
+)
+; a real MUI whose library sits where OpenMUI's is now: seen only by the
+; switch icons the earlier installation made for it
+(if (and #update (= (exists (tackon #home "Use real MUI") (noreq)) 1))
+    (set #realmui 1))
+(set #xupdate (= (exists #xmanifest (noreq)) 1))
+(if #xupdate
+    (set #found (cat #found "UP-MCC/themes in " #xhome ": updated.\n"))
 )
 (if #update
     (set #found (cat #found "OpenMUI is installed in " #home ".\n"))
@@ -522,14 +591,22 @@
 )
 (if (= #found "") (set #found "No MUI was found.\n"))
 
-(message "On this Amiga:\n\n" #found "\n"
+(set #tail
     (if #realmui
-        (cat "Your MUI stays as it is (its files and S:User-Startup "
-             "lines too). OpenMUI goes to " #libsdir ", searched first; "
-             "\"Use real MUI\" in " #home " switches back.")
+        (cat "Your MUI and its startup lines stay as they are. OpenMUI "
+             "goes to " #libsdir ", searched first; \"Use real MUI\" "
+             "switches back.")
         (cat "OpenMUI goes to " #libsdir ". Nothing is added to S:Startup-"
-             "Sequence or S:User-Startup."))
-    (all)
+             "Sequence or S:User-Startup.")))
+; A page holds 13 rows above the buttons: the heading and a blank row, the
+; list, a blank row and the 3 rows of #tail. A longer list gets pages of
+; its own, so that no text is hidden behind the buttons.
+(if (> (P_Rows #found) 7)
+    (
+        (P_Paged "On this Amiga" #found)
+        (message #tail (all))
+    )
+    (message "On this Amiga:\n\n" #found "\n" #tail (all))
 )
 
 ; ---- installed already: update or remove ----
@@ -565,13 +642,40 @@
     )
 )
 
+; ---- what to install: asked before anything is removed, so that Abort
+; here leaves the earlier installation as it is ----
+(set #opts (askoptions
+    (prompt "OpenMUI itself is always installed. Also install:")
+    (help "Bundled MUI classes: NList, NListtree, TextEditor, BetterString, "
+        "TheBar, Busy, Listtree and others, with their settings pages. Many "
+        "MUI programs need them; each goes in only where you have no same or "
+        "newer one. (Rawimage.mcc, which OpenMUI's settings use, is always "
+        "installed.)\n\n"
+        "Translations: catalogs for 22 languages, to "
+        (tackon #localedir "Catalogs") ". Without them OpenMUI and its "
+        "classes speak English.\n\n"
+        "UP-MCC: Spot's flat-look MUI classes (UP-Button, UP-List and nine "
+        "more) with up-mcc.library, the Inter font and UP-MCC's Dark and "
+        "Light themes. Programs written for UP-MCC need them; they also work "
+        "with a real MUI, so \"Use real MUI\" leaves them in place.\n\n"
+        "Up Rough themes: Up Rough Dark and Light (and Lowres variants for "
+        "640x256 screens) in the Theme cycle on the System page of OpenMUI's "
+        "settings. None is chosen for you.\n\n"
+        "Everything installed can be removed again with Uninstall.")
+    (choices "Bundled MUI classes (NList, TextEditor...)"
+        "Translations (22 languages)"
+        "UP-MCC classes by Spot"
+        "Up Rough themes for the settings")
+    (default 15)
+))
+(set #bundled (bitand #opts 1))
+(set #catalogs (bitand #opts 2))
+(set #upmcc (bitand #opts 4))
+(set #themes (bitand #opts 8))
+
 ; ---- remove an earlier installation, so that its backups come back ----
-; Release 1.0 (and builds before 03.12.2026) installed UP-MCC and, later,
-; the themes (now OpenMUI Extras): they go with it, and the last message says so
-(set #hadextras 0)
-(if #update
-    (if (= 0 (run (cat "C:Search >NIL: " (P_Quote #manifest) " up-mcc.library QUIET") (safe)))
-        (set #hadextras 1)))
+; (the switch removes the optional parts' record with it; release 1.0 had
+; UP-MCC in OpenMUI's own record, which goes the same way)
 (if #update
     (if (= @pretend 0)
         (
@@ -600,16 +704,22 @@
         )
     )
 )
-(complete 10)
 
-(set #catalogs (askbool
-    (prompt "Install the translations (catalogs for 28 languages) to "
-        (tackon #localedir "Catalogs") "?")
-    (help "Without them OpenMUI and its classes speak English. They can be "
-        "removed again with Uninstall like every other file.")
-    (choices "Install" "Skip")
-    (default 1)
-))
+; ---- OpenMUI Extras installed without (or after) OpenMUI's record: its
+; own record, removed the same way ----
+(if (= (exists #xmanifest (noreq)) 1)
+    (if (= @pretend 0)
+        (
+            (working "Removing the earlier UP-MCC and themes...")
+            (if (<> 0 (run (cat (P_Quote #tool) " UNINSTALL QUIET HOME=" (P_Quote #xhome))))
+                (abort "The earlier UP-MCC and themes could not be removed "
+                    "completely (a file in use or protected?). Nothing new "
+                    "was installed. See " #xdata ".")
+            )
+        )
+    )
+)
+(complete 10)
 
 ; ---- the OpenMUI drawer: the record, the switch, Uninstall ----
 (P_OwnDir #home)
@@ -634,6 +744,7 @@
 ; what is left in its LIBS:Zune (the user's) to the backup, written down ----
 (if (= @pretend 0)
     (if (<> 0 (run (cat (P_Quote #tool) " MIGRATE QUIET HOME=" (P_Quote #home)
+            (if (or #update #old) " SETTINGS" "")
             (if (and (or #update #old) (= (exists #oldzunedir (noreq)) 2))
                 (cat " " (P_Quote (P_Rel #oldzunedir))) ""))))
         (message "Some files in " #oldzunedir " could not be moved to the "
@@ -671,8 +782,13 @@
 ; ---- the bundled MUI classes ----
 (working "Installing the MUI classes...")
 (P_MakeDir #libsmui)
-(foreach (tackon #package "Libs/MUI") "#?.mc(c|p)"
-    (P_Class @each-name)
+; the option: all of them; without it only the one OpenMUI's settings
+; program uses itself (its page icons)
+(if #bundled
+    (foreach (tackon #package "Libs/MUI") "#?.mc(c|p)"
+        (P_Class @each-name)
+    )
+    (P_Class "Rawimage.mcc")
 )
 (P_SaveRecord)
 
@@ -686,37 +802,103 @@
         (P_SaveRecord)
     )
 )
+(complete 85)
+
+; ---- the options UP-MCC and the themes, in their own record ----
+(if (or #upmcc #themes)
+    (
+        (P_SaveRecord)
+        (set #manifest #xmanifest)
+        (set #manifestnew (tackon #xdata "Manifest.new"))
+        (set #backup #xbackup)
+        (P_OwnDir #xhome)
+        (P_OwnDir #xdata)
+        (P_OwnDir #xbackup)
+        (P_SaveRecord)
+    )
+)
+(if #upmcc
+    (
+        (working "Installing UP-MCC...")
+        ; the 68020 build has bit field and long multiply instructions,
+        ; which crash a 68000 or 68010; the 68000 build runs on every
+        ; processor, so one not named here gets that
+        (set #cpu (database "cpu"))
+        (set #upbuild (tackon #extras
+            (if (or (or (= #cpu "68020") (= #cpu "68030"))
+                    (or (= #cpu "68040") (= #cpu "68060")))
+                "68020" "68000")))
+        (set #classsrc (tackon #upbuild "Libs/MUI"))
+        (P_MakeDir #libsmui)
+        (foreach #classsrc "#?.mc(c|p)"
+            (P_Class @each-name)
+        )
+        (P_Library (tackon #upbuild "Libs/up-mcc.library") "up-mcc.library")
+        (P_Keep (tackon #extras "Fonts/Inter-Regular.ttf") (expandpath "FONTS:")
+            "Inter-Regular.ttf")
+        (P_MakeDir "ENVARC:UP-MCC")
+        (P_MakeDir "ENV:UP-MCC")
+        (P_Keep (tackon #extras "Themes/UP-MCC/Dark.theme") "ENVARC:UP-MCC" "Dark.theme")
+        (P_Keep (tackon #extras "Themes/UP-MCC/Light.theme") "ENVARC:UP-MCC" "Light.theme")
+        (P_Keep (tackon #extras "Themes/UP-MCC/Dark.theme") "ENV:UP-MCC" "Dark.theme")
+        (P_Keep (tackon #extras "Themes/UP-MCC/Light.theme") "ENV:UP-MCC" "Light.theme")
+        (P_SaveRecord)
+    )
+)
+(complete 95)
+; the themes OpenMUI's preferences program offers (Theme cycle on the
+; System page) where it looks for them; none is chosen
+(if #themes
+    (
+        (working "Installing the themes...")
+        (P_MakeDir "ENVARC:OpenMUI")
+        (P_MakeDir "ENVARC:OpenMUI/Themes")
+        (P_Put (tackon #extras "Themes/OpenMUI/Up Rough Dark.prefs") "ENVARC:OpenMUI/Themes" "Up Rough Dark.prefs")
+        (P_Put (tackon #extras "Themes/OpenMUI/Up Rough Light.prefs") "ENVARC:OpenMUI/Themes" "Up Rough Light.prefs")
+        (P_Put (tackon #extras "Themes/OpenMUI/Up Rough Dark Lowres.prefs") "ENVARC:OpenMUI/Themes" "Up Rough Dark Lowres.prefs")
+        (P_Put (tackon #extras "Themes/OpenMUI/Up Rough Light Lowres.prefs") "ENVARC:OpenMUI/Themes" "Up Rough Light Lowres.prefs")
+        ; the themes as first released: how the preferences program knows
+        ; their values in settings saved with that release (themes.h THEMES_OLD)
+        (P_MakeDir "ENVARC:OpenMUI/Themes/Old")
+        (P_Put (tackon #extras "Themes/OpenMUI/Old/Up Rough Dark.prefs") "ENVARC:OpenMUI/Themes/Old" "Up Rough Dark.prefs")
+        (P_Put (tackon #extras "Themes/OpenMUI/Old/Up Rough Light.prefs") "ENVARC:OpenMUI/Themes/Old" "Up Rough Light.prefs")
+        (P_SaveRecord)
+    )
+)
 (complete 100)
 
 (P_FlushReport)
 (if @pretend
     (message "Pretend mode: nothing was changed.\n\n"
         "Your classes that would be kept: " #nkept "." (all))
-    (message "OpenMUI [EDITION] is installed: " #done " files.\n"
-        (if (> #nb 0)
-            (cat #nb " files it replaced are kept in\n" #backup ".\n") "")
-        (if (> #nkept 0)
-            (cat #nkept " of your own classes were the same or newer\n"
-                "and were kept.\n") "")
-        (if (> #nolder 0)
-            (cat #nolder " older classes of yours are in the backup.\n") "")
-        (if (> #nrebuilt 0)
-            (cat #nrebuilt " classes from an earlier OpenMUI or Zune68\n"
-                "were updated (the old ones are in the backup).\n") "")
-        (if (> #nleft 0)
-            (cat #nleft " older classes of yours are left where they are.\n") "")
-        (if (> #nown 0)
-            (cat #nown " classes of " #muiname " stay for it.\n") "")
-        "Reboot to use it. Settings: SYS:Prefs/OpenMUI.\n"
-        (if #hadextras
-            (cat "\nUP-MCC and the Up Rough themes are no longer part of "
-                "OpenMUI: the earlier installation's copies went with it. "
-                "Install OpenMUI Extras (its own archive) to get them back.\n") "")
+    (message "OpenMUI [EDITION] is installed: " #done " files.\n\n"
+        "Reboot to use it.\nSettings: SYS:Prefs/OpenMUI.\n"
+        "To remove everything: Uninstall in " #home ".\n"
+        (if #upmcc "UP-MCC is installed.\n" "")
+        (if #themes "The Up Rough themes are in the Theme cycle.\n" "")
         (if (> #nlines 0)
-            (cat "Details follow on " (/ (+ #nlines 7) 8) " page"
-                (if (> #nlines 8) "s" "") ", and in\n" #repfile)
+            (cat "\nWhat was kept and updated follows, and is in\n" #repfile)
             "")
         (all))
 )
-(if (> #nlines 0) (P_Pages))
+; the counts, then every class; all of it counted into pages
+(set #sum "")
+(if (= @pretend 0)
+    (set #sum (cat
+        (if (> #nb 0)
+            (cat #nb " replaced files are kept in the backup.\n") "")
+        (if (> #nkept 0)
+            (cat #nkept " of your classes, same or newer, were kept.\n") "")
+        (if (> #nolder 0)
+            (cat #nolder " older classes of yours are in the backup.\n") "")
+        (if (> #nrebuilt 0)
+            (cat #nrebuilt " classes of an earlier OpenMUI were updated.\n") "")
+        (if (> #nleft 0)
+            (cat #nleft " older classes of yours are left in place.\n") "")
+        (if (> #nown 0)
+            (cat #nown " classes of " #muiname " stay for it.\n") "")))
+)
+(if (and (<> #sum "") (> #nlines 0)) (set #sum (cat #sum "\n")))
+(if (or (<> #sum "") (> #nlines 0))
+    (P_Paged "Details" (cat #sum #report)))
 (exit (quiet))

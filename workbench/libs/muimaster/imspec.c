@@ -277,40 +277,6 @@ static __attribute__((noinline)) void zune_imspec_free(
     mui_free(spec);
 }
 
-/* A brush picture: by its name, or for a name without a device in the
- * images drawers */
-static struct dt_node *load_brush(CONST_STRPTR name, struct Screen *scr)
-{
-    static CONST_STRPTR const prefixes[] = {
-        IMSPEC_EXTERNAL_PREFIX,
-#ifdef IMSPEC_EXTERNAL_PREFIX2
-        IMSPEC_EXTERNAL_PREFIX2,
-#endif
-#ifdef IMSPEC_EXTERNAL_PREFIX3
-        IMSPEC_EXTERNAL_PREFIX3,
-#endif
-    };
-    struct dt_node *dt = dt_load_picture(name, scr);
-    int p, size;
-    STRPTR fullpath;
-
-    if (dt || strchr(name, ':'))
-        return dt;
-    for (p = 0; !dt && p < sizeof(prefixes) / sizeof(prefixes[0]); p++)
-    {
-        size = strlen(prefixes[p]) + strlen(name) + 1;
-        if ((fullpath = (STRPTR)AllocVec(size, MEMF_ANY)))
-        {
-            strcpy(fullpath, prefixes[p]);
-            strcat(fullpath, name);
-            fullpath[size - 1] = 0;
-            dt = dt_load_picture(fullpath, scr);
-            FreeVec(fullpath);
-        }
-    }
-    return dt;
-}
-
 /* The spec of s on a dark screen: a default Background (MPEN_BACKGROUND)
  * becomes the lifted window background as an RGB spec, and the button
  * face above it for the default ButtonBack ("0:128"). A shared spec is
@@ -383,10 +349,11 @@ struct MUI_ImageSpec_intern *zune_imspec_setup(IPTR s,
             &spec->u.boopsi.base, &spec->u.boopsi.obj, spec->u.boopsi.size);
         break;
     case IST_BRUSH:
-        spec->u.brush.dt[0] = load_brush(spec->u.brush.filename[0],
-            mri->mri_Screen);
+        spec->u.brush.dt[0] = dt_load_brush(spec->u.brush.filename[0],
+            mri->mri_Screen, mri->mri_Pens);
         spec->u.brush.dt[1] = spec->u.brush.filename[1]
-            ? load_brush(spec->u.brush.filename[1], mri->mri_Screen)
+            ? dt_load_brush(spec->u.brush.filename[1], mri->mri_Screen,
+                mri->mri_Pens)
             : spec->u.brush.dt[0];
         break;
     case IST_BITMAP:

@@ -2,7 +2,7 @@
 
  TextEditor.mcc - Textediting MUI Custom Class
  Copyright (C) 1997-2000 Allan Odgaard
- Copyright (C) 2005-2014 TextEditor.mcc Open Source Team
+ Copyright (C) 2005-2021 TextEditor.mcc Open Source Team
 
  This library is free software; you can redistribute it and/or
  modify it under the terms of the GNU Lesser General Public
@@ -145,7 +145,8 @@ void ConvertKeyString(STRPTR keystring, UWORD action, struct KeyAction *storage)
       strlcpy(buffer, keystring, length + 1);
       buffer[length] = '\n';
       buffer[length+1] = '\0';
-      myrdargs->RDA_Source.CS_Buffer = buffer;
+      // the artificial type cast to APTR is necessary to avoid warnings for certain systems
+      myrdargs->RDA_Source.CS_Buffer = (APTR)buffer;
       myrdargs->RDA_Source.CS_Length = length+1;
       myrdargs->RDA_Source.CS_CurChr = 0;
       myrdargs->RDA_Flags |= RDAF_NOPROMPT;
@@ -435,7 +436,7 @@ void KeyToString(STRPTR buffer, ULONG buffer_len, struct KeyAction *ka)
   }
 }
 
-void ImportKeys(struct InstData_MCP *data, void *config)
+void ImportKeys(struct InstData_MCP *data, Object *config)
 {
   void *cfg_data;
   struct te_key *userkeys;
@@ -447,49 +448,54 @@ void ImportKeys(struct InstData_MCP *data, void *config)
   else
     userkeys = (struct te_key *)default_keybindings;
 
-  DoMethod(data->keybindings, MUIM_List_Clear);
+  DoMethod(data->o[MCP_Keybindings], MUIM_List_Clear);
 
-  set(data->keybindings, MUIA_List_Quiet, TRUE);
+  set(data->o[MCP_Keybindings], MUIA_List_Quiet, TRUE);
 
   while((WORD)userkeys->code != -1)
   {
-    DoMethod(data->keybindings, MUIM_List_InsertSingle, userkeys, MUIV_List_Insert_Bottom);
+    DoMethod(data->o[MCP_Keybindings], MUIM_List_InsertSingle, userkeys, MUIV_List_Insert_Bottom);
 
     userkeys++;
   }
 
-  set(data->keybindings, MUIA_List_Quiet, FALSE);
+  set(data->o[MCP_Keybindings], MUIA_List_Quiet, FALSE);
 
   LEAVE();
 }
 
-void ExportKeys(struct InstData_MCP *data, void *config)
+void ExportKeys(struct InstData_MCP *data, Object *config)
 {
   ULONG c, size;
-  struct te_key *entry;
   struct te_key *entries;
 
-  c = xget(data->keybindings, MUIA_List_Entries);
+  c = xget(data->o[MCP_Keybindings], MUIA_List_Entries);
   size = (c+1) * sizeof(struct te_key);
 
-  if((entries = (struct te_key *)AllocVecShared(size, MEMF_ANY)))
+  if((entries = (struct te_key *)AllocVecShared(size, MEMF_ANY)) != NULL)
   {
-    struct te_key *buffer = entries+c;
+    struct te_key *buffer = entries;
+    ULONG i;
 
-    // the end marker: qual and act too, or the saved settings carry six
-    // bytes of whatever the allocation held (different on every save)
+    for(i = 0; i < c; i++)
+    {
+      struct te_key *entry;
+
+      DoMethod(data->o[MCP_Keybindings], MUIM_List_GetEntry, i, &entry);
+      *buffer++ = *entry;
+    }
+    // add a terminating element and make sure we don't keep any trash to make the
+    // whole buffer comparable when updating the config
     buffer->code = -1;
     buffer->qual = 0;
-    buffer->act  = 0;
-    while(c--)
-    {
-      DoMethod(data->keybindings, MUIM_List_GetEntry, c, &entry);
-      buffer--;
-      buffer->code = entry->code;
-      buffer->qual = entry->qual;
-      buffer->act  = entry->act;
-    }
-    DoMethod(config, MUIM_Dataspace_Add, entries, size, MUICFG_TextEditor_Keybindings);
+    buffer->act = 0;
+
+    // add the key bindings to the config if they don't match the default ones
+    if(size != sizeof(default_keybindings) || memcmp(entries, default_keybindings, sizeof(default_keybindings)) != 0)
+      DoMethod(config, MUIM_Dataspace_Add, entries, size, MUICFG_TextEditor_Keybindings);
+    else
+      DoMethod(config, MUIM_Dataspace_Remove, MUICFG_TextEditor_Keybindings);
+
     FreeVec(entries);
   }
 }

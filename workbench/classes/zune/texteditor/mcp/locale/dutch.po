@@ -1,0 +1,744 @@
+# Translation catalog description file (pot-style)
+# $Id$
+# 
+# version 2
+# Translators:
+# Johan Banis <j.banis@banis.info>, 2014
+msgid ""
+msgstr ""
+"Project-Id-Version: MCC TextEditor\n"
+"Report-Msgid-Bugs-To: http://sf.net/p/texteditor-mcc/\n"
+"POT-Creation-Date: 2014-02-23 12:29+0100\n"
+"PO-Revision-Date: 2014-04-06 19:23+0000\n"
+"Last-Translator: Johan Banis <j.banis@banis.info>\n"
+"Language-Team: Dutch (http://www.transifex.com/ato/texteditor-mcc/language/nl/)\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Catalog-Name: TextEditor_mcp\n"
+"Language: nl\n"
+"Plural-Forms: nplurals=2; plural=(n != 1);\n"
+
+msgctxt "MSG_HelpBubble_BlockQual (0//)"
+msgid ""
+"Move the cursor key and hold down the qualifier\n"
+"that you set here to mark text."
+msgstr "Verplaats de cursortoets en houdt de hulptoets die\nje hebt ingesteld ingedrukt om tekst te markeren."
+
+msgctxt "MSG_HelpBubble_CheckWord (1//)"
+msgid ""
+"If enabled, then the editor will lookup the word,\n"
+"and only show suggestions if the word is misspelled."
+msgstr "Als je dit inschakelt zal de editor het woord opzoeken,\nen alleen voorstellen doen als het woord verkeerd gespeld is."
+
+msgctxt "MSG_HelpBubble_Smooth (2//)"
+msgid "This enables pixel smooth scrolling."
+msgstr "Dit maakt pixelzacht scrollen mogelijk"
+
+msgctxt "MSG_HelpBubble_TypeNSpell (3//)"
+msgid ""
+"Enable this to let the editor\n"
+"lookup the words while you type them."
+msgstr "Hiermee laat je de editor woorden\nopzoeken tijdens het typen."
+
+msgctxt "MSG_HelpBubble_UndoLevel (4//)"
+msgid ""
+"Each undo level eats up 10 bytes of memory.\n"
+"Cut and copy will take a little more,\n"
+"depending on the size of the block you\n"
+"are cutting or copying."
+msgstr "Ieder herstelniveau gebruikt 10 bytes geheugen.\nKnip en plak kost iets meer, afhankelijk van de grootte\nvan het blok dat je wilt knippen of kopiëren."
+
+msgctxt "MSG_Button_DefaultKeys (5//)"
+msgid "Default _keys"
+msgstr "Standaard toetsen"
+
+msgctxt "MSG_Button_Delete (6//)"
+msgid "_Delete"
+msgstr "Weggooien"
+
+msgctxt "MSG_Button_Insert (7//)"
+msgid "_Insert"
+msgstr "_Invoegen"
+
+msgctxt "MSG_ConfigMenu_CheckWord (8//)"
+msgid "Check word"
+msgstr "Controleer woord"
+
+msgctxt "MSG_ConfigMenu_TypeNSpell (9//)"
+msgid "Type'n'spell"
+msgstr "Spellingscontrole tijdens typen"
+
+msgctxt "MSG_CycleItem_Alt (10//)"
+msgid "Alt"
+msgstr "Alt"
+
+msgctxt "MSG_CycleItem_Ctrl (11//)"
+msgid "Control"
+msgstr "Controle"
+
+msgctxt "MSG_CycleItem_Mouse (12//)"
+msgid "(mouse only)"
+msgstr "(alleen muis)"
+
+msgctxt "MSG_CycleItem_Shift (13//)"
+msgid "Shift"
+msgstr "Shift"
+
+msgctxt "MSG_Execution_ARexx (14//)"
+msgid "ARexx"
+msgstr "ARexx"
+
+msgctxt "MSG_Execution_CLI (15//)"
+msgid "CLI"
+msgstr "CLI"
+
+msgctxt "MSG_Function_BOL (16//)"
+msgid "Beginning of line"
+msgstr "Begin van regel"
+
+msgctxt "MSG_Function_Backspace (17//)"
+msgid "Backspace"
+msgstr "Backspace"
+
+msgctxt "MSG_Function_Bottom (18//)"
+msgid "Bottom"
+msgstr "Onderaan"
+
+msgctxt "MSG_Function_Copy (19//)"
+msgid "Copy"
+msgstr "Kopieer"
+
+msgctxt "MSG_Function_Cut (20//)"
+msgid "Cut"
+msgstr "Knip"
+
+msgctxt "MSG_Function_DelBOL (21//)"
+msgid "Delete to BOL"
+msgstr "Wis tot begin van regel"
+
+msgctxt "MSG_Function_DelBOW (22//)"
+msgid "Delete to BOW"
+msgstr "Wis tot begin van woord"
+
+msgctxt "MSG_Function_DelEOL (23//)"
+msgid "Delete to EOL"
+msgstr "Wis tot eind van regel"
+
+msgctxt "MSG_Function_DelEOW (24//)"
+msgid "Delete to EOW"
+msgstr "Wis tot eind van woord"
+
+msgctxt "MSG_Function_Delete (25//)"
+msgid "Delete"
+msgstr "Wissen"
+
+msgctxt "MSG_Function_Down (26//)"
+msgid "Down"
+msgstr "Omlaag"
+
+msgctxt "MSG_Function_EOL (27//)"
+msgid "End of line"
+msgstr "Einde van regel"
+
+msgctxt "MSG_Function_Left (28//)"
+msgid "Left"
+msgstr "Links"
+
+msgctxt "MSG_Function_NextGadget (29//)"
+msgid "Next gadget"
+msgstr "Volgende gadget"
+
+msgctxt "MSG_Function_NxtPage (30//)"
+msgid "Next page"
+msgstr "Volgende pagina"
+
+msgctxt "MSG_Function_NxtPara (31//)"
+msgid "Next paragraph"
+msgstr "Volgende paragraaf"
+
+msgctxt "MSG_Function_NxtSent (32//)"
+msgid "Next sentence"
+msgstr "Volgende zin"
+
+msgctxt "MSG_Function_NxtWord (33//)"
+msgid "Next word"
+msgstr "Volgend woord"
+
+msgctxt "MSG_Function_Paste (34//)"
+msgid "Paste"
+msgstr "Plak"
+
+msgctxt "MSG_Function_PrvPage (35//)"
+msgid "Prev page"
+msgstr "Vorige pagina"
+
+msgctxt "MSG_Function_PrvPara (36//)"
+msgid "Prev paragraph"
+msgstr "Vorige paragraaf"
+
+msgctxt "MSG_Function_PrvSent (37//)"
+msgid "Prev sentence"
+msgstr "Vorige zin"
+
+msgctxt "MSG_Function_PrvWord (38//)"
+msgid "Prev word"
+msgstr "Vorig woord"
+
+msgctxt "MSG_Function_Redo (39//)"
+msgid "Redo"
+msgstr "Opnieuw"
+
+msgctxt "MSG_Function_Return (40//)"
+msgid "Return"
+msgstr "Return"
+
+msgctxt "MSG_Function_Right (41//)"
+msgid "Right"
+msgstr "Rechts"
+
+msgctxt "MSG_Function_SuggestSpelling (42//)"
+msgid "Suggest spelling"
+msgstr "Spelling voorstel"
+
+msgctxt "MSG_Function_Tab (43//)"
+msgid "Tab"
+msgstr "Tab"
+
+msgctxt "MSG_Function_Top (44//)"
+msgid "Top"
+msgstr "Bovenaan"
+
+msgctxt "MSG_Function_Undo (45//)"
+msgid "Undo"
+msgstr "Herstel"
+
+msgctxt "MSG_Function_Up (46//)"
+msgid "Up"
+msgstr "Omhoog"
+
+msgctxt "MSG_GroupTitle_Control (47//)"
+msgid "Control"
+msgstr "Control"
+
+msgctxt "MSG_GroupTitle_Cursor (48//)"
+msgid "Cursor"
+msgstr "Cursor"
+
+msgctxt "MSG_GroupTitle_Design (49//)"
+msgid "Design"
+msgstr "Ontwerp"
+
+msgctxt "MSG_GroupTitle_Fonts (50//)"
+msgid "Fonts"
+msgstr "Fonts"
+
+msgctxt "MSG_GroupTitle_Separator (51//)"
+msgid "Separator"
+msgstr "Scheidslijn"
+
+msgctxt "MSG_HelpTxt_SpellChecker (52//)"
+msgid ""
+" \\33u Intro \\33n\n"
+"\n"
+"The TextEditor gadget allows for easy integration of external spell checkers, making it possible to have both type'n'spell and also normal word guessing.\n"
+"\n"
+" \\33u Lookup command \\33n\n"
+"\n"
+"For the type'n'spell you'll have to set the lookup command to a script that will lookup the word and set the environment variable \"Found\" to either 0 (for not found) or 1 (for a match). This matches the default behaviour of AlphaSpell.\n"
+"\n"
+"You write %s where you want the word. If you use AlphaSpell, then you can use:\n"
+"\n"
+"\\33bARexx:\\33n \"Options Results;Address ALPHASPELL Search For '%s' Path 'T:' Danish.ald\"\n"
+"\n"
+"You \\33bmust\\33n remember the quotes, this will let ARexx execute it as a command instead of a script.\n"
+"\n"
+" \\33u Suggest command \\33n\n"
+"\n"
+"If you press <HELP> over a word, then the editor will launch this command, again with %s substituted with the current word.\n"
+"Your script should produce a file in T: named \"Matches\". This file is then read by the gadget, and the contents are listed in a popup listview, from where you can choose a word which will replace the misspelled one. Again, AlphaSpell users can use:\n"
+"\n"
+"\\33bARexx:\\33n \"Options Results;Address ALPHASPELL Match '%s' To 'T:Matches' Path 'T:' Danish.ald\"\n"
+"\n"
+"If you use the methods described above, then you must start AlphaSpell with the \"ARexx\" switch.\n"
+"\n"
+"It is advised to keep your dictionary in RAM if you enable the type'n'spell feature."
+msgstr " \\33u Intro \\33n\n\nDe TextEditor gadget geeft een makkelijke integratie van\nexterne spellingcontrole zodat je zowel spellingscontrole tijdens\nhet typen hebt als normaal woordvoorstel.\n\n\n \\33u \"Zoek op\" opdracht \\33n\n\nVoor controle tijdens typen moet je de \"Zoek op\" opdracht\nin een script zetten, waarmee het woord wordt opgezocht\nen de envarc \"Gevonden\" op 0 (niets gevonden) of\nop 1 (gevonden) zetten. Dit komt overeen met het standaard\ngedrag van AlphaSpell.\n\nJe schrijft %s waar je het woord wilt hebben.\nals je AlphaSpell gebruikt kun je gebruik maken van:\n\n\\33bARexx:\\33n \"Options Results;Address ALPHASPELL Search For '%s'\nPath 'T:' Danish.ald\"\n\nJe \\33bmoet\\33n de aanhalingstekens gebruiken, daarmee zal\nARexx het als een opdracht en niet als een script uitvoeren.\n\n\n\\33u \"Suggestie\" opdracht \\33n\n\nAls je \"Help\" indrukt, boven een woord, dan zal de editor\ndeze opdracht uitvoeren, met ook hier %s in plaats\nvan het huidige woord.\nHet script maakt dan een bestand in T:, genaamd \"Matches\".\nDit bestand wordt dan gelezen door het gadget en de inhoud\nwordt weergegeven in een lijst in een popup, van waaruit\nje kunt kiezen welk woord je wilt gebruiken om het verkeerd\ngespelde woord te vervangen.\nOok hier kunnen AlphaSpellgebruikers gebruik maken van:\n\n\\33bARexx:\\33n \"Options Results;Address ALPHASPELL Match '%s'\nTo 'T:Matches' Path 'T:' Danish.ald\"\n\nAls je de hierboven vermelde methode gebruikt moet\nje AlphaSpell starten met de \"ARexx\" switch.\n\nJe wordt aangeraden jouw woordenboek in RAM te hebben als je\nSpellingscontrole tijdens typen inschakelt."
+
+msgctxt "MSG_LVLabel_Action (53//)"
+msgid "\\33c\\0333Action:"
+msgstr "\\33c\\0333Actie:"
+
+msgctxt "MSG_LVLabel_Key (54//)"
+msgid "\\33c\\0333Key:"
+msgstr "\\33c\\0333Toets:"
+
+msgctxt "MSG_Label_Background (55//)"
+msgid "Background"
+msgstr "Achtergrond"
+
+msgctxt "MSG_Label_BlinkSpeed (56//)"
+msgid "Blinkspeed"
+msgstr "Knippersnelheid"
+
+msgctxt "MSG_Label_BlkQual (57//)"
+msgid "Block qualifier"
+msgstr "Blok hulptoets"
+
+msgctxt "MSG_Label_Cursor (58//)"
+msgid "Normal"
+msgstr "Normaal"
+
+msgctxt "MSG_Label_Fixed (59//)"
+msgid "Fixed"
+msgstr "Vast"
+
+msgctxt "MSG_Label_Frame (60//)"
+msgid "Frame"
+msgstr "Kader"
+
+msgctxt "MSG_Label_Highlight (61//)"
+msgid "Highlight"
+msgstr "Highlight"
+
+msgctxt "MSG_Label_LookupCmd (62//)"
+msgid "Lookup command"
+msgstr "\"Zoek op\" opdracht"
+
+msgctxt "MSG_Label_LookupWords (63//)"
+msgid "Lookup word before suggesting?"
+msgstr "Eerst woord opzoeken, dan het voorstel?"
+
+msgctxt "MSG_Label_Normal (64//)"
+msgid "Normal"
+msgstr "Normaal"
+
+msgctxt "MSG_Label_Selected (65//)"
+msgid "Selected"
+msgstr "Geselecteerd"
+
+msgctxt "MSG_Label_SeparatorShadow (66//)"
+msgid "Shadow"
+msgstr "Schaduw"
+
+msgctxt "MSG_Label_SeparatorShine (67//)"
+msgid "Shine"
+msgstr "Schijnen"
+
+msgctxt "MSG_Label_Smooth (68//)"
+msgid "Smooth"
+msgstr "Zacht"
+
+msgctxt "MSG_Label_SpellNType (69//)"
+msgid "Spell check as you type?"
+msgstr "Spellingscontrole tijdens typen?"
+
+msgctxt "MSG_Label_SuggestCmd (70//)"
+msgid "Suggest command"
+msgstr "\"Voorstel\" opdracht"
+
+msgctxt "MSG_Label_TabSize (71//)"
+msgid "Tab size"
+msgstr "Tabgrootte"
+
+msgctxt "MSG_Label_Text (72//)"
+msgid "Text"
+msgstr "Tekst"
+
+msgctxt "MSG_Label_UndoLevel (73//)"
+msgid "Undo levels"
+msgstr "Herstel niveaus"
+
+msgctxt "MSG_Label_Width (74//)"
+msgid "Width"
+msgstr "Breedte"
+
+msgctxt "MSG_MenuItem_Background (75//)"
+msgid "Background"
+msgstr "Background"
+
+msgctxt "MSG_MenuItem_Bold (76//)"
+msgid "Bold"
+msgstr "Vet"
+
+msgctxt "MSG_MenuItem_Center (77//)"
+msgid "Center"
+msgstr "Midden"
+
+msgctxt "MSG_MenuItem_Copy (78//)"
+msgid "Copy"
+msgstr "Kopieer"
+
+msgctxt "MSG_MenuItem_Cut (79//)"
+msgid "Cut"
+msgstr "Knip"
+
+msgctxt "MSG_MenuItem_Delete (80//)"
+msgid "Delete"
+msgstr "Wis"
+
+msgctxt "MSG_MenuItem_Fill (81//)"
+msgid "Fill"
+msgstr "Fill"
+
+msgctxt "MSG_MenuItem_Halfshadow (82//)"
+msgid "Halfshadow"
+msgstr "Halfschaduw"
+
+msgctxt "MSG_MenuItem_Halfshine (83//)"
+msgid "Halfshine"
+msgstr "Halfshine"
+
+msgctxt "MSG_MenuItem_Italic (84//)"
+msgid "Italic"
+msgstr "Schuin"
+
+msgctxt "MSG_MenuItem_Left (85//)"
+msgid "Left"
+msgstr "Links"
+
+msgctxt "MSG_MenuItem_Mark (86//)"
+msgid "Mark"
+msgstr "Mark"
+
+msgctxt "MSG_MenuItem_Normal (87//)"
+msgid "Normal"
+msgstr "Normaal"
+
+msgctxt "MSG_MenuItem_Paste (88//)"
+msgid "Paste"
+msgstr "Plak"
+
+msgctxt "MSG_MenuItem_Redo (89//)"
+msgid "Redo"
+msgstr "Opnieuw"
+
+msgctxt "MSG_MenuItem_Right (90//)"
+msgid "Right"
+msgstr "Rechts"
+
+msgctxt "MSG_MenuItem_Shadow (91//)"
+msgid "Shadow"
+msgstr "Shadow"
+
+msgctxt "MSG_MenuItem_Shine (92//)"
+msgid "Shine"
+msgstr "Shine"
+
+msgctxt "MSG_MenuItem_Text (93//)"
+msgid "Text"
+msgstr "Text"
+
+msgctxt "MSG_MenuItem_Underline (94//)"
+msgid "Underline"
+msgstr "Onderstreept"
+
+msgctxt "MSG_MenuItem_Undo (95//)"
+msgid "Undo"
+msgstr "Herstel"
+
+msgctxt "MSG_MenuSubTitle_Alignment (96//)"
+msgid "Alignment"
+msgstr "Uitlijnen"
+
+msgctxt "MSG_MenuSubTitle_Color (97//)"
+msgid "Color"
+msgstr "Kleur"
+
+msgctxt "MSG_MenuTitle_Edit (98//)"
+msgid "Edit"
+msgstr "Edit"
+
+msgctxt "MSG_Page_Keybindings (99//)"
+msgid "Keybindings"
+msgstr "Toetskoppeling"
+
+msgctxt "MSG_Page_Sample (100//)"
+msgid "Sample"
+msgstr "Sample"
+
+msgctxt "MSG_Page_Settings (101//)"
+msgid "Settings"
+msgstr "Instellingen"
+
+msgctxt "MSG_Page_SpellChecker (102//)"
+msgid "Spell checker"
+msgstr "Spellingscontrole"
+
+msgctxt "MSG_PopWinTitle_Background (103//)"
+msgid "Select background"
+msgstr "Kies achtergrond"
+
+msgctxt "MSG_PopWinTitle_Cursor (104//)"
+msgid "Select cursor color"
+msgstr "Kies kleur van cursor"
+
+msgctxt "MSG_PopWinTitle_Frame (105//)"
+msgid "Adjust frame"
+msgstr "Kader aanpassen"
+
+msgctxt "MSG_PopWinTitle_Highlight (106//)"
+msgid "Select highlight color"
+msgstr "Kies kleur van highlight"
+
+msgctxt "MSG_PopWinTitle_Selected (107//)"
+msgid "Select block color"
+msgstr "Kies kleur van blok"
+
+msgctxt "MSG_PopWinTitle_SeparatorShadow (108//)"
+msgid "Select separators shadow color"
+msgstr "Kies kleur van schaduw van scheiders"
+
+msgctxt "MSG_PopWinTitle_SeparatorShine (109//)"
+msgid "Select separators shine color"
+msgstr "Kies kleur van schijnen van scheiders"
+
+msgctxt "MSG_PopWinTitle_Text (110//)"
+msgid "Select text color"
+msgstr "Kies kleur van tekst"
+
+msgctxt "MSG_SliderText_MaxWidth (111//)"
+msgid "Same as char"
+msgstr "Als karakter"
+
+msgctxt "MSG_SliderText_MinSpeed (112//)"
+msgid "Off"
+msgstr "Uit"
+
+msgctxt "MSG_SliderText_MinWidth (113//)"
+msgid "1 pixel"
+msgstr "1 pixel"
+
+msgctxt "MSG_SliderText_StdSpeed (114//)"
+msgid "\\33r%ld ms"
+msgstr "\\33r%ld ms"
+
+msgctxt "MSG_SliderText_StdWidth (115//)"
+msgid "%ld pixels"
+msgstr "%ld pixels"
+
+msgctxt "MSG_SliderText_TabSize (116//)"
+msgid "%ld spaces"
+msgstr "%ld spaties"
+
+msgctxt "MSG_Function_GotoBookmark1 (117//)"
+msgid "Goto bookmark 1"
+msgstr "Ga naar bookmark 1"
+
+msgctxt "MSG_Function_GotoBookmark2 (118//)"
+msgid "Goto bookmark 2"
+msgstr "Ga naar bookmark 2"
+
+msgctxt "MSG_Function_GotoBookmark3 (119//)"
+msgid "Goto bookmark 3"
+msgstr "Ga naar bookmark 3"
+
+msgctxt "MSG_Function_SetBookmark1 (120//)"
+msgid "Set bookmark 1"
+msgstr "Stel bookmark 1 in"
+
+msgctxt "MSG_Function_SetBookmark2 (121//)"
+msgid "Set bookmark 2"
+msgstr "Stel bookmark 2 in"
+
+msgctxt "MSG_Function_SetBookmark3 (122//)"
+msgid "Set bookmark 3"
+msgstr "Stel bookmark 3 in"
+
+msgctxt "MSG_Button_Snoop (123//)"
+msgid "Snoop"
+msgstr "Snoop"
+
+msgctxt "MSG_Function_DelLine (124//)"
+msgid "Delete line"
+msgstr "Wis regel"
+
+msgctxt "MSG_Function_SelectAll (125//)"
+msgid "Select all"
+msgstr "Selecteer alles"
+
+msgctxt "MSG_Function_SelectNone (126//)"
+msgid "Select none"
+msgstr "Selecteer niks"
+
+msgctxt "MSG_WarnConfigVersion_Title (127//)"
+msgid "TextEditor.mcp warning"
+msgstr "Waarschuwing van TextEditor.mcp"
+
+msgctxt "MSG_WarnConfigVersion (128//)"
+msgid ""
+"Your currently saved keybindings setup is incompatible\n"
+"with the version of TextEditor.mcc you have installed.\n"
+"\n"
+"It is suggested that you reset the current keybindings\n"
+"to their defaults and edit them manually afterwards."
+msgstr "De huidige opgeslagen toetskoppeling is niet compatibel\nMet de geïnstalleerde versie van TextEditor.mcp.\n\nJe doet er goed aan de huidige toetskoppelingen\nterug te zetten naar hun standaardwaarden en ze\nlater handmatig te bewerken."
+
+msgctxt "MSG_ResetAbort (129//)"
+msgid "Reset|Abort"
+msgstr "Reste|Afbreken"
+
+msgctxt "MSG_WarnHotkeyString_Title (130//)"
+msgid "TextEditor.mcp warning"
+msgstr "Waarschuwing van TextEditor.mcp"
+
+msgctxt "MSG_WarnHotkeyString (131//)"
+msgid ""
+"TextEditor.mcp couldn't open the minimum required\n"
+"version of the HotkeyString.mcc custom class and\n"
+"therefore failed during initialization.\n"
+"\n"
+"Please make sure you have the latest Hotkeystring.mcc\n"
+"class from http://www.sf.net/projects/bstring-mcc/\n"
+"installed and try again."
+msgstr "TextEditor.mcp kan de minimaal vereiste versie\nvan de HotkeyString.mcc custom class niet openen\nen is daarom in de foout gegaan bij he inititialiseren.\n\nZorg ervoor dat je de laatste Hotkeystring.mcc class van\nhttp://www.sf.net/projects/bstring-mcc/\nhebt geïnstalleerd en probeer he dan nog eens."
+
+msgctxt "MSG_Ok (132//)"
+msgid "Ok"
+msgstr "Ok"
+
+msgctxt "MSG_Label_InactiveCursor (133//)"
+msgid "Inactive cursor"
+msgstr "Inactieve cursor"
+
+msgctxt "MSG_HELP_InactiveCursor (134//)"
+msgid ""
+"If enabled, a custom cursor will be used\n"
+"whenever the editor doesn't have the focus."
+msgstr "Als je dit inschakelt wordt er een custom cursor\ngebruikt wanneer de editor het even niet meer weet."
+
+msgctxt "MSG_Label_SelectPointer (135//)"
+msgid "Selection pointer"
+msgstr "Selectiepunt"
+
+msgctxt "MSG_HELP_SelectPointer (136//)"
+msgid ""
+"If enabled, a custom selection pointer will appear\n"
+"when the mouse pointer is above the texteditor gadget."
+msgstr "Als je dit inschakelt zal er een selectiepunt verschijnen\nwanneer de muis boven een teksteditorgadget staat."
+
+msgctxt "MSG_Label_InactiveColor (137//)"
+msgid "Inactive"
+msgstr "Inactief"
+
+msgctxt "MSG_PopWinTitle_InactiveColor (138//)"
+msgid "Select inactive color"
+msgstr "Kies inactieve kleur"
+
+msgctxt "MSG_HELP_TABSIZE (139//)"
+msgid "How many spaces hitting the <TAB> key will jump."
+msgstr "Aantal spaties verspringen met de <TAB> toets"
+
+msgctxt "MSG_HELP_DESIGN_FRAME (140//)"
+msgid ""
+"This is a button to adjust a frame.\n"
+"Click it to open an adjust window or\n"
+"use the drag&drop facilities to copy\n"
+"from or to another frame adjust button."
+msgstr "Met deze knop pas je het kader aan.\nKlik er op om een venster te openen\nof gebruik drag&drop om het te kopiëren\nvan of naar een andere kaderaanpassingsknop."
+
+msgctxt "MSG_HELP_DESIGN_BACKGROUND (141//)"
+msgid ""
+"This is a button to adjust a background\n"
+"color or pattern. Click it to open an\n"
+"adjust window or use the drag&drop facilities\n"
+"to copy from or to another background adjust button."
+msgstr "Met deze knop pas je de achtergrondkleur\nof -patroon aan. Klik er op om een venster te\nopenen of gebruik drag&drop om het van of naar\neen andere achtergrondaanpassingsknop te kopiëren."
+
+msgctxt "MSG_HELP_DESIGN_TEXT (142//)"
+msgid "This is the color used to print the text."
+msgstr "Dit is de kleur waarin de tekst wordt geprint"
+
+msgctxt "MSG_HELP_DESIGN_HIGHLIGHT (143//)"
+msgid ""
+"This is the color used to\n"
+"print highlighted text."
+msgstr "Dit is de kleur die gebruikt wordt\nom highlight tekst te printen."
+
+msgctxt "MSG_HELP_SEPARATOR_SHINE (144//)"
+msgid ""
+"This is the color used to\n"
+"print separator bars."
+msgstr "Dit is de kleur die gebruikt wordt\nom scheidingsbalken te printen."
+
+msgctxt "MSG_HELP_SEPARATOR_SHADOW (145//)"
+msgid ""
+"This is the color used to print\n"
+"separator bars in shadow mode."
+msgstr "Dit is de kleur die gebruikt wordt om\nscheidingsbalken in schaduwmodus te printen."
+
+msgctxt "MSG_HELP_FONTS_NORMAL (146//)"
+msgid "Default font to be used by the editor."
+msgstr "Standaard font voor de editor"
+
+msgctxt "MSG_HELP_FONTS_FIXED (147//)"
+msgid ""
+"Default font to be used by the editor\n"
+"whenever a fixed width font is requested."
+msgstr "Standaard font voor de editor\nwanneer er vaste breedte nodig is."
+
+msgctxt "MSG_HELP_CURSOR_NORMAL (148//)"
+msgid "Default color to be used for the cursor."
+msgstr "Standaard kleur voor de cursor"
+
+msgctxt "MSG_HELP_CURSOR_SELECTED (149//)"
+msgid ""
+"Color to be used for the cursor\n"
+"in selected text."
+msgstr "Kleur die gebruikt wordt voor\nde cursor in geselecteerde tekst."
+
+msgctxt "MSG_HELP_CURSOR_INACTIVE (150//)"
+msgid ""
+"Color to use to print selected text\n"
+"when the editor doesn't have the focus."
+msgstr "Kleur die gebruikt wordt voor het printen van\ngeselecteerde tekst wanneer de editor het even niet meer weet."
+
+msgctxt "MSG_HELP_CURSOR_WIDTH (151//)"
+msgid "This is the width the cursor should have."
+msgstr "Dit is de breedte die de cursur zou moeten hebben"
+
+msgctxt "MSG_HELP_CURSOR_BLINKSPEED (152//)"
+msgid ""
+"You may want the cursor to blink to make\n"
+"it easier to find. Select 'Off' to disable\n"
+"this feature."
+msgstr "Een knipperende cursor is makkelijker te vinden.\nKies \"Uit\" om dit uit te schakelen."
+
+msgctxt "MSG_HELP_BUTTON_DEFAULTKEYS (153//)"
+msgid ""
+"Restore all keybindings\n"
+"to the built-in defaults."
+msgstr "Herstel alle toetskoppelingen\nnaar de ingebouwde standaarden."
+
+msgctxt "MSG_HELP_BUTTON_SNOOP (154//)"
+msgid ""
+"Use this field to set a keybinding for this action.\n"
+"You can either edit the string gadget directly or press\n"
+"the 'Snoop' button to make the gadget monitor keypresses\n"
+"until you press it again to confirm."
+msgstr "Gebruik dit veld om een toetskoppeling in te stellen\nvoor deze actie. Je kunt de stringgadget direct bewerken\nof op de \"Snoop\" knop klikken waarmee je toetsaanslagen\ndetecteert totdat je hem nog een keer indrukt."
+
+msgctxt "MSG_HELP_BUTTON_INSERT (155//)"
+msgid "Add a new keybinding to the list."
+msgstr "Voeg een nieuwe toetskoppeling toe aan de lijst"
+
+msgctxt "MSG_HELP_BUTTON_DELETE (156//)"
+msgid "Delete this keybinding from the list."
+msgstr "Wis deze toetskoppeling uit de lijst"
+
+msgctxt "MSG_HELP_SPELLCHECKER_LOOKUP_CMD (157//)"
+msgid ""
+"Specify here the lookup command you want to use, or\n"
+"leave this empty to disable the type'n'spell feature."
+msgstr "Geef hier de \"Zoek op\" opdracht die je wilt gebruiken,\nof laat dit leeg om controle tijdens typen uit te schakelen."
+
+msgctxt "MSG_HELP_SPELLCHECKER_SUGGEST_CMD (158//)"
+msgid ""
+"Specify here the command that will be used\n"
+"to suggest an alternate word. As explained above,\n"
+"usually you should specify a script here."
+msgstr "Geef hier de opdracht die je wilt gebruiken om\neen alternatief woord voor te stellen. Zoals hierboven\nis uitgelegd moet je hier normaliter een script aangeven."
+
+msgctxt "MSG_UNDO_SLIDER_FORMAT (159//)"
+msgid "%ld (+/- 5)"
+msgstr "%ld (+/- 5)"

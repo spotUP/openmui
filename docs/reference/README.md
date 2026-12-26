@@ -58,7 +58,7 @@ The release archive carries them in `SDK/include` (staged by `tools/components.p
 | `libraries/mui.h` | the one MUI header: made by `buildincludes` from `mui.h` and `classes/*.h`; every class identifier, attribute, method, message structure, `MUIM_*`/`MUIV_*` value, the object macros (`ApplicationObject`, `VGroup`, `SimpleButton`, `Child`, `End` ...) and the area macros (`_left`, `_mleft`, `_rp` ...) |
 | `libraries/muiscreen.h`, `clib/`, `proto/`, `pragmas/`, `fd/`, `inline/` | the library's prototypes, `.fd`/`.sfd` files and inline calls for `muimaster.library` and `muiscreen.library` |
 | `mui/` | the bundled add-on classes' headers (`TheBar_mcc.h`, `NList_mcc.h`, `TextEditor_mcc.h`, `BetterString_mcc.h`, `Listtree_mcc.h`, `Busy_mcc.h`, `Hyperlink_mcc.h`, `Rawimage_mcc.h` ...) and Spot's UP-MCC headers |
-| `zune/` | headers of the Zune-originated classes (`aboutwindow.h`, `calendar.h`, `clock.h`, `flexgroup.h`, `graph.h`, `iconimage.h`, `loginwindow.h`, `prefseditor.h`, `prefswindow.h`, `qrcode.h`, `systemprefswindow.h`) |
+| `zune/` | headers of the Zune-originated classes (`aboutwindow.h`, `calendar.h`, `clock.h`, `flexgroup.h`, `iconimage.h`, `prefswindow.h`, `qrcode.h`) |
 
 `SDK/examples` has the example sources (the step-by-step tutorial programs, `TheBarDemo.c` and
 `CustomClass.c`, the custom-class example); the archive's `Examples` drawer has the built programs of the

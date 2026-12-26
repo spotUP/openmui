@@ -5,7 +5,7 @@
 
  TextEditor.mcc - Textediting MUI Custom Class
  Copyright (C) 1997-2000 Allan Odgaard
- Copyright (C) 2005-2014 TextEditor.mcc Open Source Team
+ Copyright (C) 2005-2021 TextEditor.mcc Open Source Team
 
  This library is free software; you can redistribute it and/or
  modify it under the terms of the GNU Lesser General Public
@@ -107,6 +107,15 @@ extern "C" {
 #define MUIA_TextEditor_TabSize               (TextEditor_Dummy + 0x3f)
 #define MUIA_TextEditor_Keywords              (TextEditor_Dummy + 0x40)
 #define MUIA_TextEditor_MatchedKeyword        (TextEditor_Dummy + 0x41)
+#define MUIA_TextEditor_CursorIndex           (TextEditor_Dummy + 0x42)
+#define MUIA_TextEditor_RGBMode               (TextEditor_Dummy + 0x45)
+#define MUIA_TextEditor_HorizontalSlider      (TextEditor_Dummy + 0x46)
+#define MUIA_TextEditor_GlobalFlow            (TextEditor_Dummy + 0x4a)
+#define MUIA_TextEditor_ContentsChanged       (TextEditor_Dummy + 0x4b)
+#define MUIA_TextEditor_MetaDataChanged       (TextEditor_Dummy + 0x4c)
+#define MUIA_TextEditor_InactiveContents      (TextEditor_Dummy + 0x4d)
+#define MUIA_TextEditor_FreeHoriz             (TextEditor_Dummy + 0x4f)
+#define MUIA_TextEditor_FreeVert              (TextEditor_Dummy + 0x50)
 
 #define MUIM_TextEditor_HandleError           (TextEditor_Dummy + 0x1f)
 #define MUIM_TextEditor_AddKeyBindings        (TextEditor_Dummy + 0x22)
@@ -124,6 +133,10 @@ extern "C" {
 #define MUIM_TextEditor_SetBlock              (TextEditor_Dummy + 0x2e)
 #define MUIM_TextEditor_BlockInfo             (TextEditor_Dummy + 0x30)
 #define MUIM_TextEditor_ExportBlock           (TextEditor_Dummy + 0x37)
+#define MUIM_TextEditor_CursorXYToIndex       (TextEditor_Dummy + 0x43)
+#define MUIM_TextEditor_IndexToCursorXY       (TextEditor_Dummy + 0x44)
+#define MUIM_TextEditor_Redraw                (TextEditor_Dummy + 0x45)
+#define MUIM_TextEditor_TestPos               (TextEditor_Dummy + 0x4e)
 
 struct MUIP_TextEditor_ARexxCmd          { STACKED ULONG MethodID; STACKED STRPTR command; };
 struct MUIP_TextEditor_BlockInfo         { STACKED ULONG MethodID; STACKED LONG *startx; STACKED LONG *starty; STACKED LONG *stopx; STACKED LONG *stopy; };
@@ -137,6 +150,10 @@ struct MUIP_TextEditor_Search            { STACKED ULONG MethodID; STACKED STRPT
 struct MUIP_TextEditor_MarkText          { STACKED ULONG MethodID; STACKED LONG start_crsr_x; STACKED LONG start_crsr_y; STACKED LONG stop_crsr_x; STACKED LONG stop_crsr_y; };
 struct MUIP_TextEditor_QueryKeyAction    { STACKED ULONG MethodID; STACKED ULONG keyAction; };
 struct MUIP_TextEditor_SetBlock          { STACKED ULONG MethodID; STACKED LONG startx; STACKED LONG starty; STACKED LONG stopx; STACKED LONG stopy; STACKED ULONG operation; STACKED ULONG value; };
+struct MUIP_TextEditor_CursorXYToIndex   { STACKED ULONG MethodID; STACKED LONG x; STACKED LONG y; STACKED LONG *index; };
+struct MUIP_TextEditor_IndexToCursorXY   { STACKED ULONG MethodID; STACKED LONG index; STACKED LONG *x; STACKED LONG *y; };
+struct MUIP_TextEditor_Redraw            { STACKED ULONG MethodID; STACKED LONG flags; };
+struct MUIP_TextEditor_TestPos           { STACKED ULONG MethodID; STACKED LONG mx; STACKED LONG my; STACKED LONG *index; STACKED LONG *cursorx; STACKED LONG *cursory; };
 
 #define MUIV_TextEditor_ExportHook_Plain       0x00000000UL
 #define MUIV_TextEditor_ExportHook_EMail       0x00000001UL

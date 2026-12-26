@@ -48,14 +48,15 @@ def check(path):
 
         # A virtual parent's scroll affects relative placement only.
         h.mem.w32(PARENT + FLAGS, 1 << 30)
-        scroll = iter((11, 17))
+        offsets = 0x75000
+        h.mem.w32(offsets, 11)
+        h.mem.w32(offsets + 4, 17)
 
         def get_scroll():
-            assert h.cpu.r_reg(8) == PARENT
-            h.mem.w32(h.cpu.r_reg(9), next(scroll))
-            h.cpu.w_reg(0, 1)
+            assert h.mem.r32(h.cpu.r_sp() + 4) == PARENT
+            h.cpu.w_reg(0, offsets)
 
-        h.trap(INTUITION - 654, get_scroll)
+        h.trap(h.symbols['_zune_group_virt_offset'], get_scroll)
         method_result[0] = 1
         assert h.call('MUI_Layout', OBJECT, 31, 47, 100, 70, 0) == 1
         assert calls[-1] == (38, 56, 100, 70)

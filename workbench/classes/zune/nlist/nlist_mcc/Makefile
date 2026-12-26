@@ -5,7 +5,7 @@
 #                                           0x9d5100C0 to 0x9d5100FF
 #
 # Copyright (C) 1996-2001 by Gilles Masson
-# Copyright (C) 2001-2014 NList Open Source Team
+# Copyright (C) 2001-2021 NList Open Source Team
 #
 # This library is free software; you can redistribute it and/or
 # modify it under the terms of the GNU Lesser General Public
@@ -34,7 +34,7 @@
 # # to explicitly compile for AmigaOS3
 # > make OS=os3
 #
-# # to compile for AmigaOS4 but with debugging
+# # to compile for AmigaOS4 but without debugging
 # > make OS=os4 DEBUG=
 #
 
@@ -151,12 +151,13 @@ endif
 # none - because we want to compile with -Wall all the time
 
 # Common Directories
-PREFIX   = $(CDTHIS)
-OBJDIR   = .obj_$(OS)
-BINDIR   = bin_$(OS)
-VPATH    = $(OBJDIR)
-DEPFILE  = Makefile.dep
-DESTDIR  = MUI:Libs/MUI
+PREFIX    = $(CDTHIS)
+OBJDIR    = .obj_$(OS)
+BINDIR    = bin_$(OS)
+COMMONDIR = $(CDUP)common
+VPATH     = $(OBJDIR)
+DEPFILE   = Makefile.dep
+DESTDIR   = MUI:Libs/MUI
 
 # target definition
 TARGET    = $(BINDIR)/NList.mcc
@@ -178,24 +179,25 @@ LDLIBS   =
 
 LOBJS = library.o
 
-COBJS = NList_mcc.o       \
-        NList_mcc0.o      \
-        NList_mcc1.o      \
-        NList_mcc2.o      \
-        NList_mcc3.o      \
-        NList_mcc4.o      \
-        NList_mcc5.o      \
-        NList_mcc6.o      \
-        move.o            \
-        NList_func.o      \
-        NList_func2.o     \
-        NList_func3.o     \
-        NList_func4.o     \
-        NList_grp.o       \
-        NList_img.o       \
-        NList_img2.o      \
-        ClipboardServer.o \
-        Pointer.o         \
+COBJS = NList_mcc.o         \
+        NList_mcc0.o        \
+        NList_mcc1.o        \
+        NList_mcc2.o        \
+        NList_mcc3.o        \
+        NList_mcc4.o        \
+        NList_mcc5.o        \
+        NList_mcc6.o        \
+        move.o              \
+        NList_func.o        \
+        NList_func2.o       \
+        NList_func3.o       \
+        NList_func4.o       \
+        NList_grp.o         \
+        NList_img.o         \
+        NList_img2.o        \
+        NListviews_locale.o \
+        ClipboardServer.o   \
+        Pointer.o           \
         Debug.o
 
 TOBJS = NList-Test.o
@@ -217,7 +219,7 @@ ifeq ($(OS), os4)
   CRT      = newlib
   CPU      = -mcpu=powerpc
   WARN     += -Wdeclaration-after-statement -Wdisabled-optimization
-  CFLAGS   += -mcrt=$(CRT) -D__USE_INLINE__ -D__NEW_TIMEVAL_DEFINITION_USED__ \
+  CFLAGS   += -mcrt=$(CRT) -D__USE_INLINE__ -D__NEW_TIMEVAL_DEFINITION_USED__ -D__USE_CLASSIC_MINTERM__ \
               -DNO_PPCINLINE_STDARG -Wa,-mregnames
   LDFLAGS  += -mcrt=$(CRT)
 
@@ -239,8 +241,8 @@ ifeq ($(OS), os3)
 
   # Compiler/Linker flags
   CPU     = -m68020-60 -msoft-float
-  CFLAGS  += -noixemul -DNO_INLINE_STDARG -D__amigaos3__
-  LDFLAGS += -noixemul
+  CFLAGS  += -mcrt=clib2 -DNO_INLINE_STDARG -D__amigaos3__
+  LDFLAGS += -mcrt=clib2
   LDLIBS  += -ldebug -lmui
 
   # additional object files required
@@ -332,7 +334,7 @@ TESTOBJS = $(addprefix $(OBJDIR)/,$(COBJS)) $(addprefix $(OBJDIR)/,$(TOBJS))
 .PHONY: all
 ifeq ($(wildcard $(DEPFILE)),$(DEPFILE))
 # great, we have a dependecies file, let's make our target
-all: $(BINDIR) $(OBJDIR) $(M68KSTUBS) $(TARGET) $(TESTTARGET)
+all: $(BINDIR) $(OBJDIR) $(COMMONDIR) $(COMMONDIR)/NListviews_locale.c $(M68KSTUBS) $(TARGET) $(TESTTARGET)
 else
 # no dependecies, create it and then call make again
 all: depend
@@ -380,6 +382,10 @@ $(OBJDIR)/mccclass_68k.o: ../include/mccclass_68k.c
 	@echo "  CC $<"
 	@$(CC) $(CFLAGS) $< -o $@
 
+$(OBJDIR)/NListviews_locale.o: $(COMMONDIR)/NListviews_locale.c $(COMMONDIR)/NListviews_locale.h
+	@echo "  CC $<"
+	@$(CC) $(CFLAGS) $< -o $@
+
 # for linking the target
 $(TARGET): $(M68KSTUBS) $(MCCOBJS)
 	@echo "  LD $@.debug"
@@ -408,6 +414,7 @@ clean:
 distclean: clean
 	-$(RMDIR) $(OBJDIR)
 	-$(RMDIR) $(BINDIR)
+	-$(RMDIR) $(COMMONDIR)
 
 # install
 .PHONY: install

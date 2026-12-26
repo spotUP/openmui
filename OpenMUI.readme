@@ -4,6 +4,7 @@ Type:         util/libs
 Version:      [RELEASE] - [STAGE]
 Architecture: m68k-amigaos >= 3.1
 Requires:     AmigaOS 3.1+, 68000+, Installer 43+
+Homepage:     https://github.com/creep-ltx/openmui
 
 OpenMUI is a free, open-source replacement for MUI on AmigaOS 3.x. It
 provides muimaster.library, the built-in classes and a preferences
@@ -17,19 +18,28 @@ studied black-box only: its behaviour was measured and its public
 documentation read; its code was never read or copied.
 
 Version [STAGE] ([RELEASE]).
+Home page, source, releases and problem reports:
+https://github.com/creep-ltx/openmui
 
 Contents
 --------
 - muimaster.library [VERSION]. The file keeps MUI's name and version
   numbers because programs depend on them.
-- About 45 rarely used classes and library parts as separate files in
+- About 60 rarely used classes and library parts as separate files in
   LIBS:OpenMUI, loaded the first time a program needs one.
 - OpenMUI preferences (SYS:Prefs/OpenMUI), with an import of MUI 3.8
   settings.
 - [PLUGINS] bundled MUI classes with their preference pages: NList,
   NListtree, TextEditor, BetterString, TheBar, Busy, Listtree and others.
-- Swedish catalogs, an SDK with examples, the user guide, developer guide,
-  programmer reference and changelog (Docs/OpenMUI), and the full source.
+- Catalogs for 22 languages, an SDK with examples, the user guide,
+  developer guide, programmer reference and changelog (Docs/OpenMUI), and
+  the full source.
+- Spot's UP-MCC 5.3.0: eleven flat-look MUI classes, UP-MCC.mcp,
+  up-mcc.library, the Inter font and UP-MCC's Dark and Light themes, in a
+  build for the 68000 and one for the 68020; the installer picks the one
+  for your processor. It also works with a real MUI.
+- The Up Rough Dark and Light themes (and Lowres variants for 640x256
+  screens) for the Theme cycle of OpenMUI's preferences.
 
 Which MUI a program gets
 ------------------------
@@ -53,7 +63,11 @@ from Aminet). The installer:
   SYS:OpenMUI/Data;
 - installs a bundled class only if you have no same or newer version;
 - keeps OpenMUI's settings (ENVARC:OpenMUI) on an update and does not
-  touch MUI's (ENVARC:MUI).
+  touch MUI's (ENVARC:MUI);
+- asks one question with four options, all ticked: the bundled MUI
+  classes, the translations, UP-MCC and the Up Rough themes. Untick what
+  you do not want (without the bundled classes only Rawimage.mcc, which
+  the preferences use, goes in). Novice level installs all four.
 Novice, Intermediate and Expert levels and pretend mode work.
 
 Drawers: LIBS:OpenMUI (classes), ENVARC:OpenMUI and ENV:OpenMUI
@@ -63,9 +77,12 @@ Switching and removing
 ----------------------
 SYS:OpenMUI has "Use real MUI" and "Use OpenMUI" (when a real MUI was
 found) and "Uninstall". "Use real MUI" puts OpenMUI's files aside and your
-own back; after a reboot programs get your MUI. "Uninstall" deletes
-OpenMUI's files and restores every file of yours it replaced. From a
-Shell: SYS:OpenMUI/Data/OpenMUISwitch MUI|OPENMUI|UNINSTALL|STATUS.
+own back; after a reboot programs get your MUI. UP-MCC and the themes
+stay, since they work with a real MUI too. "Uninstall" deletes everything
+the installer put on the system (UP-MCC and the themes too) and restores
+every file of yours it replaced. Running Install again offers to update
+or to remove OpenMUI. From a Shell:
+SYS:OpenMUI/Data/OpenMUISwitch MUI|OPENMUI|UNINSTALL|STATUS.
 
 Performance
 -----------
@@ -123,11 +140,10 @@ AROS:    https://github.com/aros-development-team/AROS
 The core is under the AROS Public License (LICENSE). The bundled classes
 keep their own licences and copyright notices, included with the source.
 
-OpenMUI Extras
---------------
-Spot's UP-MCC 5.2.0 (flat-look classes, up-mcc.library, the Inter font and
-its themes) and the Up Rough Dark and Light themes (and their Lowres
-variants: topaz 8, tighter spacing, for 640x256 screens) for the preferences
-program are in their own archive with their own installer, OpenMUI-Extras
-(util/libs). Release 1.0 installed UP-MCC itself; updating from it
-removes UP-MCC, and OpenMUI Extras brings it back.
+UP-MCC: MIT (Extras/Docs/UP-MCC/LICENSE), https://github.com/spotUP/up-mcc;
+its Lucide icons ISC, the Inter font SIL Open Font License 1.1. The Up
+Rough themes: MIT, by Spot.
+
+Earlier test builds came as two archives, OpenMUI and OpenMUI Extras.
+This one installer replaces both: an installed OpenMUI Extras is removed
+first, like an earlier OpenMUI.

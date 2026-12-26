@@ -2,7 +2,7 @@
 
  TextEditor-Demo - Textediting MUI Custom Class Demonstration Program
  Copyright (C) 1997-2000 Allan Odgaard
- Copyright (C) 2005-2014 TextEditor.mcc Open Source Team
+ Copyright (C) 2005-2021 TextEditor.mcc Open Source Team
 
  This library is free software; you can redistribute it and/or
  modify it under the terms of the GNU Lesser General Public
@@ -78,6 +78,13 @@ struct RexxSysIFace *IRexxSys;
 #define MUIA_Application_UsedClasses  0x8042e9a7  /* V20 STRPTR * i.. */
 #endif
 #define MUIV_RunARexxScript           0xad800000
+#define MUIV_TestPos                  0xad800001
+
+#if defined(__amigaos4__)
+#define AllocVecShared(size, flags)  AllocVecTags((size), AVT_Type, MEMF_SHARED, AVT_Lock, FALSE, ((flags)&MEMF_CLEAR) ? AVT_ClearWithValue : TAG_IGNORE, 0, TAG_DONE)
+#else
+#define AllocVecShared(size, flags)  AllocVec((size), (flags))
+#endif
 
 long __stack = 16384;
 
@@ -291,14 +298,14 @@ int main(VOID)
              *flow, *separator, *color, *config;
       const char *flow_text[] = { "Left", "Center", "Right", NULL };
       const char *colors[] = { "Normal", "Black", "White", "Red", "Green", "Cyan", "Yellow", "Blue", "Magenta", NULL };
-      const char *classes[] = { "TextEditor.mcc" };
+      const char *classes[] = { "TextEditor.mcc", NULL };
 
       if((editor_mcc = MUI_CreateCustomClass(NULL, "TextEditor.mcc", NULL, 0, ENTRY(TextEditor_Dispatcher))))
       {
         app = ApplicationObject,
                 MUIA_Application_Author,      "TextEditor.mcc Open Source Team",
                 MUIA_Application_Base,        "TextEditor-Demo",
-                MUIA_Application_Copyright,   "(c) 2005-2010 by TextEditor.mcc Open Source Team",
+                MUIA_Application_Copyright,   "(c) 2005-2021 by TextEditor.mcc Open Source Team",
                 MUIA_Application_Description, "TextEditor.mcc demonstration program",
                 MUIA_Application_RexxHook,    &ARexxHook,
                 MUIA_Application_Title,       "TextEditor-Demo",
@@ -384,7 +391,7 @@ int main(VOID)
 
               if(argarray[0] && (fh = Open((STRPTR)argarray[0], MODE_OLDFILE)))
               {
-                STRPTR  text = AllocVec(300*1024, 0L);
+                STRPTR  text = AllocVecShared(300*1024, 0L);
                 STRPTR  buffer = text;
                 LONG    size;
 
@@ -440,6 +447,7 @@ int main(VOID)
               DoMethod(window, MUIM_Notify, MUIA_Window_CloseRequest, TRUE, MUIV_Notify_Application, 2, MUIM_Application_ReturnID, MUIV_Application_ReturnID_Quit);
 
               DoMethod(window, MUIM_Notify, MUIA_Window_InputEvent, "f1", MUIV_Notify_Application, 2, MUIM_Application_ReturnID, MUIV_RunARexxScript);
+              DoMethod(window, MUIM_Notify, MUIA_Window_InputEvent, "f2", MUIV_Notify_Application, 2, MUIM_Application_ReturnID, MUIV_TestPos);
 
               DoMethod(flow, MUIM_Notify, MUIA_Cycle_Active, MUIV_EveryTime, editorgad, 3, MUIM_NoNotifySet, MUIA_TextEditor_Flow, MUIV_TriggerValue);
               DoMethod(editorgad, MUIM_Notify, MUIA_TextEditor_Flow, MUIV_EveryTime, flow, 3, MUIM_NoNotifySet, MUIA_Cycle_Active, MUIV_TriggerValue);
@@ -454,6 +462,9 @@ int main(VOID)
               DoMethod(editorgad, MUIM_Notify, MUIA_TextEditor_HasChanged, MUIV_EveryTime, ischanged, 3, MUIM_NoNotifySet, MUIA_Selected, MUIV_TriggerValue);
               DoMethod(editorgad, MUIM_Notify, MUIA_TextEditor_HasChanged, MUIV_EveryTime, ischanged, 3, MUIM_NoNotifySet, MUIA_Image_State, MUIV_TriggerValue);
               DoMethod(ischanged, MUIM_Notify, MUIA_Selected, MUIV_EveryTime, editorgad, 3, MUIM_NoNotifySet, MUIA_TextEditor_HasChanged, MUIV_TriggerValue);
+
+              DoMethod(editorgad, MUIM_Notify, MUIA_TextEditor_UndoAvailable, MUIV_EveryTime, undo, 3, MUIM_Set, MUIA_Disabled, MUIV_NotTriggerValue);
+              DoMethod(editorgad, MUIM_Notify, MUIA_TextEditor_RedoAvailable, MUIV_EveryTime, redo, 3, MUIM_Set, MUIA_Disabled, MUIV_NotTriggerValue);
 
               DoMethod(separator, MUIM_Notify, MUIA_Pressed, FALSE, editorgad, 2, MUIM_TextEditor_InsertText, "\n\33c\33[s:2]\n");
 
@@ -472,6 +483,10 @@ int main(VOID)
               DoMethod(bold,      MUIM_Notify, MUIA_Selected, MUIV_EveryTime, editorgad, 3, MUIM_NoNotifySet, MUIA_TextEditor_StyleBold,      MUIV_TriggerValue);
               DoMethod(italic,    MUIM_Notify, MUIA_Selected, MUIV_EveryTime, editorgad, 3, MUIM_NoNotifySet, MUIA_TextEditor_StyleItalic,    MUIV_TriggerValue);
               DoMethod(underline, MUIM_Notify, MUIA_Selected, MUIV_EveryTime, editorgad, 3, MUIM_NoNotifySet, MUIA_TextEditor_StyleUnderline, MUIV_TriggerValue);
+
+              // Undo and Redo buttons are disabled at first
+              set(undo, MUIA_Disabled, TRUE);
+              set(redo, MUIA_Disabled, TRUE);
 
               set(editorgad, MUIA_TextEditor_Slider, slider);
 
@@ -494,7 +509,14 @@ int main(VOID)
                     struct MsgPort *rexxport;
                     const char *script = "Rexx:TextEditor/Demo.Rexx";
 
-                    if((rexxport = FindPort((STRPTR)"REXX")) && (myport = CreateMsgPort()))
+                    rexxport = FindPort((STRPTR)"REXX");
+                    #if defined(__amigaos4__)
+                    myport = AllocSysObjectTags(ASOT_PORT, TAG_DONE);
+                    #else
+                    myport = CreateMsgPort();
+                    #endif
+
+                    if(rexxport != NULL && myport != NULL)
                     {
                       if(!rxstdout)
                         rxstdout = Open("CON://640/100/TextEditor-Demo, ARexx output:/Close/Wait/Auto/InActive", MODE_READWRITE);
@@ -507,6 +529,14 @@ int main(VOID)
                       PutMsg(rexxport, (struct Message *)rxmsg);
                     }
                   }
+                  else if(ReturnID == MUIV_TestPos)
+                  {
+					  LONG idx=1;
+					  LONG cursorx=2;
+					  LONG cursory=3;
+					  DoMethod(editorgad, MUIM_TextEditor_TestPos, _window(editorgad)->MouseX, _window(editorgad)->MouseY, &idx, &cursorx, &cursory);
+					  printf("testpos: idx %5ld, cursorx %4ld, cursory %4ld\n", idx, cursorx, cursory);
+				  }
 
                   if(sigs)
                   {
@@ -519,7 +549,11 @@ int main(VOID)
 
                       DeleteArgstring((UBYTE *)rxmsg->rm_Args[0]);
                       DeleteRexxMsg(rxmsg);
+                      #if defined(__amigaos4__)
+                      FreeSysObject(ASOT_PORT, myport);
+                      #else
                       DeleteMsgPort(myport);
+                      #endif
                       myport = NULL;
                     }
 

@@ -5,7 +5,7 @@
                                            0x9d5100C0 to 0x9d5100FF
 
  Copyright (C) 1996-2001 by Gilles Masson
- Copyright (C) 2001-2014 NList Open Source Team
+ Copyright (C) 2001-2021 NList Open Source Team
 
  This library is free software; you can redistribute it and/or
  modify it under the terms of the GNU Lesser General Public
@@ -272,14 +272,15 @@ static Object * VARARGS68K DoSuperNew(struct IClass *cl, Object *obj, ...)
 {
   Object *rc;
   VA_LIST args;
-
-  ENTER();
+  struct opSet msg;
 
   VA_START(args, obj);
-  rc = (Object *)DoSuperMethod(cl, obj, OM_NEW, VA_ARG(args, ULONG), NULL);
+  msg.MethodID = OM_NEW;
+  msg.ops_AttrList = VA_ARG(args, struct TagItem *);
+  msg.ops_GInfo = NULL;
+  rc = (Object *)DoSuperMethodA(cl, obj, (Msg)&msg);
   VA_END(args);
 
-  RETURN(rc);
   return rc;
 }
 #endif
@@ -298,8 +299,7 @@ IPTR mNL_New(struct IClass *cl,Object *obj,struct opSet *msg)
   LONG Dropable = TRUE;      /*TRUE*/
   LONG dropable = TRUE;      /*TRUE*/
   STRPTR ShortHelp = NULL;   // RHP: Added for Special ShortHelp
-  APTR img_tr,grp;
-  const char *img_name = "noimage";
+  APTR grp;
 
   if((tag = FindTagItem(MUIA_ShortHelp, taglist)))
     ShortHelp = (STRPTR)tag->ti_Data;
@@ -349,31 +349,18 @@ IPTR mNL_New(struct IClass *cl,Object *obj,struct opSet *msg)
   if(DragSortable)
     dropable = TRUE;
 
-  img_tr = MUI_NewObject(MUIC_Image,
-    MUIA_FillArea,FALSE,
-    MUIA_Image_Spec,img_name,
-/*
- *   MUIA_Image_FontMatch, TRUE,
- *   MUIA_Font, Topaz_8,
- *   MUIA_Image_State, IDS_NORMAL,
- */
-  End;
-
-  grp = NewObject(NGR_Class->mcc_Class,NULL,
-    MUIA_Group_LayoutHook, &NL_LayoutHookGroup,
-    MUIA_FillArea, FALSE,
-    NoFrame,
-    Child, img_tr,
-    /*Child, HVSpace,*/
-  End;
-
   obj = (Object *) DoSuperNew(cl,obj,
     MUIA_Group_LayoutHook, &NL_LayoutHookNList,
     MUIA_FillArea, FALSE,
     MUIA_Dropable, dropable,
     NoFrame,
-    Child, grp,
-    TAG_MORE, taglist);
+      Child, grp = NewObject(NGR_Class->mcc_Class,NULL,
+        MUIA_Group_LayoutHook, &NL_LayoutHookGroup,
+        MUIA_FillArea, FALSE,
+        NoFrame,
+      End,
+    TAG_MORE, taglist
+  );
 
 
   if(obj == NULL || (data = INST_DATA(cl, obj)) == NULL)
@@ -449,8 +436,8 @@ IPTR mNL_New(struct IClass *cl,Object *obj,struct opSet *msg)
   data->marktype = 0;
   data->NList_ShowDropMarks = TRUE;
   data->NImage2 = NULL;
-  data->NImage.NImgObj = img_tr;
-  data->NImage.ImgName = (char *)img_name;
+  data->NImage.NImgObj = NULL;
+  data->NImage.ImgName = INVALID_IMAGE_NAME;
   data->NImage.next = NULL;
   data->multiselect = MUIV_NList_MultiSelect_None;
   data->multisel_qualifier = 0;
@@ -499,6 +486,7 @@ IPTR mNL_New(struct IClass *cl,Object *obj,struct opSet *msg)
   data->lastactived = MUIV_NList_Active_Off;
   data->selectskiped = FALSE;
   data->NList_ListBackGround = -1;
+  data->NList_ListAltBackGround = -1;
   data->actbackground = -1;
   data->NList_CompareHook = NULL;
   data->NList_ConstructHook = NULL;
@@ -602,6 +590,7 @@ IPTR mNL_New(struct IClass *cl,Object *obj,struct opSet *msg)
   data->pad1 = -1;
   data->pad2 = TRUE;
   data->isActiveObject = FALSE;
+  data->NList_RowStriping = DEFAULT_ROWSTRIPING;
   data->NList_KeyUpFocus = NULL;
   data->NList_KeyDownFocus = NULL;
   data->NList_KeyLeftFocus = NULL;
@@ -940,6 +929,7 @@ IPTR mNL_New(struct IClass *cl,Object *obj,struct opSet *msg)
   INIT_BG(MUIA_Background,              data->NList_ListBackGround,    data->BG_List_init);
   if (!data->BG_List_init)
     INIT_BG(MUIA_NList_ListBackground,  data->NList_ListBackGround,    data->BG_List_init);
+  INIT_BG(MUIA_NList_ListAltBackground, data->NList_ListAltBackGround, data->BG_ListAlt_init);
   INIT_BG(MUIA_NList_SelectBackground,  data->NList_SelectBackground,  data->BG_Select_init);
   INIT_BG(MUIA_NList_CursorBackground,  data->NList_CursorBackground,  data->BG_Cursor_init);
   INIT_BG(MUIA_NList_UnselCurBackground,data->NList_UnselCurBackground,data->BG_UnselCur_init);
@@ -1113,24 +1103,38 @@ IPTR mNL_Setup(struct IClass *cl,Object *obj,struct MUIP_Setup *msg)
   data->display_ptr = NULL;
   if (data->NList_Font && !data->InUseFont)
   {
-    char *fontname = NULL;
-    IPTR fonttmp = data->NList_Font;
+    IPTR fonttmp;
+    BOOL fixed;
+    char *fontname;
 
     if (data->NList_Font == MUIV_NList_Font)
     {
       fonttmp = MUIV_Font_List;
-      DoMethod(obj, MUIM_GetConfigItem, MUICFG_NList_Font, &fontname);
+      fixed = FALSE;
+      if(DoMethod(obj, MUIM_GetConfigItem, MUICFG_NList_Font, &fontname) == 0)
+        fontname = NULL;
     }
     else if (data->NList_Font == MUIV_NList_Font_Little)
     {
       fonttmp = MUIV_Font_Tiny;
-      DoMethod(obj, MUIM_GetConfigItem, MUICFG_NList_Font_Little, &fontname);
+      fixed = FALSE;
+      if(DoMethod(obj, MUIM_GetConfigItem, MUICFG_NList_Font_Little, &fontname) == 0)
+        fontname = NULL;
     }
     else if (data->NList_Font == MUIV_NList_Font_Fixed)
     {
       fonttmp = MUIV_Font_Fixed;
-      DoMethod(obj, MUIM_GetConfigItem, MUICFG_NList_Font_Fixed, &fontname);
+      fixed = TRUE;
+      if(DoMethod(obj, MUIM_GetConfigItem, MUICFG_NList_Font_Fixed, &fontname) == 0)
+        fontname = NULL;
     }
+    else
+    {
+      fonttmp = data->NList_Font;
+      fixed = FALSE;
+      fontname = NULL;
+    }
+
     if (fontname && *fontname)
     {
       struct TextAttr myta;
@@ -1153,7 +1157,16 @@ IPTR mNL_Setup(struct IClass *cl,Object *obj,struct MUIP_Setup *msg)
       myta.ta_Style = 0;
       myta.ta_Flags = 0;
       data->InUseFont = OpenDiskFont(&myta);
+
+      // check if we require a monospaced font but got a non-monospaced one
+      if(fixed == TRUE && data->InUseFont != NULL && isFlagSet(data->InUseFont->tf_Flags, FPF_PROPORTIONAL))
+      {
+        CloseFont(data->InUseFont);
+        data->InUseFont = NULL;
+        // we now fall back to MUI's internal fixed font
+      }
     }
+
     if (data->InUseFont)
     {
       notdoset(obj,MUIA_Font,data->InUseFont);
@@ -1280,6 +1293,18 @@ IPTR mNL_Setup(struct IClass *cl,Object *obj,struct MUIP_Setup *msg)
         data->NList_SelectPointer = TRUE;
       else
         data->NList_SelectPointer = FALSE;
+    }
+  }
+
+  {
+    LONG *ptrd;
+    data->NList_RowStriping = DEFAULT_ROWSTRIPING;
+    if(DoMethod(obj, MUIM_GetConfigItem, MUICFG_NList_RowStriping, &ptrd))
+    {
+      if(*ptrd != 0)
+        data->NList_RowStriping = TRUE;
+      else
+        data->NList_RowStriping = FALSE;
     }
   }
 
@@ -1434,6 +1459,7 @@ IPTR mNL_Setup(struct IClass *cl,Object *obj,struct MUIP_Setup *msg)
 
   LOAD_BG(data->BG_Title_init,   data->NList_TitleBackGround,   MUICFG_NList_BG_Title,   DEFAULT_BG_TITLE);
   LOAD_BG(data->BG_List_init,    data->NList_ListBackGround,    MUICFG_NList_BG_List,    DEFAULT_BG_LIST);
+  LOAD_BG(data->BG_ListAlt_init, data->NList_ListAltBackGround, MUICFG_NList_BG_ListAlt, DEFAULT_BG_LISTALT);
   LOAD_BG(data->BG_Select_init,  data->NList_SelectBackground,  MUICFG_NList_BG_Select,  DEFAULT_BG_SELECT);
   LOAD_BG(data->BG_Cursor_init,  data->NList_CursorBackground,  MUICFG_NList_BG_Cursor,  DEFAULT_BG_CURSOR);
   LOAD_BG(data->BG_UnselCur_init,data->NList_UnselCurBackground,MUICFG_NList_BG_UnselCur,DEFAULT_BG_UNSELCUR);

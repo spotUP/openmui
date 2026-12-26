@@ -840,6 +840,8 @@ STATIC VOID Imageadjust_SetImagespec(Object *obj,
     if (!spec)
         spec = "0:128";
 
+    /* A spec of a kind this type of popup has no page for (dropped on it, or
+     * from the settings file) has no gadgets here: page 0 stays. */
     s = (char *)spec;
 
     switch (*s)
@@ -850,7 +852,7 @@ STATIC VOID Imageadjust_SetImagespec(Object *obj,
             StrToLong(s + 2, &pat);
             pat -= MUII_BACKGROUND;
 
-            if (pat >= 0 && pat < 18)
+            if (pat >= 0 && pat < 18 && data->pattern_image[pat])
             {
                 set(data->pattern_image[pat], MUIA_Selected, TRUE);
                 set(obj, MUIA_Group_ActivePage, 0);
@@ -863,7 +865,7 @@ STATIC VOID Imageadjust_SetImagespec(Object *obj,
             LONG vect;
             StrToLong(s + 2, &vect);
 
-            if (vect >= 0 && vect < 24)
+            if (vect >= 0 && vect < 24 && data->vector_image[vect])
             {
                 set(data->vector_image[vect], MUIA_Selected, TRUE);
                 set(obj, MUIA_Group_ActivePage, 1);
@@ -895,6 +897,8 @@ STATIC VOID Imageadjust_SetImagespec(Object *obj,
         {
             LONG pos;
 
+            if (!data->external_list)
+                break;
             /* The page reads the drawers when shown; the drawers on the
              * way to the image are opened */
             set(obj, MUIA_Group_ActivePage, 3);
@@ -910,6 +914,8 @@ STATIC VOID Imageadjust_SetImagespec(Object *obj,
         break;
 
     case '5':
+        if (!data->bitmap_string)
+            break;
         set(data->bitmap_string, MUIA_String_Contents, (IPTR) s + 2);
         Bitmap_Function(NULL, obj, &data);
         if (data->adjust_type == MUIV_Imageadjust_Type_All)
@@ -929,6 +935,9 @@ STATIC VOID Imageadjust_SetImagespec(Object *obj,
     case '8':
         {
             struct MUI_ImageSpec_intern spec;
+
+            if (!data->gradient_start_poppen)
+                break;
             if (zune_gradient_string_to_intern(s + 2, &spec))
             {
                 struct MUI_RGBcolor col;
@@ -1066,7 +1075,7 @@ IPTR Imageadjust__OM_NEW(struct IClass *cl, Object *obj, struct opSet *msg)
             Child, (IPTR) (bitmap_popasl = (Object *) PopaslObject,
                 MUIA_Popstring_String, (IPTR) (bitmap_string =
                     (Object *) StringObject, StringFrame, MUIA_CycleChain, 1,
-                    End),
+                    MUIA_String_MaxLen, 256, End),
                 MUIA_Popstring_Button, (IPTR) PopButton(MUII_PopFile),
                 End),
             End;

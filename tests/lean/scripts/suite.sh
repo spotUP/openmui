@@ -34,6 +34,8 @@
 #   EMU=amiberry|fsuae in the environment: the emulator (default amiberry)
 #   ZPREFS=FILE    zune: OpenMUI's settings for every program (ENVARC: and ENV:OpenMUI/
 #                  global.prefs; tools/lean/mkprefs.py makes one)
+#   OWNMCC=1       zune: NList, TextEditor and the other bundled classes from the build, not
+#                  the official archives' (the default, as a user with those installed has)
 #   ZMACH=MACHINE  zune: another test machine than a1200-31 (the RTG run: a1200-32-mui5 with
 #                  Picasso96 put in by rtg-setup.sh, MUI 5's classes moved aside)
 #   BOOTOPTS=...   more amiga-test start options (the RTG run, EMU=fsuae: "--cpu 030 --config

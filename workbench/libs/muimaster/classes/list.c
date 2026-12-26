@@ -711,27 +711,45 @@ static void DisplayEntry(struct IClass *cl, Object *obj, int entry_pos)
  * (zune_text_init_plain): its length, -1 for any other */
 static LONG List_PlainLen(CONST_STRPTR pre, CONST_STRPTR s)
 {
+    const UBYTE *p = (const UBYTE *)s;
+    UBYTE c;
     LONG n;
 
     if ((pre && *pre) || !s || !*s)
         return -1;
-    for (n = 0; s[n]; n++)
-        if (s[n] == '\33' || s[n] == '\n' || s[n] == '\t' || n == 32767)
+    /* one compare for an ordinary character: every inserted row is read */
+    while ((c = *p++))
+        if (c <= '\33' && (c == '\33' || c == '\n' || c == '\t'))
             return -1;
-    return n;
+    n = p - 1 - (const UBYTE *)s;
+    return n > 32767 ? -1 : n;
 }
 
-/* A plain cell's width as zune_text_get_bounds() measures it, when the
- * list's RastPort already has the list's font in the plain style (no
- * copy of it needed): -1 otherwise */
-static LONG List_PlainWidth(Object *obj, CONST_STRPTR pre, CONST_STRPTR s)
+/* A plain cell's width as zune_text_get_bounds() measures it, on RP
+ * (CalcWidths') or else the list's RastPort when that already has the
+ * list's font in the plain style (no copy of it needed): -1 otherwise.
+ * 0 for a cell that is not wider than HAVE, which a fixed-width font
+ * tells without TextLength (a quarter of a big insert's time) */
+static LONG List_PlainWidth(Object *obj, struct RastPort *rp,
+    CONST_STRPTR pre, CONST_STRPTR s, LONG have)
 {
-    struct RastPort *rp;
+    struct TextFont *font;
     LONG len = List_PlainLen(pre, s);
 
-    if (len < 0 || !muiRenderInfo(obj) || !(rp = muiRenderInfo(obj)->mri_RastPort)
-        || rp->Font != _font(obj) || rp->AlgoStyle)
+    if (len < 0 || !muiRenderInfo(obj)
+        || (!rp && !(rp = muiRenderInfo(obj)->mri_RastPort))
+        || (font = rp->Font) != _font(obj) || rp->AlgoStyle)
         return -1;
+    if (!(font->tf_Flags & FPF_PROPORTIONAL) && !font->tf_CharSpace
+        && !font->tf_CharKern && !rp->TxSpacing)
+    {
+        LONG width = len;   /* at most 32767 */
+
+        /* GCC calls __mulsi3 here, whatever the casts */
+        __asm__("muls.w %1,%0" : "+d" (width) : "dm" (font->tf_XSize) : "cc");
+        if (width <= have)
+            return 0;
+    }
     return TextLength(rp, s, len);
 }
 
@@ -764,7 +782,8 @@ static __attribute__((noinline)) LONG List_TextSize(Object *obj,
  to it. pos might be ENTRY_TITLE. Returns 0 if pos entry needs to
  be redrawn after this operation, 1 if all entries need to be redrawn.
 **************************************************************************/
-static int CalcDimsOfEntry(struct IClass *cl, Object *obj, int pos)
+static int CalcDimsOfEntry(struct IClass *cl, Object *obj, int pos,
+    struct RastPort *rp)
 {
     struct MUI_ListData *data = INST_DATA(cl, obj);
     struct ListEntry *entry;
@@ -792,8 +811,9 @@ static int CalcDimsOfEntry(struct IClass *cl, Object *obj, int pos)
         /* this runs for every column of every inserted entry: a plain
          * string is measured at once */
         LONG width, th;
-        if ((width = List_PlainWidth(obj, data->preparses[j],
-            data->strings[j])) >= 0)
+        if ((width = List_PlainWidth(obj, rp, data->preparses[j],
+            data->strings[j], pos == ENTRY_TITLE ? 0
+            : data->ci[j].entries_width)) >= 0)
             th = _font(obj)->tf_YSize;
         else if ((th = List_TextSize(obj, data->preparses[j],
             data->strings[j], &width)) < 0)
@@ -839,9 +859,20 @@ static void CalcWidths(struct IClass *cl, Object *obj)
 {
     int i, j;
     struct MUI_ListData *data = INST_DATA(cl, obj);
+    struct RastPort *rp = NULL;
 
     if (!(_flags(obj) & MADF_SETUP))
         return;
+
+    /* Before the window opens there is no RastPort, and each cell was
+     * measured on one made for it alone: one for the whole loop, not on
+     * the stack (the program's display hook runs below) */
+    if (data->entries_num > 4 && !_rp(obj)
+        && (rp = AllocVec(sizeof(*rp), MEMF_ANY)))
+    {
+        zune_init_rastport(rp);
+        SetFont(rp, _font(obj));
+    }
 
     for (j = 0; j < data->columns; j++)
         data->ci[j].entries_width = 0;
@@ -852,9 +883,10 @@ static void CalcWidths(struct IClass *cl, Object *obj)
 
     for (i = (data->title ? ENTRY_TITLE : 0); i < data->entries_num; i++)
     {
-        CalcDimsOfEntry(cl, obj, i);
+        CalcDimsOfEntry(cl, obj, i, rp);
         data->entries_totalheight += data->entries[i].height;
     }
+    FreeVec(rp);
 
     for (j = 0; j < data->columns; j++)
         if (!data->ci[j].hidden)
@@ -928,6 +960,15 @@ static int CalcVertVisible(struct IClass *cl, Object *obj)
          * pixels are shared above and below (demopix: the Floattext of
          * MUI-Demo's Groups window) */
         data->entries_visible = List_RowsIn(data, room);
+        /* the pixel below a title makes way for a whole row (a list as high
+         * as its entries: tests/lean/probe/listadjust.c) */
+        if (data->title_height
+            && List_RowsIn(data, room + 1) > data->entries_visible)
+        {
+            data->entries_visible++;
+            data->entries_top_pixel--;
+            room++;
+        }
         data->entries_top_pixel +=
             (room - List_RowsPx(data, data->entries_visible)) / 2;
     }
@@ -1430,6 +1471,9 @@ IPTR List__OM_NEW(struct IClass *cl, Object *obj, struct opSet *msg)
 
     /* Selected entry will be moved into visible area. The special values
      * other than Top and Bottom are below 0, so the first entry. */
+    if (!data->entries_num && new_entries_active != MUIV_List_Active_Off)
+        /* MUI 3.8 and MUI 5: the first entry inserted later is active */
+        data->flags |= LIST_ACTIVEFIRST;
     if (data->entries_num && new_entries_active != MUIV_List_Active_Off)
     {
         if (new_entries_active == MUIV_List_Active_Bottom
@@ -1865,6 +1909,9 @@ IPTR List__OM_GET(struct IClass *cl, Object *obj, struct opGet *msg)
     case MUIA_List_Entries:
         STORE = data->entries_num;
         return 1;
+    case MUIA_List_Quiet:       /* MUI 5; Dirlist asks */
+        STORE = !!(data->flags & LIST_QUIET);
+        return 1;
     case MUIA_List_First:
         STORE = data->entries_first;
         return 1;
@@ -1898,13 +1945,13 @@ IPTR List__OM_GET(struct IClass *cl, Object *obj, struct opGet *msg)
         STORE = (IPTR) data->format;
         return 1;
     case MUIA_List_AutoVisible:
-        STORE = data->flags & LIST_AUTOVISIBLE;
+        STORE = !!(data->flags & LIST_AUTOVISIBLE);
         return 1;
     case MUIA_List_ShowDropMarks:
-        STORE = data->flags & LIST_SHOWDROPMARKS;
+        STORE = !!(data->flags & LIST_SHOWDROPMARKS);
         return 1;
     case MUIA_List_DragSortable:
-        STORE = data->flags & LIST_DRAGSORTABLE;
+        STORE = !!(data->flags & LIST_DRAGSORTABLE);
         return 1;
     case MUIA_List_DropMark:
         STORE = data->drop_mark;
@@ -2194,6 +2241,17 @@ IPTR List__MUIM_AskMinMax(struct IClass *cl, Object *obj,
         data->dims_font = _font(obj);
         data->dims_fontsize = List_FontSize(_font(obj), data);
     }
+    else if (data->display_hook)
+    {
+        /* the hook may give other texts by now (changed while the window
+         * was closed, with no word to the list): the rows in view are
+         * measured, as MUI 3.8 does */
+        LONG i, end = MIN(data->entries_first + data->entries_visible,
+            data->entries_num);
+
+        for (i = MAX(data->entries_first, 0); i < end; i++)
+            CalcDimsOfEntry(cl, obj, i, NULL);
+    }
 
     if ((data->flags & LIST_ADJUSTWIDTH) && (data->entries_num > 0))
     {
@@ -2214,13 +2272,6 @@ IPTR List__MUIM_AskMinMax(struct IClass *cl, Object *obj,
         mm->MaxWidth = MUI_MAXMAX;
     }
 
-    if ((data->flags & LIST_ADJUSTHEIGHT) && (data->entries_num > 0))
-    {
-        mm->MinHeight += data->entries_totalheight + strip;
-        mm->DefHeight = mm->MinHeight;
-        mm->MaxHeight = mm->MinHeight;
-    }
-    else
     {
         /* Three rows minimum and eight by default, from the font (or
          * MUIA_List_MinLineHeight when higher) rather than the entries.The group result already holds the scroller,
@@ -2236,6 +2287,17 @@ IPTR List__MUIM_AskMinMax(struct IClass *cl, Object *obj,
         mm->DefHeight = MAX(mm->DefHeight,
             frame + 8 * row);
         mm->MaxHeight = MUI_MAXMAX;
+        if (data->flags & LIST_ADJUSTHEIGHT)
+        {
+            /* as high as the entries, three rows at least; a title in the
+             * area is not counted (MUI 3.8: one entry less is seen), one in
+             * the strip is there already (MUI 5) */
+            mm->MinHeight = MAX(mm->MinHeight,
+                frame + data->entries_totalheight
+                    - (data->title ? data->entries[ENTRY_TITLE].height : 0));
+            mm->DefHeight = mm->MinHeight;
+            mm->MaxHeight = mm->MinHeight;
+        }
     }
     D(bug("List %p minheight=%d, line maxh=%d\n",
             obj, mm->MinHeight, data->entry_maxheight));
@@ -2606,7 +2668,6 @@ IPTR List__MUIM_Draw(struct IClass *cl, Object *obj, struct MUIP_Draw *msg)
         data->title_height = 0;
     }
 
-    zune_list_layout_columns(data);
     /* Calc the numbers of entries visible */
     CalcVertVisible(cl, obj);
 
@@ -2899,6 +2960,9 @@ IPTR List__MUIM_Clear(struct IClass *cl, Object *obj,
             MUIV_List_Active_Off ? MUIA_List_Active : TAG_DONE,
             MUIV_List_Active_Off, TAG_DONE);
 
+        /* the columns and rows fit what comes next (MUI 3.8 and MUI 5) */
+        if (_flags(obj) & MADF_SETUP)
+            CalcWidths(cl, obj);
         data->update = UPDATEMODE_ALL;
         MUI_Redraw(obj, MADF_DRAWUPDATE);
     }
@@ -2943,7 +3007,7 @@ IPTR List__MUIM_Clear(struct IClass *cl, Object *obj,
 *
 */
 
-/* Show a changed row (pos), or every row (pos < 0): now, or, while the
+/* Show a changed row (pos), or the rows marked ENTRY_RENDER (pos < 0): now, or, while the
  * list is quiet, when it stops being (what MUIM_List_Redraw does: the row
  * marked, a pending full redraw kept, LIST_CHANGED for Quiet FALSE). */
 static __attribute__((noinline)) void List_ShowChange(
@@ -2953,18 +3017,15 @@ static __attribute__((noinline)) void List_ShowChange(
     if (data->flags & LIST_QUIET)
     {
         data->flags |= LIST_CHANGED;
-        if (pos < 0)
-            data->update = UPDATEMODE_ALL;
-        else
-        {
+        if (pos >= 0)
             data->entries[pos].flags |= ENTRY_RENDER;
-            if (!(data->update & UPDATEMODE_ALL))
-                data->update = UPDATEMODE_NEEDED;
-        }
+        if (!(data->update & UPDATEMODE_ALL))
+            data->update = UPDATEMODE_NEEDED;
         return;
     }
+    /* below 0: the rows the caller marked (Select All) */
     if (pos < 0)
-        data->update = UPDATEMODE_ALL;
+        data->update = UPDATEMODE_NEEDED;
     else
     {
         data->update = UPDATEMODE_ENTRY;
@@ -3082,7 +3143,7 @@ IPTR List__MUIM_Redraw(struct IClass *cl, Object *obj,
             data->entries[pos].flags |= ENTRY_RENDER;
             if (!(data->flags & LIST_QUIET))
             {
-                if (CalcDimsOfEntry(cl, obj, pos))
+                if (CalcDimsOfEntry(cl, obj, pos, NULL))
                     data->update = UPDATEMODE_ALL;
                 else
                 {
@@ -3094,7 +3155,7 @@ IPTR List__MUIM_Redraw(struct IClass *cl, Object *obj,
             }
             else
             {
-                if (CalcDimsOfEntry(cl, obj, pos))
+                if (CalcDimsOfEntry(cl, obj, pos, NULL))
                     data->update = UPDATEMODE_ALL;
                 else if (!(data->update & UPDATEMODE_ALL))
                     data->update = UPDATEMODE_NEEDED;
@@ -3386,7 +3447,8 @@ IPTR List__MUIM_Select(struct IClass *cl, Object *obj,
                     {
                         /* Select the entry and update the selection count
                            and flag */
-                        data->entries[i].flags |= ENTRY_SELECTED;
+                        data->entries[i].flags |=
+                            ENTRY_SELECTED | ENTRY_RENDER;
                         selcount++;
 
                         multi_allowed = new_multi_allowed;
@@ -3396,7 +3458,8 @@ IPTR List__MUIM_Select(struct IClass *cl, Object *obj,
             else if (!new_select_state && state)
             {
                 data->entries[i].flags &= ~ENTRY_SELECTED;
-                    selcount--;
+                data->entries[i].flags |= ENTRY_RENDER;
+                selcount--;
             }
         }
     }
@@ -3495,7 +3558,7 @@ IPTR List__MUIM_Insert(struct IClass *cl, Object *obj,
     struct MUI_ListData *data = INST_DATA(cl, obj);
     if (data->edit_object) ListEndEdit(cl, obj, MUIV_List_EndEdit_Abort, TRUE);
     LONG pos, count, sort, active, until;
-    BOOL adjusted = FALSE, failed = FALSE;
+    BOOL adjusted = FALSE, failed = FALSE, moves;
     APTR *toinsert;
 
     count = msg->count;
@@ -3582,7 +3645,7 @@ IPTR List__MUIM_Insert(struct IClass *cl, Object *obj,
             /* We have to calculate the width and height of the newly
              * inserted entry. This has to be done after inserting the
              * element into the list */
-            if (CalcDimsOfEntry(cl, obj, pos))
+            if (CalcDimsOfEntry(cl, obj, pos, NULL))
                 adjusted = TRUE;
         }
 
@@ -3611,6 +3674,11 @@ IPTR List__MUIM_Insert(struct IClass *cl, Object *obj,
             MUIA_List_Entries, data->confirm_entries_num,
             MUIA_List_Visible, data->entries_visible, TAG_DONE);
     }
+
+    /* the active row moves down: setting it (below) draws what is pending
+     * here too, once and with the cursor in its new place */
+    moves = !sort && !data->read_only && !(data->flags & LIST_ACTIVEFIRST)
+        && data->entries_active >= data->insert_position;
 
     if (sort)
     {
@@ -3668,26 +3736,33 @@ IPTR List__MUIM_Insert(struct IClass *cl, Object *obj,
         {
             /* every row in view moves: one background, as before */
             data->update = UPDATEMODE_ALL;
-            MUI_Redraw(obj, MADF_DRAWUPDATE);
+            if (!moves)
+                MUI_Redraw(obj, MADF_DRAWUPDATE);
         }
         else if (data->insert_position < last)
         {
             for (i = data->insert_position; i < last; i++)
                 data->entries[i].flags |= ENTRY_RENDER;
             data->update = UPDATEMODE_NEEDED;
-            MUI_Redraw(obj, MADF_DRAWUPDATE);
+            if (!moves)
+                MUI_Redraw(obj, MADF_DRAWUPDATE);
         }
     }
     else
     {
         data->update = UPDATEMODE_ALL;
-        if (!(data->flags & LIST_QUIET))
+        if (!moves && !(data->flags & LIST_QUIET))
             MUI_Redraw(obj, MADF_DRAWUPDATE);
     }
     List_Tell(cl, obj, MUIA_List_InsertPosition, data->insert_position);
 
+    if ((data->flags & LIST_ACTIVEFIRST) && data->entries_num)
+    {
+        data->flags &= ~LIST_ACTIVEFIRST;
+        SET(obj, MUIA_List_Active, 0);
+    }
     /* Update index of active entry */
-    if (!sort && data->entries_active >= data->insert_position)
+    else if (!sort && data->entries_active >= data->insert_position)
     {
         active = data->entries_active + count;
         SET(obj, MUIA_List_Active, active);
@@ -4556,6 +4631,9 @@ IPTR List__MUIM_DragFinish(struct IClass *cl, Object *obj,
 {
     struct MUI_ListData *data = INST_DATA(cl, obj);
 
+    /* the mark goes, whether the drop follows or not */
+    if (data->drop_mark_y > 0)
+        zune_list_drag_report(cl, obj, NULL);
     data->drop_mark_y = -1;
 
     return DoSuperMethodA(cl, obj, (Msg) msg);
@@ -4568,6 +4646,9 @@ static void List_DragEvents(Object *obj, struct MUI_ListData *data, BOOL drag)
     const ULONG extra = IDCMP_MOUSEMOVE | IDCMP_INTUITICKS
         | IDCMP_INACTIVEWINDOW;
 
+    /* every button release comes here: nothing to stop */
+    if (!drag && !(data->ehn.ehn_Events & IDCMP_MOUSEMOVE))
+        return;
     DoMethod(_win(obj), MUIM_Window_RemEventHandler, (IPTR) &data->ehn);
     data->ehn.ehn_Events = drag ? data->ehn.ehn_Events | extra
         : data->ehn.ehn_Events & ~extra;

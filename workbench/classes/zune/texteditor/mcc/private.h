@@ -2,7 +2,7 @@
 
  TextEditor.mcc - Textediting MUI Custom Class
  Copyright (C) 1997-2000 Allan Odgaard
- Copyright (C) 2005-2014 TextEditor.mcc Open Source Team
+ Copyright (C) 2005-2021 TextEditor.mcc Open Source Team
 
  This library is free software; you can redistribute it and/or
  modify it under the terms of the GNU Lesser General Public
@@ -140,10 +140,12 @@
                           (data)->selectmode == 3))
 
 
-// private/expermental attribute definitions
-#define MUIA_TextEditor_HorizontalScroll  (TextEditor_Dummy + 0x2d)
-#define MUIA_TextEditor_Prop_Release      (TextEditor_Dummy + 0x01)
-#define MUIA_TextEditor_PopWindow_Open    (TextEditor_Dummy + 0x03)
+// private/experimental attribute definitions
+#define MUIA_TextEditor_Prop_Release       (TextEditor_Dummy + 0x01)
+#define MUIA_TextEditor_PopWindow_Open     (TextEditor_Dummy + 0x03)
+#define MUIA_TextEditor_HSlider_Pos        (TextEditor_Dummy + 0x47)
+#define MUIA_TextEditor_HSlider_Vis        (TextEditor_Dummy + 0x48)
+#define MUIA_TextEditor_HSlider_Ent        (TextEditor_Dummy + 0x49)
 
 // special flagging macros
 #define setFlag(mask, flag)             (mask) |= (flag)               // set the flag "flag" in "mask"
@@ -196,10 +198,16 @@ struct LineStyle
   UWORD style;
 };
 
+struct TEColor
+{
+  ULONG color;
+  BOOL isRGB;
+};
+
 struct LineColor
 {
   LONG column;
-  UWORD color;
+  struct TEColor color;
 };
 
 struct LineNode
@@ -313,9 +321,16 @@ struct Grow
   APTR pool;
 };
 
+struct TextExtentNew               // TextExtent struct in the Amiga API has UWORD type members
+{                                  // which easily overflow if the text passed is very long.
+    ULONG   te_Width;              //
+    ULONG   te_Height;             // This new TextExtent structure has ULONG type members
+    struct Rect32 te_Extent;       // and is used by TextFitNew() function.
+};                                 //
+
 struct InstData
 {
-  LONG    ypos;             // ypos of gadget
+  LONG    ypos;             // ypos of gadget ( _mtop(obj) )
   LONG    fontheight;       // font height
 
   LONG    CPos_X;           // Cursor x pos.
@@ -323,6 +338,7 @@ struct InstData
   LONG    pixel_x;          // Pixel x-pos of cursor. (for up/down movement)
   UWORD   style;            // Current style (bold-italic-underline)
   UWORD   Flow;
+  UWORD   GlobalFlow;
   UWORD   Separator;
 
   LONG    visual_y;         // The line nr of the top line
@@ -337,7 +353,7 @@ struct InstData
   UWORD   smooth_wait;        // Counter to see if smooth scroll is happening
   BOOL    scrollaction;       // If scrolling takes place
   WORD    scr_direction;      // Scroll direction
-  struct  RastPort  doublerp; // Doublebuffer rastport
+  struct  RastPort *doublerp; // Doublebuffer rastport
   struct  RastPort  copyrp;
   struct  RastPort  tmprp;    // temporary rastport (for TextFit/TextLength checks)
   struct  marking   blockinfo;
@@ -365,22 +381,24 @@ struct InstData
   struct te_key *RawkeyBindings;
   ULONG   blockqual;
 
-  ULONG   textcolor;
-  ULONG   backgroundcolor;
-  ULONG   highlightcolor;
-  ULONG   cursorcolor;
-  ULONG   cursortextcolor;
-  ULONG   markedcolor;
-  ULONG   inactivecolor;
-  ULONG   separatorshine;
-  ULONG   separatorshadow;
-  ULONG   allocatedpens;
+  LONG    textColor;
+  ULONG   textRGB;
+  LONG    highlightColor;
+  ULONG   highlightRGB;
+  LONG    backgroundcolor;
+  LONG    cursorcolor;
+  LONG    markedcolor;
+  LONG    inactivecolor;
+  LONG    separatorshine;
+  LONG    separatorshadow;
+  LONG    exclusivePen; // exclusively allocated pen for systems without direct RGB pen support (i.e. AmigaOS3)
 
   STRPTR  background;
   BOOL    use_fixedfont;
 
-  struct  TextFont  *normalfont;
-  struct  TextFont  *fixedfont;
+  struct TextFont *normalfont;
+  struct TextFont *fixedfont;
+  struct TextFont *ownfont;
 
   UWORD           BlinkSpeed;
   LONG            CursorWidth;
@@ -407,6 +425,7 @@ struct InstData
   BOOL            selectPointer;
   BOOL            activeSelectPointer;
   Object *        SuggestWindow;
+  Object *        SuggestPageGroup;
   Object *        SuggestListview;
   BOOL            SuggestSpawn;
   BOOL            LookupSpawn;
@@ -419,9 +438,10 @@ struct InstData
 
   ULONG           HStart;
 
-  UWORD           Pen;
+  struct TEColor  Pen;
   BOOL            NoNotify;
   ULONG           *colormap;
+  BOOL            rgbMode;
 
   struct  bookmark    bookmarks[4];
 
@@ -434,6 +454,21 @@ struct InstData
   enum CursorState currentCursorState;
 
   char **Keywords;
+
+  LONG   xpos;            /* xpos of gadget (for horizontal scrolling)
+                             unlike visual_y this is a pixel value... */
+  LONG   longestline;     /* the length (in pixels) of the longest one of the lines displayed
+                             (this is used as the Prop_Entries value for the hslider)
+                             NOTE: Only valid in NoWrapMode (is equal to _mwidth in other modes)  */
+  BOOL   ChangeEvent;     /* Everytime something is changed in the text, this will be set TRUE along with HasChanged
+                             then will be used as a notification to recalculate the longestline in the Dispatcher
+                             and immediately set back to FALSE */
+  Object *hslider;        // pointer to the horizontal scrollbar (if any).
+
+  BOOL            ContentsChanged;
+  BOOL            MetaDataChanged;
+
+  struct  line_node inactiveContents;
 };
 
 // AllocBitMap.c
@@ -461,15 +496,23 @@ void Key_ToLower(struct InstData *);
 // ClipboardServer.c
 BOOL StartClipboardServer(void);
 void ShutdownClipboardServer(void);
-IPTR ClientStartSession(ULONG mode);
+IPTR ClientStartSession(struct InstData *data, ULONG mode);
 void ClientEndSession(IPTR session);
 void ClientWriteChars(IPTR session, struct line_node *line, LONG start, LONG length);
 void ClientWriteLine(IPTR session, struct line_node *line);
 LONG ClientReadLine(IPTR session, struct line_node **line, ULONG *cset);
 
 // ColorOperators.c
-UWORD GetColor(LONG, struct line_node *);
-void AddColor(struct InstData *, struct marking *, UWORD);
+void GetColor(struct InstData *, LONG, struct line_node *, struct TEColor *);
+void AddColor(struct InstData *, struct marking *, const struct TEColor *);
+void AddColorToLine(struct InstData *, LONG, struct line_node *, LONG, const struct TEColor *);
+void SetDefaultColor(struct InstData *, struct TEColor *);
+BOOL IsDefaultColor(struct InstData *, const struct TEColor *);
+ULONG ConvertSinglePenToRGB(struct InstData *, LONG);
+void ConvertPensToRGB(struct InstData *);
+#define IsSameColor(c1, c2) ((c1)->color == (c2)->color && (c1)->isRGB == (c2)->isRGB)
+#define IsRGBColor(c)       ((c)->isRGB == TRUE)
+#define HasAlphaChannel(c)  (((c)->color & 0xff000000) != 0xff000000)
 
 // Dispatcher.c
 void ResetDisplay(struct InstData *);
@@ -532,12 +575,16 @@ IPTR mClearText(struct IClass *, Object *, Msg);
 IPTR mToggleCursor(struct IClass *, Object *, Msg);
 IPTR mInputTrigger(struct IClass *, Object *, Msg);
 ULONG InsertText(struct InstData *, STRPTR, BOOL);
+IPTR mCursorXYToIndex(struct InstData *, struct MUIP_TextEditor_CursorXYToIndex *);
+IPTR mIndexToCursorXY(struct InstData *, struct MUIP_TextEditor_IndexToCursorXY *);
+IPTR mTestPos(struct InstData *, struct MUIP_TextEditor_TestPos *);
 
 // MixedFunctions.c
 void AddClipping(struct InstData *);
 void RemoveClipping(struct InstData *);
 void FreeTextMem(struct InstData *, struct MinList *);
 BOOL Init_LineNode(struct InstData *, struct line_node *, CONST_STRPTR);
+void Free_LineNode(struct InstData *, struct line_node *);
 BOOL ExpandLine(struct InstData *, struct line_node *, LONG);
 BOOL CompressLine(struct InstData *, struct line_node *);
 void InsertLines(struct MinList *lines, struct line_node *after);
@@ -552,6 +599,10 @@ void DumpText(struct InstData *, LONG, LONG, LONG, BOOL);
 void GetLine(struct InstData *, LONG, struct pos_info *);
 LONG LineToVisual(struct InstData *, struct line_node *);
 LONG CountLines(struct InstData *, struct MinList *);
+LONG LongestLine(struct InstData *);
+void ScrollIntoView(struct InstData *);
+BOOL ContainsMetaData(struct InstData *);
+BOOL IsEmptyContents(struct InstData *);
 
 // Navigation.c
 void SetBookmark(struct InstData *, ULONG);
@@ -588,6 +639,7 @@ void HideSelectPointer(struct InstData *data, Object *obj);
 ULONG ConvertStyle(UWORD);
 LONG PrintLine(struct InstData *, LONG, struct line_node *, LONG, BOOL);
 ULONG ConvertPen(struct InstData *, UWORD, BOOL);
+void SetColor(struct InstData *, struct RastPort *, const struct TEColor *, BOOL, BOOL);
 void DrawSeparator(struct InstData *, struct RastPort *, LONG, LONG, LONG, LONG);
 
 // Search.c
@@ -598,9 +650,10 @@ IPTR mReplace(struct IClass *, Object *, struct MUIP_TextEditor_Replace *);
 IPTR mSetBlock(struct InstData *, struct MUIP_TextEditor_SetBlock *msg);
 
 // SpellChecker.c
+BOOL CreateSuggestWindow(struct InstData *);
+void DisposeSuggestWindow(struct InstData *);
 void SpellCheckWord(struct InstData *);
 void SuggestWord(struct InstData *);
-Object *SuggestWindow(struct InstData *);
 void ParseKeywords(struct InstData *data, const char *keywords);
 void FreeKeywords(struct InstData *data);
 void CheckSingleWordAgainstKeywords(struct InstData *data, const char *word);
@@ -622,7 +675,7 @@ BOOL Redo(struct InstData *);
 
 // NewGfx.c
 LONG TextLengthNew(struct RastPort *rp, const char *string, ULONG count, LONG tabSizePixels);
-ULONG TextFitNew(struct RastPort *rp, const char *string, ULONG strLen, struct TextExtent *textExtent, const struct TextExtent *constrainingExtent, LONG strDirection, LONG constrainingBitWidth, LONG constrainingBitHeight, LONG tabSizePixels);
+ULONG TextFitNew(struct RastPort *rp, const char *string, ULONG strLen, struct TextExtentNew *textExtent, const struct TextExtent *constrainingExtent, LONG strDirection, LONG constrainingBitWidth, LONG constrainingBitHeight, LONG tabSizePixels);
 void TextNew(struct RastPort *rp, const char *string, ULONG count, LONG tabSizePixels);
 
 #if !defined(__amigaos4__) && !defined(__MORPHOS__) && !defined(__AROS__)
@@ -723,6 +776,12 @@ enum
   FLG_PasteStyles    = 1L << 21, // respect styles when pasting text
   FLG_PasteColors    = 1L << 22, // respect colors when pasting text
   FLG_ForcedTabSize  = 1L << 23, // override the user defined TAB size
+  FLG_GlobalFlow     = 1L << 24, // global flow instead of line based flow
+  FLG_OwnFont        = 1L << 25,
+  FLG_FreeHoriz      = 1L << 26, // allow horizontal resizing even with MUIA_TextEditor_Columns set
+  FLG_FreeVert       = 1L << 27, // allow vertical resizing even with MUIA_TextEditor_Rows set
+  FLG_SetupDone      = 1L << 29, // MUIM_Setup finished successfully
+  FLG_Truecolor      = 1L << 30, // truecolor screen
   FLG_MUI4           = 1L << 31, // running under MUI4
 
   FLG_NumberOf
@@ -764,26 +823,48 @@ ULONG xget(Object *obj, const IPTR attr);
 #endif
 ///
 
-#define ARRAY_SIZE(x)         (sizeof(x[0]) ? sizeof(x)/sizeof(x[0]) : 0)
+#define ARRAY_SIZE(x)           (sizeof(x[0]) ? sizeof(x)/sizeof(x[0]) : 0)
 
 #ifndef MUIKEY_CUT
-#define MUIKEY_CUT 22
+#define MUIKEY_CUT              22
 #endif
 
 #ifndef MUIKEY_COPY
-#define MUIKEY_COPY 23
+#define MUIKEY_COPY             23
 #endif
 
 #ifndef MUIKEY_PASTE
-#define MUIKEY_PASTE 24
+#define MUIKEY_PASTE            24
 #endif
 
 #ifndef MUIKEY_UNDO
-#define MUIKEY_UNDO 25
+#define MUIKEY_UNDO             25
 #endif
 
 #ifndef MUIKEY_REDO
-#define MUIKEY_REDO 26
+#define MUIKEY_REDO             26
 #endif
+
+#ifndef MUIA_PointerType
+#define MUIA_PointerType        0x8042b467 /* V20 isg LONG              */
+#endif
+
+#ifndef MUIM_WhichPointerType
+#define MUIM_WhichPointerType   0x8042e212 /* V20 */
+struct  MUIP_WhichPointerType   { ULONG MethodID; LONG mx; LONG my; };
+#endif
+
+#ifndef MUIV_PointerType_Normal
+#define MUIV_PointerType_Normal 0
+#endif
+
+#ifndef MUIV_PointerType_Text
+#define MUIV_PointerType_Text   30
+#endif
+
+#define ARGB32_TO_ALPHA(a) (((a) >> 24) & 0xff)
+#define ARGB32_TO_RED(a)   (((a) >> 16) & 0xff)
+#define ARGB32_TO_GREEN(a) (((a) >>  8) & 0xff)
+#define ARGB32_TO_BLUE(a)  (((a)      ) & 0xff)
 
 #endif /* TEXTEDITOR_MCC_PRIV_H */

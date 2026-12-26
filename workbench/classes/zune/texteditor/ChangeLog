@@ -2,8 +2,401 @@
 MUI TextEditor MCC class - ChangeLog
 ------------------------------------
 
-$Id: ChangeLog 955 2014-04-05 11:46:48Z damato $
-$URL: svn://svn.code.sf.net/p/texteditor-mcc/code/releases/15.45/ChangeLog $
+2022-04-21 Thore Böckelmann <tboeckel@gmx.de>
+
+  * mcc/Dispatcher.c: implemented the attributes MUIA_TextEditor_FreeHoriz/Vert
+    to override the resize limitations of MUIA_TextEditor_Columns/Rows. This
+    refs #36.
+
+#### v15.56 RELEASE ############################################################
+
+2021-06-08 Thore Böckelmann <tboeckel@gmx.de>
+
+  * mcc/Methods.c: implemented the method MUIM_TextEditor_TestPos similar to the
+    MUIM_List_TestPos method of MUI's List class to obtain some information
+    based on mouse coordinates. This closes #35.
+
+2021-01-03 Thore Böckelmann <tboeckel@gmx.de>
+
+  * dist: added italian translation to Installer script kindly provided by Samir
+    Hawamdeh. This closes #34.
+
+#### v15.55 RELEASE ############################################################
+
+2020-09-09 Thore Böckelmann <tboeckel@gmx.de>
+
+  * ClipboardServer.c: changed the default path for "CURRDIR:" and "PROGDIR:" to
+    "T:", because the "MUI:" assign does not exist on all systems, i.e. AROS.
+    This closes #31.
+
+2020-08-14 Thore Böckelmann <tboeckel@gmx.de>
+
+  * mcc/InitConfig.c: a custom font can now be set via MUIA_Font. Any valid
+    TextFont structure as well as MUI's MUIV_Font_XXX definitions will be
+    accepted. This closes #29 again.
+
+2020-07-14 Thore Böckelmann <tboeckel@gmx.de>
+
+  * mcc/GetSetAttrs.c: added a workaround to skip the artifical nesting of
+    OM_SET in MUIM_Draw in order to avoid double triggers of attributes like
+    MUIA_ContextMenuTrigger. This closes #28.
+
+#### v15.54 RELEASE ############################################################
+
+2020-06-10 Thore Böckelmann <tboeckel@gmx.de>
+
+  * ClipboarsServer.c: set "MUI:" as default "CURRDIR:" and "PROGDIR:" for the
+    global clipboard server process to avoid locking the directory of the first
+    started MUI application using this class until it is eventually flushed from
+    memory.
+
+2019-10-15 Thore Böckelmann <tboeckel@gmx.de>
+
+  * PrintLineWithStyles.c: added a custom implementation of
+    WritePixelArrayAlpha() in case cybergraphics.library is older than V45.
+
+2019-10-12 Thore Böckelmann <tboeckel@gmx.de>
+
+  * PrintLineWithStyles.c: fixed a possible division by zero bug during alpha
+    channel reconstruction. Furthermore the already exclusively allocated pen is
+    used for the transparent text as well.
+
+#### v15.53 RELEASE ############################################################
+
+2019-08-29 Thore Böckelmann <tboeckel@gmx.de>
+
+  * PrintLineWithStyles.c: simplified the SetRPAttrs() call for all systems,
+    since each system has different requirements on mandatory tags. This refs
+    #26.
+
+2019-07-28 Thore Böckelmann <tboeckel@gmx.de>
+
+  * mcc/UndoFunctions.c: moved the triggering of MUIA_TextEditor_Undo and _Redo
+    a few lines further down so that a hook being triggered by these attributes
+    and which get()'s the attributes reads the correct states. This closes #25.
+  * demo/TextEditor-Demo.c: enable/disable the Undo/Redo buttons according to
+    the Undo/Redo availability state.
+
+2019-07-06 Thore Böckelmann <tboeckel@gmx.de>
+
+  * mcc/Methods.c: let MUIM_CursorXYToIndex return a success code to signal
+    whether the given coordinates really pointed to a position within the text
+    or not.
+
+#### v15.52 RELEASE ############################################################
+
+2019-03-13 Thore Böckelmann <tboeckel@gmx.de>
+
+  * mcc/PrintLineWithStyles.c: fixed a wrong alpha channel check which caused
+    crashes on AmigaOS3 in case the system/screen does not support transparency
+    at all. This closes #23.
+
+#### v15.51 RELEASE ############################################################
+
+2018-10-09 Thore Böckelmann <tboeckel@gmx.de>
+
+  * mcc/PrintLineWithStyles.c: integrated the display of transparent text for
+    AmigaOS3 as known from MUI5 for AmigaOS. Now the alternative text can be
+    displayed with 50% transparency on AmigaOS3, too.
+
+2018-10-04 Thore Böckelmann <tboeckel@gmx.de>
+
+  * mcc/GetSetAttrs.c: the alternative text will be displayed with 50%
+    transparency if the editor object has the RGB mode enabled and if the system
+    supports this feature. Otherwise it will be displayed in italics as usual.
+  * mcc/Dispatcher.c: don't show a ghost cursor in case the alternative text is
+    displayed in inactive state.
+
+2018-09-27 Thore Böckelmann <tboeckel@gmx.de>
+
+  * mcc/misc: implemented MUIA_TextEditor_InactiveContents to set an alternative
+    text, which will be displayed when no other text has been entered by the
+    user or been set by the application and the editor object is not the active
+    object. This closes #22.
+
+#### v15.50 RELEASE ############################################################
+
+2018-01-15 Thore Böckelmann <tboeckel@gmx.de>
+
+  * mcp/Dispatcher.c: add the unique names for private custom classes for MUI4
+    and up only. With MUI 3.8 this causes crashes.
+
+#### v15.49 RELEASE (special MUI 5.0-2017R3 release) ###########################
+
+2017-10-01 Thore Böckelmann <tboeckel@gmx.de>
+
+  * mcc/Dispatcher.c: don't trigger unwanted notifications in case an
+    application sets an attribute like MUIA_TextEditor_HasChanged in parallel
+    with MUIA_NoNotify=TRUE.
+
+2017-09-24 Thore Böckelmann <tboeckel@gmx.de>
+
+  * mcc/Dispatcher.c: forget about any possible detected changes due to the
+    initial text import right during OM_NEW.
+  * mcc/HandleInput.c: respect any meta data for triggering the attribute
+    MUIA_TextEditor_MetaDataChanged in case a deleted block contains some.
+
+2017-09-22 Thore Böckelmann <tboeckel@gmx.de>
+
+  * mcc: optimized the handling of the new attributes to get notified about
+    changes of contents and metadata. I.e. changing the alignment should no
+    longer trigger MUIA_TextEditor_ContentsChanged.
+
+2017-09-21 Thore Böckelmann <tboeckel@gmx.de>
+
+  * mcc: implemented the attributes MUIA_TextEditor_ContentsChanged and
+    MUIA_TextEditor_MetaDataChanged to complement the already existing but more
+    global attribute MUIA_TextEditor_HasChanged. The latter attribute can
+    reflect arbitrary changes only, while the former two attributes will
+    distinguish between changed textual contents and changed meta data like
+    alignment, color or style.
+
+2017-09-18 Thore Böckelmann <tboeckel@gmx.de>
+
+  * mcc/GetSetAttrs.c: reworked the global alignment handling. Setting the
+    global alignment no longer destroys any previously set line based alignment
+    and can also be set during OM_NEW. This finally closes #20.
+
+2017-09-12 Thore Böckelmann <tboeckel@gmx.de>
+
+  * mcc/GetSetAttrs.c, mcc/Navigation.c: implemented MUIA_TextEditor_GlobalFlow
+    to set a global text alignment instead of a line based one. This refs #20.
+
+2017-08-21 Thore Böckelmann <tboeckel@gmx.de>
+
+  * mcc/Methods.c: the MUIM_TextEditor_IndexToCursorXY method now returns a
+    boolean value which indicates whether the index could be successfully
+    converted to an X/Y position pair or not.
+
+2017-01-25 Thore Böckelmann <tboeckel@gmx.de>
+
+  * mcp/Dispatcher.c: added unique names for private custom classes.
+  * mcc, mcp: removed an unused pen setting.
+
+#### v15.48 RELEASE (special MUI 5.0-2017R1 release) ###########################
+
+2017-01-10 Thore Böckelmann <tboeckel@gmx.de>
+
+  * mcp/CreatePrefsGroup.c: removed the explicit column numbers from the title
+    format. These are of no use when the column order is static.
+  * mcp/ObjectCreator.c: fixed the wrong attribute for the settings items
+    MUICFG_TextEditor_BlockQual. A numeric value must not be pen spec. This refs
+    #19.
+  * mcc/HandleInput.c: explicitly check for no block qualifier (mouse only).
+    This refs #19.
+
+2017-01-01 Thore Böckelmann <tboeckel@gmx.de>
+
+  * mcc/NewGfx.c: fixed a warning about using an uninitialized variable.
+
+2016-11-08 Alper Sönmez <amithlondestek@gmail.com>
+
+  * mcc/EditorStuff.c: Corrected raster scroll in accordance with bottom space
+    usage.
+  * mcc/GetSetAttrs.c: Corrected line dump in accordance w. bottom space usage.
+  * mcc/HandleInput.c, mcc/Methods.c:
+    Implemented new behaviour for user clicks in the bottom space.
+  * mcc/MixedFunctions.c: Better cursor drawing and drawbottom evaluations and
+    tweaks for bottom space usage
+  * mcc/Navigation.c : Tweaks for bottom space usage.
+  * mcc/PrintLinesWithStyles.c: A bug in separator drawing removed. Better
+    evaluation for partial line drawing in double buffer mode.
+
+2016-11-03 Alper Sönmez <amithlondestek@gmail.com>
+
+  * mcc/Methods.c: horizontal autoscroll when block marking implemented.
+
+  * mcc/private.h, mcc/GetSetAttrs.c, mcc/Dispatcher.c,
+    mcc/MixedFunctions.c, mcc/PrintLinesWithStyles.c:
+    - Correct horizontal pattern calculations and scroll implementations.
+    - Graphic glithces at the bottom of the gadget removed.
+    - data->xpos made LONG and typecasts removed.
+
+2016-10-27 Alper Sönmez <amithlondestek@gmail.com>
+
+  * mcc/CaseConversion.c, mcc/ColorOperators.c, mcc/Dispatcher.c,
+    mcc/EditorStuff.c, mcc/GetSetAttrs.c, mcc/HandleInput.c, MixedFunctions.c,
+    mcc/Navigation.c, mcc/NewGfx.c, mcc/PrintLineWithStyles.c,
+    mcc/StyleOperators.c, mcc/UndoFunctions.c, mcc/private.h,
+    include/mui/TextEditor_mcc.h:
+    - Lots of (re-)implementations to support a horizontal scroller in
+      NoWrapMode.
+    - TextFitNew() and TextLengthNew() are re-implemented to support very large
+      input/return values and instead of taking a dummy TextExtent, TextFitNew()
+      now takes a TextExtentNew structure which uses LONG type members and fills
+      it properly.
+      So that its te.Width member can be used instead of calling another
+      TextLengthNew(). This provides very good optimization.
+    - Cursor being drawn out of gadget boundaries issue when in NoWrapMode
+      resolved.
+    - Issue of highlighted text changing color when edited resolved.
+    - Passing a NULL to this  MUIA_TextEditor_HorizontalScroll now acts as a
+      switch for turning off horizontal scrolling even in NoWrapMode.
+    - Behaviour of FLG_HScroll re-implemented
+      (now keeps the state of horizontal scrolling on or off).
+    - New public attribute MUIA_TextEditor_HorizontalSlider (passing a NULL to
+      this attribute disables the horizontal scroll facilities).
+
+2016-09-07 Thore Böckelmann <tboeckel@gmx.de>
+
+  * library.c: moved the system and CPU description behind the copyright part.
+
+2016-08-15 Thore Böckelmann <tboeckel@gmx.de>
+
+  * all/Debug.c: declare inlined _INDENT() function as static to avoid warnings
+    of GCC5.
+
+2016-08-12 Thore Böckelmann <tboeckel@gmx.de>
+
+  * mcp/Makefile: generate ISO8859-1 encoded catalogs instead of UTF8 encoded
+    ones.
+
+2016-08-11 Thore Böckelmann <tboeckel@gmx.de>
+
+  * mcc/ClipboardServer.c: fixed a missing initialization of the session local
+    instance data pointer which caused a crash when copying text to the
+    clipboard. This closes #4.
+
+#### v15.47 RELEASE ############################################################
+
+2016-08-06 Jens Maus <mail@jens-maus.de>
+
+  * misc: final v15.47 release preparations
+  * include: updated SDI headers.
+
+2016-05-02 Thore Böckelmann <tboeckel@gmx.de>
+
+  * mcc/Dispatcher.c: create a fully layered rastport for double buffering
+    instead of using a non-layered one. This fixes the issues with italic text
+    starting in the first column. Italic text might cause drawing to coordinates
+    left of the desired text position and hence requires proper clipping. This
+    closes #3.
+
+2016-02-04 Thore Böckelmann <tboeckel@gmx.de>
+
+  * mcc/GetSetAttrs.c, mcc/Dispatcher.c: implemented a new method to cause
+    asynchronous redraws. This is necessary, because MUI4 forbids recursive
+    invokations of MUIM_Draw to avoid infinit loops. However, the best approach
+    would be to fix this in TextEditor.mcc directly and NOT to call MUI_Redraw()
+    recursively. This fixes the invisible text in AmiKit8's LiveUpdate.
+
+2016-01-05 Thore Böckelmann <tboeckel@gmx.de>
+
+  * mcc/PrintLineWithStyles.c: fixed a coloring issue in pen mode.
+
+2015-09-22 Thore Böckelmann <tboeckel@gmx.de>
+
+  * mcc/misc: implemented MUIA_TextEditor_RGBMode to completely avoid the usage
+    of pens for text rendering. All pen numbers will be converted to direct
+    RGB values as soon as their color information is available, i.e. MUIM_Setup
+    was called for the TextEditor object.
+
+2015-09-08 Thore Böckelmann <tboeckel@gmx.de>
+
+  * mcc/Dispatcher.c, mcc/PrintLineWithStyles.c: reworked the RGB color handling
+    to be independent of patches like AfAOS on AmigaOS3.
+
+2015-09-02 Thore Böckelmann <tboeckel@gmx.de>
+
+  * mcc/ExportHook.c: export the lower 24bits of the RGB color only for
+    consistency with the documentation and the import functions.
+  * mcc/PrintLineWithStyle.c: use SetRPAttrs() only to set the text color.
+
+2015-09-01 Thore Böckelmann <tboeckel@gmx.de>
+
+  * mcc: implemented support for direct RGB color specs as known from MUI4's
+    text engine. Use escape sequences like \033P[RRGGBB] to set the RGB color
+    "RRGGBB" encoded in hex. The visual display of such RGB colors requires a
+    hi/truecolor screen and a graphics.library which is able to handle such RGB
+    colors. The latter is true for AmigaOS 4, MorphOS and AROS. For AmigaOS 3.x
+    a patch like AfAOS is required.
+
+2015-08-24 Thore Böckelmann <tboeckel@gmx.de>
+
+  * mcc/Dispatcher.c, mcc/GetSetAttrs.c, mcc/MixedFunctions.c: implemented an
+    alternative way to handle the current cursor position. This way no longer
+    treats the position as separate X and Y values but as an index into the text
+    buffer. This index value is then converted into the known X and Y values
+    automatically. Thanks to Andreas Falkenhahn for the suggestion.
+
+#### v15.46 RELEASE ############################################################
+
+2015-03-21 Jens Maus <mail@jens-maus.de>
+
+  * misc: final v15.46 release preparations
+
+2015-03-16 Thore Böckelmann <tboeckel@gmx.de>
+
+  * mcc/HandleInput.c, mcc/Navigation.c: reverted the type cast to ULONG as
+    it does not produce the wanted code for direct calls on locale.library
+    functions. Instead the characters are now explicitly ANDed with 0xff to make
+    sure that no extended signs are passed to the called function.
+
+2015-03-15 Thore Böckelmann <tboeckel@gmx.de>
+
+  * mcc/HandleInput.c, mcc/SpellChecker.c: cast all characters passed to any
+    locale.library function to ULONG to avoid any possible sign extension which
+    might cause the called function to return wrong results.
+
+2015-03-13 Thore Böckelmann <tboeckel@gmx.de>
+
+  * mcc/Navigation.c: treat the character to be checked for being a separation
+    character as an unsigned values instead of a simple "char". This works
+    around possible problems with locale drivers (i.e. russian) which return the
+    wrong result for negative character values due to sign extension by the
+    compiler.
+
+2014-08-27 Thore Böckelmann <tboeckel@gmx.de>
+
+  * mcp/locale: added dutch, spanish and turkish translations and updated all
+    other translations.
+
+2014-06-11 Thore Böckelmann <tboeckel@gmx.de>
+
+  * mcc/InitConfig.c: ensure that a custom fixed font is really a monospaced
+    font. Otherwise the class will fall back to MUI's internal fixed font
+    settings.
+
+2014-05-03 Thore Böckelmann <tboeckel@gmx.de>
+
+  * mcp/ObjectCreator.c: added some NULL pointer checks when setting up the new
+    configuration. This closes MUI ticket #28.
+  * mcc/PrintLineWithStyles.c: fix a wrong color pen handling.
+
+2014-04-28 Thore Böckelmann <tboeckel@gmx.de>
+
+  * mcp/KeyStorage: make sure that the saved keybindings contain no trash in the
+    terminating entry to make them properly comparable when checking for a
+    modified configuration.
+  * mcp/KeyStorage: store modified keybindings in the MUI configuration only.
+  * demo/TextEditor-Demo.c: fixed the missing NULL termination for array of used
+    classes.
+  * mcc/InitConfig.c: free really allocated pens only and remove dispose the
+    suggest window only if it was really added before.
+  * mcc/SpellChecker.c: the suggest window is now created dynamically as soon as
+    it is required. This solves the known issues with the realtime prefs of
+    MUI4.
+
+2014-04-26 Thore Böckelmann <tboeckel@gmx.de>
+
+  * mcc, mcp: reworked the complete configuration object handling to massively
+    simplify things. Furthermore the .mcp and the .mcc class refer to the same
+    default settings instead of replicating the same stuff in two places. The
+    two spell checking command settings have been split into two separate items
+    for each setting to simplify their handling. All in all resetting the
+    settings to their default values should now really be working in a reliable
+    fashion which was not the case before.
+
+2014-04-10 Thore Böckelmann <tboeckel@gmx.de>
+
+  * mcc/SpellChecker.c: fixed a possibly wrong index check when extracting words
+    for the spell checker from the text.
+
+2014-04-08 Thore Böckelmann <tboeckel@gmx.de>
+
+  * mcc/Dispatcher.c, mcp/CreatePrefsGroup.c: disable the custom selection
+    pointer if MUI already handles this. The selection pointer can then be
+    globally enabled/disabled in MUI prefs (AmigaOS only).
 
 #### v15.45 RELEASE ############################################################
 

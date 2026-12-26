@@ -255,6 +255,7 @@ IPTR Popstring__OM_NEW(struct IClass *cl, Object *obj, struct opSet *msg)
     data = INST_DATA(cl, obj);
     data->button = button;
     data->string = string;
+    data->toggle = TRUE;    /* MUI's default */
 
     data->ehn.ehn_Events = IDCMP_RAWKEY;
     data->ehn.ehn_Priority = 0;

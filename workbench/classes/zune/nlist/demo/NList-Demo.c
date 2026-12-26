@@ -5,7 +5,7 @@
                                            0x9d5100C0 to 0x9d5100FF
 
  Copyright (C) 1996-2001 by Gilles Masson
- Copyright (C) 2001-2014 NList Open Source Team
+ Copyright (C) 2001-2021 NList Open Source Team
 
  This library is free software; you can redistribute it and/or
  modify it under the terms of the GNU Lesser General Public
@@ -54,7 +54,7 @@
 #endif
 
 struct Library *MUIMasterBase = NULL;
-#if defined(__AROS__)
+#if defined(__AROS__) || defined(__amigaos3__)
 struct UtilityBase *UtilityBase = NULL;
 #else
 struct Library *UtilityBase = NULL;
@@ -347,17 +347,17 @@ const char *MainTextArray[] =
   "Examples of horizontal line centered on entry visible on left and rigth only",
   "",
   "",
-  "\033E\033cExamples of bitmap images :",
+  "\033E\033cExamples of bitmap images:",
   "\033c\033o[0]  \033o[1]",
   "which can be used without subclassing the NList class.",
   "",
-  "\033E\033cExamples of custom object images : ",
+  "\033E\033cExamples of custom object images:",
   "\033o[2;9d51ffff;1]  (default width/special 1)",
   "\033o[2;9d51ffff;0,24] (24 pixel width/special 0)",
   "\033o[2;9d51ffff;1,48] (48 pixel width/special 1)",
   "\033o[2;9d51ffff;0,96] (96 pixel width/special 0)",
   "",
-  "\033E\033cExamples of custom object images : ",
+  "\033E\033cExamples of custom object images: ",
   "\033o[2;9d51ffff;8,30]  (default width/special 8)",
   "\033o[2;9d51ffff;6,40]  (default width/special 6)",
   "\033o[2;9d51ffff;7,40] (40 pixel width/special 7)",
@@ -366,9 +366,10 @@ const char *MainTextArray[] =
   "\033o[2;9d51ffff;2,30] (30 pixel width/special 2)",
   "\033o[2;9d51ffff;3,30] (30 pixel width/special 3)",
   "",
-  "\033E\033cExamples of direct ImageSpec :",
-  "kmel/kmel_arrowdown.image :    \033I[3:kmel/kmel_arrowdown.image]",
-  "WD/11pt/ArrowLeft.mf0 :    \033I[3:WD/11pt/ArrowLeft.mf0]",
+  "\033E\033cExamples of direct ImageSpec:",
+  "internal arrowdown image:     \033I[6:12]",
+  "kmel/kmel_arrowdown.image:    \033I[3:kmel/kmel_arrowdown.image]",
+  "WD/11pt/ArrowLeft.mf0:    \033I[3:WD/11pt/ArrowLeft.mf0]",
   "",
   "\033C",
   "",
@@ -537,7 +538,7 @@ int main(UNUSED int argc, UNUSED char *argv[])
 {
   LONG win_opened = 0;
   LONG result;
-  static const char *const UsedClasses[] = { 
+  static const char *const UsedClasses[] = {
     "NList.mcc",
     "NListviews.mcc",
     NULL
@@ -548,7 +549,7 @@ int main(UNUSED int argc, UNUSED char *argv[])
   APP_Main = ApplicationObject,
     MUIA_Application_Title      , "NList-Demo",
     MUIA_Application_Version    , "$VER: NList-Demo 1.0 (" __DATE__ ")",
-    MUIA_Application_Copyright  , "(C) 2001-2014 NList Open Source Team",
+    MUIA_Application_Copyright  , "Copyright (C) 2001-2021 NList Open Source Team",
     MUIA_Application_Author     , "NList Open Source Team",
     MUIA_Application_Description, "NList-Demo",
     MUIA_Application_Base       , "NList-Demo",
@@ -605,7 +606,7 @@ int main(UNUSED int argc, UNUSED char *argv[])
             MUIA_NList_Imports, MUIV_NList_Imports_All,
             MUIA_NList_Exports, MUIV_NList_Exports_All,
           End,
-          MUIA_ShortHelp, "The nice multicolumn\ndraggable list\nwith char selection\npossibility :)",
+          MUIA_ShortHelp, "The nice multicolumn\ndraggable list\nwith char selection\npossibility:)",
         End,
       End,
     End,

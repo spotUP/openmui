@@ -557,7 +557,8 @@ static void open_font(struct Opened *o, const char *spec)
 }
 #undef DiskfontBase
 
-static void close_gadget(struct Opened *o, struct MUI_PubScreenDesc *d)
+/* title NULL: it is in o->title already, moved right */
+static void close_gadget(struct Opened *o, const char *title)
 {
     struct Screen *s = o->screen;
     WORD sp = 8;
@@ -594,6 +595,8 @@ static void close_gadget(struct Opened *o, struct MUI_PubScreenDesc *d)
         o->gadget = o->image = NULL;
         return;
     }
+    if (!title)
+        return;
     /* the title starts after the gadget: spaces in front of it */
     if (s->BarLayer && s->BarLayer->rp)
         sp = TextLength(s->BarLayer->rp, " ", 1);
@@ -602,7 +605,7 @@ static void close_gadget(struct Opened *o, struct MUI_PubScreenDesc *d)
     t = o->title;
     for (i = 0; i * sp < ((struct Image *)o->image)->Width + 2 && i < 63; i++)
         *t++ = ' ';
-    scopy(t, d->Title, 128);
+    scopy(t, title, 128);
     s->Title = s->DefaultTitle = o->title;
     ShowTitle(s, TRUE);
     ShowTitle(s, FALSE);
@@ -682,7 +685,7 @@ static BOOL open_screen(struct Opened *o, struct MUI_PubScreenDesc *d)
                 d->Palette[i].blue >> 28);
     }
     if (d->CloseGadget)
-        close_gadget(o, d);
+        close_gadget(o, (const char *)d->Title);
     if (d->Background[0])
     {
         struct BackFillMsg m;
@@ -707,6 +710,7 @@ static BOOL open_screen(struct Opened *o, struct MUI_PubScreenDesc *d)
 static BOOL close_screen(struct Opened *o)
 {
     struct Screen *s = o->screen;
+    BOOL gadget = o->gadwin != NULL;
 
     if (!(PubScreenStatus(s, PSNF_PRIVATE) & 1))
         return FALSE;
@@ -714,6 +718,8 @@ static BOOL close_screen(struct Opened *o)
     free_opened(o);
     if (!CloseScreen(s))
     {
+        if (gadget)
+            close_gadget(o, NULL);
         PubScreenStatus(s, 0);
         return FALSE;
     }
@@ -803,7 +809,8 @@ static STRPTR L_OpenPubScreen(REG(a0, struct MUI_PubScreenDesc *d))
         st.desc = d;
         st.ok = FALSE;
         proc = CreateNewProcTags(NP_Entry, (ULONG)screen_process, NP_Name, (ULONG)pname,
-            NP_StackSize, 8192, NP_Output, 0, NP_Input, 0, NP_CloseOutput, FALSE,
+            NP_StackSize, 16384,   /* the picture's datatype runs here */
+            NP_Output, 0, NP_Input, 0, NP_CloseOutput, FALSE,
             NP_CloseInput, FALSE, NP_CurrentDir, 0, TAG_DONE);
         if (proc)
         {
@@ -825,9 +832,14 @@ static BOOL L_ClosePubScreen(REG(a0, STRPTR name))
 {
     char pname[sizeof(PROC_PREFIX) + PSD_MAXLEN_NAME];
     struct Task *t;
+    int n = 0;
 
     if (!name)
         return FALSE;
+    /* a longer name is cut by proc_name and would find another screen */
+    while (name[n])
+        if (++n >= PSD_MAXLEN_NAME)
+            return FALSE;
     proc_name(pname, name);
     ObtainSemaphore(&Base->screens);
     Forbid();

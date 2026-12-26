@@ -2,7 +2,7 @@
 
  TextEditor.mcc - Textediting MUI Custom Class
  Copyright (C) 1997-2000 Allan Odgaard
- Copyright (C) 2005-2014 TextEditor.mcc Open Source Team
+ Copyright (C) 2005-2021 TextEditor.mcc Open Source Team
 
  This library is free software; you can redistribute it and/or
  modify it under the terms of the GNU Lesser General Public
@@ -254,7 +254,7 @@ void CleanupDebug(void)
 
 /****************************************************************************/
 
-INLINE void _INDENT(void)
+STATIC INLINE void _INDENT(void)
 {
   int i;
   for(i=0; i < indent_level; i++)

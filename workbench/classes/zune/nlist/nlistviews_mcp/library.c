@@ -5,7 +5,7 @@
                                             and 0x9d510101 to 0x9d51013F)
 
  Copyright (C) 1996-2001 by Gilles Masson
- Copyright (C) 2001-2014 NList Open Source Team
+ Copyright (C) 2001-2021 NList Open Source Team
 
  This library is free software; you can redistribute it and/or
  modify it under the terms of the GNU Lesser General Public
@@ -58,7 +58,7 @@
 
 #define	INSTDATAP           NListviews_MCP_Data
 
-#define USERLIBID           CLASS " " LIB_REV_STRING " [" SYSTEMSHORT "/" CPU "] (" LIB_DATE ") " LIB_COPYRIGHT
+#define USERLIBID           CLASS " " LIB_REV_STRING " (" LIB_DATE ") " LIB_COPYRIGHT " [" SYSTEMSHORT "/" CPU "]"
 #define MASTERVERSION       19
 
 #define	CLASSINIT
@@ -72,7 +72,7 @@ static const char *used_mcps[] = { "NListviews.mcp", NULL };
 
 #define MIN_STACKSIZE       8192
 
-#include "locale.h"
+#include "NListviews_locale.h"
 
 struct Library *CxBase = NULL;
 struct Library *LocaleBase = NULL;

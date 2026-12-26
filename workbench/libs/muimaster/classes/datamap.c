@@ -146,10 +146,6 @@ static IPTR map_method(struct IClass *cl, Object *obj, Msg msg)
         struct opGet *g = (APTR)msg;
         if (g->opg_AttrID == (d->objects ? MUIA_Objectmap_Count : MUIA_Datamap_Count))
             *g->opg_Storage = d->count;
-        else if (g->opg_AttrID == MUIA_Version)
-            *g->opg_Storage = ZUNE68_BUILTIN_VERSION;
-        else if (g->opg_AttrID == MUIA_Revision)
-            *g->opg_Storage = ZUNE68_BUILTIN_REVISION;
         else return DoSuperMethodA(cl, obj, msg);
         return TRUE;
     }

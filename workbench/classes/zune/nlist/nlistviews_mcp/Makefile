@@ -1,10 +1,10 @@
 #/***************************************************************************
 #
-# NListview.mcc - New Listview MUI Custom Class
+# NListviews.mcp - New Listview MUI Custom Class
 # Registered MUI class, Serial Number: 1d51 (0x9d510020 to 0x9d51002F)
 #
 # Copyright (C) 1996-2001 by Gilles Masson
-# Copyright (C) 2001-2014 NList Open Source Team
+# Copyright (C) 2001-2021 NList Open Source Team
 #
 # This library is free software; you can redistribute it and/or
 # modify it under the terms of the GNU Lesser General Public
@@ -33,7 +33,7 @@
 # # to explicitly compile for AmigaOS3
 # > make OS=os3
 #
-# # to compile for AmigaOS4 but with debugging
+# # to compile for AmigaOS4 but without debugging
 # > make OS=os4 DEBUG=
 #
 
@@ -173,13 +173,14 @@ endif
 # none - because we want to compile with -Wall all the time
 
 # Common Directories
-PREFIX   = $(CDTHIS)
-OBJDIR   = .obj_$(OS)
-BINDIR   = bin_$(OS)
-LOCALE   = locale
-VPATH    = $(OBJDIR)
-DEPFILE  = Makefile.dep
-DESTDIR  = MUI:Libs/MUI
+PREFIX    = $(CDTHIS)
+OBJDIR    = .obj_$(OS)
+BINDIR    = bin_$(OS)
+COMMONDIR = $(CDUP)common
+LOCALE    = locale
+VPATH     = $(OBJDIR)
+DEPFILE   = Makefile.dep
+DESTDIR   = MUI:Libs/MUI
 
 # target definition
 TARGET    = $(BINDIR)/NListviews.mcp
@@ -190,7 +191,7 @@ WARN     = -W -Wall -Wwrite-strings -Wpointer-arith -Wsign-compare
 OPTFLAGS = -O3 -fomit-frame-pointer
 DEBUG    = -DDEBUG -fno-omit-frame-pointer -O0
 DEBUGSYM = -g -gstabs
-CFLAGS   = -I. -I../nlistviews_mcp -I../include $(CPU) $(WARN) \
+CFLAGS   = -I. -I../common -I../include $(CPU) $(WARN) \
            $(OPTFLAGS) $(DEBUG) $(DEBUGSYM) $(USER_CFLAGS) -c
 LDFLAGS  = $(CPU) $(DEBUGSYM)
 LDLIBS   =
@@ -201,8 +202,8 @@ LDLIBS   =
 
 LOBJS = library.o
 
-COBJS = locale.o \
-        NListviews.o \
+COBJS = NListviews.o \
+        NListviews_locale.o \
         icon.o \
         Debug.o
 
@@ -253,8 +254,8 @@ ifeq ($(OS), os3)
 
   # Compiler/Linker flags
   CPU     = -m68020-60 -msoft-float
-  CFLAGS  += -noixemul -DNO_INLINE_STDARG -D__amigaos3__
-  LDFLAGS += -noixemul
+  CFLAGS  += -mcrt=clib2 -DNO_INLINE_STDARG -D__amigaos3__
+  LDFLAGS += -mcrt=clib2
   LDLIBS  += -ldebug -lmui
 
   # additional object files required
@@ -341,7 +342,7 @@ endif
 .PHONY: all
 ifeq ($(wildcard $(DEPFILE)),$(DEPFILE))
 # great, we have a dependecies file, let's make our target
-all: $(BINDIR) $(OBJDIR) $(M68KSTUBS) locale.c $(TARGET) $(TESTTARGET)
+all: $(BINDIR) $(OBJDIR) $(COMMONDIR) $(COMMONDIR)/NListviews_locale.c $(M68KSTUBS) $(TARGET) $(TESTTARGET)
 else
 # no dependecies, create it and then call make again
 all: depend
@@ -379,12 +380,21 @@ $(BINDIR):
 	@echo "  MK $@"
 	@$(MKDIR) $(BINDIR)
 
+# make the common directories
+$(COMMONDIR):
+	@echo "  MK $@"
+	@$(MKDIR) $(COMMONDIR)
+
 # for compiling single .c files
 $(OBJDIR)/%.o: %.c
 	@echo "  CC $<"
 	@$(CC) $(CFLAGS) $< -o $@
 
 $(OBJDIR)/mccclass_68k.o: ../include/mccclass_68k.c
+	@echo "  CC $<"
+	@$(CC) $(CFLAGS) $< -o $@
+
+$(OBJDIR)/NListviews_locale.o: $(COMMONDIR)/NListviews_locale.c $(COMMONDIR)/NListviews_locale.h
 	@echo "  CC $<"
 	@$(CC) $(CFLAGS) $< -o $@
 
@@ -402,16 +412,16 @@ $(TESTTARGET): $(TESTOBJS)
 	@echo "  LD $@"
 	@$(STRIP) --preserve-dates -R.comment -R.sdata2 -S -o $@ $@.debug
 
-locale.h: locale.c
-locale.c: $(LOCALE)/NListviews_mcp.pot C_h.sd C_c.sd
+$(COMMONDIR)/NListviews_locale.h: $(COMMONDIR)/NListviews_locale.c
+$(COMMONDIR)/NListviews_locale.c: $(LOCALE)/NListviews_mcp.pot C_h.sd C_c.sd
 	@echo "  FC $@"
-	@$(FC) $(LOCALE)/NListviews_mcp.pot locale.h=C_h.sd locale.c=C_c.sd
+	@$(FC) $(LOCALE)/NListviews_mcp.pot $(COMMONDIR)/NListviews_locale.h=C_h.sd $(COMMONDIR)/NListviews_locale.c=C_c.sd CODESET ISO-8859-1
 
 ## CATALOG GENERATION #################
 
 $(LOCALE)/%.catalog: $(LOCALE)/%.po $(LOCALE)/NListviews_mcp.pot
 	@echo "  FC $@"
-	@$(FC) POFILE $< CATALOG $@
+	@$(FC) REVISION $(shell git rev-list --all --count $<) POFILE $< CATALOG $@
 
 .IGNORE: $(CATALOGS)
 
@@ -430,10 +440,11 @@ clean:
 
 .PHONY: distclean
 distclean: clean
-	-$(RM) locale.?
+	-$(RM) $(COMMONDIR)/NListviews_locale.?
 	-$(RM) $(LOCALE)/*.catalog
 	-$(RMDIR) $(OBJDIR)
 	-$(RMDIR) $(BINDIR)
+	-$(RMDIR) $(COMMONDIR)
 
 # install
 .PHONY: install

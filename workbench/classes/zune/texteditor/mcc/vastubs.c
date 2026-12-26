@@ -2,7 +2,7 @@
 
  TextEditor.mcc - Textediting MUI Custom Class
  Copyright (C) 1997-2000 Allan Odgaard
- Copyright (C) 2005-2014 TextEditor.mcc Open Source Team
+ Copyright (C) 2005-2021 TextEditor.mcc Open Source Team
 
  This library is free software; you can redistribute it and/or
  modify it under the terms of the GNU Lesser General Public
@@ -46,6 +46,10 @@ LONG SystemTags( CONST_STRPTR command, ULONG tag1type, ... )
 { return SystemTagList(command, (struct TagItem *)&tag1type); }
 struct Process *CreateNewProcTags( ULONG tag1, ... )
 { return CreateNewProc((struct TagItem *)&tag1); }
+
+#include <proto/graphics.h>
+VOID SetRPAttrs( struct RastPort *rp, Tag tag1, ... )
+{ SetRPAttrsA(rp, (struct TagItem *)&tag1); }
 
 #else
   #error "VARGS stubs are only save on m68k systems!"

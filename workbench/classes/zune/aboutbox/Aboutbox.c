@@ -72,6 +72,7 @@ static void clearExpandStr(struct ExpandString *es)
 {
     if(es->string != NULL)
         es->string[0] = '\0';
+    es->length = 0;
 }
 
 static void appendExpandStr(struct ExpandString *es, const char *append)
@@ -79,12 +80,12 @@ static void appendExpandStr(struct ExpandString *es, const char *append)
     // add one for the terminating NUL character
     ULONG length = strlen(append)+1;
 
-    if(es->string == NULL || strlen(es->string)+length > es->size)
+    if(es->string == NULL || es->length+length > es->size)
     {
         char *newString;
         ULONG newSize;
 
-        newSize = es->size + MAX(length, 128);
+        newSize = es->size + MAX(length, 1024);
 
         if((newString = AllocVec(newSize, MEMF_ANY)) != NULL)
         {
@@ -103,9 +104,11 @@ static void appendExpandStr(struct ExpandString *es, const char *append)
         }
     }
 
-    if(es->string != NULL)
+    if(es->string != NULL && es->length+length <= es->size)
     {
-        strlcat(es->string, append, es->size);
+        // at the known end: the credits come one character at a time
+        CopyMem((APTR)append, es->string+es->length, length);
+        es->length += length-1;
     }
 }
 
@@ -115,6 +118,7 @@ static void freeExpandString(struct ExpandString *es)
     {
         FreeVec(es->string);
         es->string = NULL;
+        es->length = 0;
     }
 }
 
@@ -494,6 +498,7 @@ IPTR Aboutbox__OM_NEW(struct IClass *cl, Object *obj, struct opSet *msg)
         data->appInfoText = appInfoText;
         data->creditsText = creditsText;
         data->fallbackMode = MUIV_Aboutbox_LogoFallbackMode_Auto;
+        set(okButton, MUIA_CycleChain, 1);   /* SimpleButton sets none */
 
         while ((tag = NextTagItem(&tstate)) != NULL)
         {
@@ -557,6 +562,10 @@ static Object *BuildLogo(struct IClass *cl, Object *obj)
         {
             case 'D':
                 {
+                    // the icon.library calls of the Icon class are V44's
+                    if(IconBase->lib_Version < 44)
+                        break;
+
                     // try to get the program name the simple way first
                     if(GetProgramName(data->progName, sizeof(data->progName)) == DOSFALSE)
                     {

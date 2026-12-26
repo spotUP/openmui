@@ -35,6 +35,7 @@ class ResourceHarness(NotifyHarness):
         self.alloc_calls = 0
         self.trap(self.symbols['_DoSuperMethodA'], lambda: self.cpu.w_reg(0, 1))
         self.trap(self.symbols['_dt_load_picture'], lambda: self.cpu.w_reg(0, 0))
+        self.trap(self.symbols['_dt_load_brush'], lambda: self.cpu.w_reg(0, 0))
         self.trap(self.symbols['_dt_dispose_picture'], lambda: None)
         self.trap(EXEC - 624, lambda: self.mem.w_block(self.cpu.r_reg(9),
                   self.mem.r_block(self.cpu.r_reg(8), self.cpu.r_reg(0))))
@@ -160,7 +161,6 @@ def check(path):
     h = ResourceHarness(path)
     assert not h.call('NewImageContainer', 65535, 65535)
     assert not h.call('NewImageContainer', 0, 8)
-    assert not h.call('zune_font_get', OBJECT, 0xfffffff7)
     image = h.call('NewImageContainer', 8, 8)
     assert image
     h.call('DisposeImageContainer', image)

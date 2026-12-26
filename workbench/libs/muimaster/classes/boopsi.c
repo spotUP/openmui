@@ -33,7 +33,12 @@ IPTR Boopsi__OM_NEW(struct IClass *cl, Object *obj, struct opSet *msg)
 
     data = INST_DATA(cl, obj);
 
-    data->boopsi_taglist = CloneTagItems(msg->ops_AttrList);
+    /* without its tags the gadget would be made with none */
+    if (!(data->boopsi_taglist = CloneTagItems(msg->ops_AttrList)))
+    {
+        CoerceMethod(cl, obj, OM_DISPOSE);
+        return FALSE;
+    }
     data->boopsi_maxwidth = data->boopsi_maxheight = MUI_MAXMAX;
 
     /* parse initial taglist */

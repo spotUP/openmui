@@ -254,6 +254,10 @@ AROS_UFH3(ULONG, Popobject_Open_Function,
     struct Popobject_DATA *data = (struct Popobject_DATA *)hook->h_Data;
     Object *string = (Object *) msg[0];
 
+    /* window closed or program iconified: nothing to open it under (MUI
+     * 3.8 ignores the call) */
+    if (!(_flags(obj) & MADF_SETUP))
+        return 0;
     if (!data->wnd)
     {
         static struct TagItem light_tags[] =
@@ -342,9 +346,20 @@ IPTR Popobject__OM_NEW(struct IClass *cl, Object *obj, struct opSet *msg)
     struct TagItem *tags;
     struct TagItem *tag;
 
+    /* The popup's object is not the superclasses' business: hidden from
+     * them, so that a failure disposes it here, once */
+    tag = FindTagItem(MUIA_Popobject_Object, msg->ops_AttrList);
+    if (tag)
+        tag->ti_Tag = TAG_IGNORE;
     obj = (Object *) DoSuperMethodA(cl, obj, (Msg) msg);
+    if (tag)
+        tag->ti_Tag = MUIA_Popobject_Object;
     if (!obj)
+    {
+        if (tag && tag->ti_Data)
+            MUI_DisposeObject((Object *)tag->ti_Data);
         return FALSE;
+    }
 
     data = INST_DATA(cl, obj);
     data->follow = TRUE;

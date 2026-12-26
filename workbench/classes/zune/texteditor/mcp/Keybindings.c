@@ -2,7 +2,7 @@
 
  TextEditor.mcc - Textediting MUI Custom Class
  Copyright (C) 1997-2000 Allan Odgaard
- Copyright (C) 2005-2014 TextEditor.mcc Open Source Team
+ Copyright (C) 2005-2021 TextEditor.mcc Open Source Team
 
  This library is free software; you can redistribute it and/or
  modify it under the terms of the GNU Lesser General Public
@@ -25,7 +25,7 @@
 #include "private.h"
 
 // our default keybindings (every rawkey value with +500 is a vanilla key specification)
-const struct te_key default_keybindings[] =
+const struct te_key default_keybindings[48] =
 {
   { RAWKEY_CRSRUP,    0, MUIV_TextEditor_KeyAction_Up },
   { RAWKEY_CRSRUP,    IEQUALIFIER_ALT | IEQUALIFIER_CONTROL, MUIV_TextEditor_KeyAction_PrevLine },

@@ -38,6 +38,13 @@ struct Library;
 
 /* support.c: a cleared block freed with its size (AllocMem/FreeMem with
  * register arguments: no pushed arguments on the callers' frames) */
+#ifndef ZUNE_POOL_PUDDLE
+#define ZUNE_POOL_PUDDLE 4096
+#endif
+#ifndef ZUNE_POOL_THRESH
+#define ZUNE_POOL_THRESH 1024
+#endif
+void zune_pool_delete(void);
 APTR zune_mem_alloc(ULONG size __asm("d0"));
 void zune_mem_free(APTR block __asm("a1"), ULONG size __asm("d0"));
 
@@ -79,6 +86,8 @@ struct ZuneWindowGuard
 void ZuneRememberWindowPosition(Object *window);
 void ZuneWatchWindow(Object *window, struct ZuneWindowGuard *guard);
 void zune_window_ctxmenus(Object *window __asm("a0"));
+void zune_window_unwrap(Object *win);
+const LONG *zune_group_virt_offset(Object *group);
 void zune_window_framedyn(Object *window);
 void zune_window_handler_events(Object *window,
     struct MUI_EventHandlerNode *ehn, ULONG events);

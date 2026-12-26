@@ -68,7 +68,7 @@ Represent a proportional range with Entries, Visible and First.
 
 | Attribute | Since | ISG | Type | Meaning, default |
 |---|---|---|---|---|
-| `MUIA_Prop_DeltaFactor` |  | is* |  | Multiply the amount used by Increase and Decrease. Default one. |
+| `MUIA_Prop_DeltaFactor` |  | isg* |  | Multiply the amount used by Increase and Decrease. Default one. |
 | `MUIA_Prop_DoSmooth` | V4 | i.. | LONG | Declared attribute without a consumer in Prop. |
 | `MUIA_Prop_Entries` | V4 | isg | LONG | Set the logical total range. Default zero. |
 | `MUIA_Prop_First` | V4 | isg | LONG | Set or query the first visible logical position. Default zero. |
@@ -120,7 +120,7 @@ Maintain a signed LONG value, bounds, default and formatting policy for numeric 
 | `MUIM_Numeric_Increase` | V11 | LONG amount | yes | Compute Value + amount, clamp to Min/Max and set Value if changed. |
 | `MUIM_Numeric_ScaleToValue` | V11 | LONG scalemin; LONG scalemax; LONG scale | yes | Calculate a numeric value from an external scale, swapping numeric endpoints when Reverse is set. |
 | `MUIM_Numeric_SetDefault` | V11 | (none) | yes | Apply Default through the ordinary Value setter after clamping to Min/Max. |
-| `MUIM_Numeric_Stringify` | V11 | LONG value | yes | Format the supplied value using Format into a per-instance character buffer. *Formatting status is ignored.* |
+| `MUIM_Numeric_Stringify` | V11 | LONG value | yes | Format the supplied value using Format into a per-instance character buffer. *At most 31 output characters plus terminator are produced (MUI 3.8's buffer holds 31 too, and overflows into the object beyond that).* |
 | `MUIM_Numeric_ValueToScale` | V11 | LONG scalemin; LONG scalemax | yes | Map the stored Value to an external scale without changing Value. |
 | `MUIM_Numeric_ValueToScaleExt` |  | LONG value; LONG scalemin; LONG scalemax | yes | Map an explicit value to an external scale without changing Value. |
 
@@ -198,7 +198,7 @@ Also handled by the dispatcher: `OM_NEW`, `OM_SET`, `OM_GET`, `MUIM_Setup`, `MUI
 |---|---|
 | Name | `MUIC_Radio` = `"Radio.mui"` |
 | Superclass | `Group` |
-| Where | built into `muimaster.library`; source `classes/radio.c` |
+| Where | class file `LIBS:OpenMUI/Radio.mui`; source `classes/radio.c` |
 
 Display a set of mutually exclusive choices as groups of a radio image and text label.
 

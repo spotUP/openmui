@@ -2,6 +2,10 @@ TABLE OF CONTENTS
 
 UP-Cycle.mcc/UPA_Cycle_Active
 UP-Cycle.mcc/UPA_Cycle_Entries
+UP-Cycle.mcc/UPM_Cycle_Closed
+UP-Cycle.mcc/UPM_Cycle_Deactivated
+UP-Cycle.mcc/UPM_Cycle_Open
+UP-Cycle.mcc/UPM_Cycle_PushClose
 
 /****** UP-Cycle.mcc/UPA_Cycle_Active ******
 *
@@ -28,7 +32,7 @@ UP-Cycle.mcc/UPA_Cycle_Entries
 *       UPA_Cycle_Entries -- attribute of UP-Cycle.mcc
 *
 *   FUNCTION
-*       Char**: NULL terminated, must outlive the object
+*       Char**: NULL terminated, must outlive the object; optional: without it the cycle is empty (draws no text, no popup, Up/Down do nothing)
 *
 *   INPUTS
 *       UPA_Cycle_Entries - access I. Tag value from <mcc/up.h>.
@@ -38,5 +42,69 @@ UP-Cycle.mcc/UPA_Cycle_Entries
 *
 *   SEE ALSO
 *       <mcc/up.h>, UP-Cycle.mcc
+*
+******/
+
+/****** UP-Cycle.mcc/UPM_Cycle_Closed ******
+*
+*   NAME
+*       UPM_Cycle_Closed -- method of UP-Cycle.mcc
+*
+*   FUNCTION
+*       the popup window closed (MUIA_Window_Open went FALSE): finishes the close bookkeeping of the popup. Internal, sent by the class's own notification.
+*
+*   INPUTS
+*       UPM_Cycle_Closed - method id. Tag value from <mcc/up.h>.
+*
+*   SEE ALSO
+*       <mcc/up.h>, UP-Cycle.mcc, UPM_Cycle_PushClose
+*
+******/
+
+/****** UP-Cycle.mcc/UPM_Cycle_Deactivated ******
+*
+*   NAME
+*       UPM_Cycle_Deactivated -- method of UP-Cycle.mcc
+*
+*   FUNCTION
+*       the popup window lost activation: queues the close of the popup unless a nested popup holds the activation. Internal, sent by the class's own notification.
+*
+*   INPUTS
+*       UPM_Cycle_Deactivated - method id. Tag value from <mcc/up.h>.
+*
+*   SEE ALSO
+*       <mcc/up.h>, UP-Cycle.mcc, UPM_Cycle_Closed
+*
+******/
+
+/****** UP-Cycle.mcc/UPM_Cycle_Open ******
+*
+*   NAME
+*       UPM_Cycle_Open -- method of UP-Cycle.mcc
+*
+*   FUNCTION
+*       open the popup, pushed out of the button release through PushMethod; does nothing when the popup is already open or the object is not live. Internal.
+*
+*   INPUTS
+*       UPM_Cycle_Open - method id. Tag value from <mcc/up.h>.
+*
+*   SEE ALSO
+*       <mcc/up.h>, UP-Cycle.mcc, UPM_Cycle_Closed
+*
+******/
+
+/****** UP-Cycle.mcc/UPM_Cycle_PushClose ******
+*
+*   NAME
+*       UPM_Cycle_PushClose -- method of UP-Cycle.mcc
+*
+*   FUNCTION
+*       queue the close of the popup window (a pick or Esc in it) so the window is not closed from inside its own notification; does nothing when the popup is not open. Internal.
+*
+*   INPUTS
+*       UPM_Cycle_PushClose - method id. Tag value from <mcc/up.h>.
+*
+*   SEE ALSO
+*       <mcc/up.h>, UP-Cycle.mcc, UPM_Cycle_Deactivated
 *
 ******/

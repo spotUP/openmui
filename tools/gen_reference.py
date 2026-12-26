@@ -103,6 +103,7 @@ def parse_headers():
                                comment=clean_comment(comment))
 
 
+HEADERS = '\n'.join(read(f) for f in sorted(CLS.glob('*.h')))
 STRUCTS = {}
 
 
@@ -351,8 +352,12 @@ def render_class(cname, cls, files, stats):
                 meaning += ' *' + dn + '*'
             status = ''
             if not cf and not re.search(r'\b' + a + r'\b', ALLSRC):
-                status = 'not handled. '
-                stats['unhandled'] += 1
+                same = re.search(r'#define[ \t]+' + a + r'[ \t]+(MUIA_\w+)', HEADERS)
+                if same:        # another name of an attribute
+                    status = 'The same as `%s`. ' % same.group(1)
+                else:
+                    status = 'not handled. '
+                    stats['unhandled'] += 1
             stats['attrs'] += 1
             out.append('| `%s` | %s | %s | %s | %s |' % (
                 a, it['v'] or '', shown, esc(re.sub(r'\s+-\s.*$', '', it['type'] or '')), esc(status + meaning)))

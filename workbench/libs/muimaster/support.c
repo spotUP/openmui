@@ -395,24 +395,53 @@ void ZuneTraceOutput(CONST_STRPTR fmt, ...)
 }
 #endif
 
-/* A cleared block for the notification nodes and lists and the
- * application's queue nodes: AllocMem and FreeMem with the size (no
- * AllocVec header), register arguments as exec's own, so that no caller's
- * frame holds pushed arguments. (An exec pool shared by all programs was
- * tried for these and the objects, 2026-11-14: application creation 3.6 %
- * faster on a 68020, 1.3 % on a 68000, for 2.9 KB more in the first
- * program and 1-23 KB in real programs' memory: README "Rewrite:
- * Application".) */
+/* The library's small blocks: every object (rootclass's part, which Notify
+ * makes and frees itself), the notification nodes and lists and the
+ * application's queue nodes, from one exec pool shared by all programs,
+ * under Forbid (its calls never wait). exec's AllocMem and FreeMem walk
+ * the free memory list for every block: with that list in 1,000 pieces (a
+ * machine that has run for a while) an application with windows took 809 ms
+ * to make on a 68020, from the pool 368 (MUI 3.8, which pools too: 536).
+ * Tried without such a list in 2026-11 it saved 3.6 % and was left out.
+ * Cleared; freed with the size; register arguments, so that no caller's
+ * frame holds pushed ones. */
+static APTR zune_pool;
+
 APTR zune_mem_alloc(register ULONG size __asm("d0"))
 {
-    return AllocMem(size, MEMF_ANY | MEMF_CLEAR);
+    ULONG *p, *q, n;
+
+    size = (size + 7) & ~7UL;
+    Forbid();
+    if (!zune_pool)
+        zune_pool = CreatePool(MEMF_ANY, ZUNE_POOL_PUDDLE, ZUNE_POOL_THRESH);
+    p = zune_pool ? AllocPooled(zune_pool, size) : NULL;
+    Permit();
+    if ((q = p))
+        for (n = size >> 3; n; n--)
+        {
+            *q++ = 0;
+            *q++ = 0;
+        }
+    return p;
+}
+
+/* At expunge: every object is gone by then */
+void zune_pool_delete(void)
+{
+    if (zune_pool)
+        DeletePool(zune_pool);
+    zune_pool = NULL;
 }
 
 void zune_mem_free(register APTR block __asm("a1"),
     register ULONG size __asm("d0"))
 {
-    if (block)
-        FreeMem(block, size);
+    if (!block)
+        return;
+    Forbid();
+    FreePooled(zune_pool, block, (size + 7) & ~7UL);
+    Permit();
 }
 
 Object *ZuneNextObject(APTR iterator)

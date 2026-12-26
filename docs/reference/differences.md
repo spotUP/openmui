@@ -43,7 +43,7 @@ they differ:
 | Name | Status |
 |---|---|
 | `MUIC_Scrmodelist` | declared in `classes/list.h`; no class of that name is built |
-| `MUIA_Window_FancyDrawing`, `MUIA_Window_Menu`, `MUIA_Window_MouseObject`, `MUIA_Window_NeedsMouseObject`, `MUIA_Window_UseLeftBorderScroller` | declared in `window.h`, not implemented by Window (its autodoc says so) |
+| `MUIA_Window_FancyDrawing`, `MUIA_Window_UseLeftBorderScroller` | declared in `window.h`, not implemented by Window (its autodoc says so) |
 | `MUIM_Application_Iconify` | declared, not handled by the Application dispatcher |
 | `MUIA_DoubleBuffer`, `MUIA_ExportID` | declared in `area.h`, not implemented by Area |
 | `MUIA_Prop_DoSmooth`, `MUIA_Prop_Slider` | declared, no consumer in Prop |

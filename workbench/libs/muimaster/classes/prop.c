@@ -153,8 +153,8 @@
 *       BOOL; initialize only in this implementation. Default FALSE.
 *
 *   NOTES
-*       Stored orientation is normalized. There is no runtime setter or local
-*       getter, despite the header declaring get support. Orientation affects
+*       Stored orientation is normalized and can be got. There is no runtime
+*       setter. Orientation affects
 *       native freedom and default dimensions; it is not changed by Group_Horiz
 *       on this Area subclass.
 *
@@ -202,10 +202,10 @@
 *       Multiply the amount used by Increase and Decrease.
 *
 *   INPUTS
-*       LONG; initialize and set. Default one.
+*       LONG; initialize, set and get. Default one.
 *
 *   NOTES
-*       There is no local getter. Zero, negative values and overflow-prone
+*       Zero, negative values and overflow-prone
 *       factors are accepted. The factor affects the two methods, not every
 *       native knob movement. Use nonnegative amounts/factors with representable
 *       products for forward/decrease semantics.
@@ -291,6 +291,10 @@
 extern struct Library *MUIMasterBase;
 
 #include "prop_private.h"
+
+#ifndef MUIA_Gadget_Gadget
+#define MUIA_Gadget_Gadget 0x8042ec1a /* MUI 3.8's Gadget class, V11 ..g */
+#endif
 
 /*
  * Construct Area with default PropBack, parse
@@ -506,6 +510,15 @@ IPTR Prop__OM_GET(struct IClass *cl, Object *obj, struct opGet *msg)
         return 1;
     case MUIA_Prop_Visible:
         STORE = data->visible;
+        return 1;
+    case MUIA_Prop_Horiz:
+        STORE = data->horiz;
+        return 1;
+    case MUIA_Prop_DeltaFactor:
+        STORE = data->deltafactor;
+        return 1;
+    case MUIA_Gadget_Gadget:    /* the native gadget, NULL while hidden */
+        STORE = (IPTR) data->prop_object;
         return 1;
 
         /* Private notification-discovery getter; no release state stored. */

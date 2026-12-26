@@ -752,6 +752,7 @@ static __attribute__((noinline)) BOOL cfg_load(struct IClass *cl,
     BOOL loaded = FALSE;
     LONG res = 0;
 
+    MUIMB(MUIMasterBase)->CfgLoads++;
     /* An application's: the global settings as the library has them,
      * and its own file over them. With nothing but window positions of
      * its own (what an application saves at its end) the settings are
@@ -1237,7 +1238,7 @@ static int SavePrefsHeader(struct IFFHandle *iff)
 static BOOL prefs_read(Object *ds, CONST_STRPTR filename, BOOL clear)
 {
     struct IFFHandle *iff;
-    BOOL res = FALSE;
+    BOOL res = FALSE, whole = TRUE;
 
     if (!ZUNE_IFFPARSE() || !(iff = AllocIFF()))
         return FALSE;
@@ -1256,11 +1257,12 @@ static BOOL prefs_read(Object *ds, CONST_STRPTR filename, BOOL clear)
                 struct ContextNode *cn;
                 if (!(cn = CurrentChunk(iff)))
                     continue;
-                if (cn->cn_ID == MAKE_ID('M', 'U', 'I', 'C'))
-                    DoMethod(ds, MUIM_Dataspace_ReadIFF, (IPTR) iff);
+                if (cn->cn_ID == MAKE_ID('M', 'U', 'I', 'C')
+                    && DoMethod(ds, MUIM_Dataspace_ReadIFF, (IPTR) iff))
+                    whole = FALSE;
             }
             CloseIFF(iff);
-            res = TRUE;
+            res = whole;
         }
         Close((BPTR) iff->iff_Stream);
     }
@@ -1342,12 +1344,21 @@ static IPTR Configdata_SaveWindowPositions(struct IClass *cl, Object *obj,
     struct MUI_ConfigdataData *data = INST_DATA(cl, obj);
     Object *own;
     IPTR addr = 0, size = 0;
+    BPTR lock;
 
     if (!data->app)
         return 0;
     if (!(own = MUI_NewObject(MUIC_Dataspace, TAG_DONE)))
         return 0;
-    prefs_read(own, msg->filename, FALSE);
+    /* a file that is there but could not be read (no memory) stays as it
+     * is: written now, it would lose the program's own settings */
+    if (!prefs_read(own, msg->filename, FALSE)
+        && (lock = Lock(msg->filename, SHARED_LOCK)))
+    {
+        UnLock(lock);
+        MUI_DisposeObject(own);
+        return 0;
+    }
     get(data->app, MUIA_Application_GetWinPosAddr, &addr);
     get(data->app, MUIA_Application_GetWinPosSize, &size);
     if (addr && size)

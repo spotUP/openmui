@@ -335,14 +335,15 @@ static void read_themes(void)
     theme_labels[n + 1] = NULL;
 }
 
-/* "MUI3.8", "MUI4", "MUI5" (any case, "MUI3" too) at s: 1-3, else 0 */
+/* "MUI3.8", "MUI4", "MUI5" (any case; "MUI3", "3.8", "4", "5" and leading
+ * blanks too, as the library's identity.c reads them) at s: 1-3, else 0 */
 static int identity_word(CONST_STRPTR s, CONST_STRPTR *end)
 {
     int id = 0;
 
-    if ((s[0] | 0x20) != 'm' || (s[1] | 0x20) != 'u' || (s[2] | 0x20) != 'i')
-        return 0;
-    s += 3;
+    while (*s == ' ' || *s == '\t') s++;
+    if ((s[0] | 0x20) == 'm' && (s[1] | 0x20) == 'u' && (s[2] | 0x20) == 'i')
+        s += 3;
     if (s[0] == '3') { id = 1; s++; if (s[0] == '.' && s[1] == '8') s += 2; }
     else if (s[0] == '4') { id = 2; s++; }
     else if (s[0] == '5') { id = 3; s++; }

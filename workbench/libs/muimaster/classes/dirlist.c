@@ -336,6 +336,7 @@ IPTR Dirlist__OM_SET(struct IClass *cl, Object *obj, struct opSet *msg)
     struct Dirlist_DATA *data = INST_DATA(cl, obj);
     struct TagItem *tag, *tags;
     BOOL directory_changed = FALSE;
+    IPTR quiet;
 
     for (tags = msg->ops_AttrList; (tag = NextTagItem(&tags));)
     {
@@ -414,6 +415,7 @@ IPTR Dirlist__OM_SET(struct IClass *cl, Object *obj, struct opSet *msg)
     {
         /* quiet while it is read, as ReRead: one repaint at the end, not
          * one per entry that widened a column and again for the sort */
+        quiet = XGET(obj, MUIA_List_Quiet);
         set(obj, MUIA_List_Quiet, TRUE);
         if (data->status == MUIV_Dirlist_Status_Valid)
         {
@@ -430,7 +432,9 @@ IPTR Dirlist__OM_SET(struct IClass *cl, Object *obj, struct opSet *msg)
         {
             ReadDirectory(obj, data);
         }
-        set(obj, MUIA_List_Quiet, FALSE);
+        /* (the program's own quiet goes on) */
+        if (!quiet)
+            set(obj, MUIA_List_Quiet, FALSE);
     }
 
     return (msg->MethodID == OM_SET) ? DoSuperMethodA(cl, obj,
@@ -558,6 +562,8 @@ IPTR Dirlist__MUIM_Dirlist_ReRead(struct IClass *cl, Object *obj,
 {
     struct Dirlist_DATA *data = INST_DATA(cl, obj);
 
+    IPTR quiet = XGET(obj, MUIA_List_Quiet);
+
     set(obj, MUIA_List_Quiet, TRUE);
     if (data->status == MUIV_Dirlist_Status_Valid)
     {
@@ -573,7 +579,8 @@ IPTR Dirlist__MUIM_Dirlist_ReRead(struct IClass *cl, Object *obj,
     {
         ReadDirectory(obj, data);
     }
-    set(obj, MUIA_List_Quiet, FALSE);
+    if (!quiet)
+        set(obj, MUIA_List_Quiet, FALSE);
 
     return 0;
 }

@@ -14,6 +14,9 @@ documentation read; its code was never read or copied.
 Origins: Zune (The AROS Development Team), ported to AmigaOS 3 as Zune68
 (Stefan Reinauer); OpenMUI is the lean edition of Zune68.
 
+Home page, source, releases and problem reports:
+https://github.com/creep-ltx/openmui
+
 Version: [STAGE] ([RELEASE]). All figures were measured in
 an emulator (FS-UAE), not on a real Amiga.
 
@@ -52,11 +55,33 @@ S:User-Startup are not changed.
   Libs/MUI/*             -> LIBS:MUI/ of the first LIBS: drawer, never
                             into a real MUI's own MUI:Libs/mui
   Prefs/OpenMUI          -> SYS:Prefs/OpenMUI
-  Locale/Catalogs/*      -> LOCALE:Catalogs/<language>/ (optional)
-  Tools/OpenMUISwitch and the icons -> SYS:OpenMUI
+  Locale/Catalogs/*      -> LOCALE:Catalogs/<language>/ (option)
+  Tools/OpenMUISwitch    -> SYS:OpenMUI/Data
+  the icons              -> SYS:OpenMUI
+
+Options (one question; all are chosen unless you untick them):
+  Bundled MUI classes    Libs/MUI/* above (without it only Rawimage.mcc,
+                         which OpenMUI's settings program uses)
+  Translations           the catalogs above
+  UP-MCC classes         UP-MCC 5.3.0, from Extras/68000 on a 68000 or
+                         68010 and from Extras/68020 on a 68020 or better:
+                         Libs/MUI/UP-#?.mc? -> LIBS:MUI (unless yours is
+                         the same or newer), Libs/up-mcc.library ->
+                         LIBS: (the same), Inter-Regular.ttf -> FONTS: and
+                         UP-MCC's Dark and Light themes -> ENVARC:UP-MCC
+                         (only where you have no file of that name)
+  Up Rough themes        Extras/Themes/OpenMUI/#?.prefs ->
+                         ENVARC:OpenMUI/Themes (over older copies, which
+                         go to the backup), for the Theme cycle on the
+                         System page of OpenMUI's settings; none is chosen
+Extras/Docs and Extras/SDK are UP-MCC's documents, licences and headers,
+to read or copy; they are not installed.
 
 Every file the installer replaces is kept in SYS:OpenMUI/Data/Backup;
-every file it installs is recorded in SYS:OpenMUI/Data/Manifest.
+every file it installs is recorded in SYS:OpenMUI/Data/Manifest. UP-MCC
+and the Up Rough themes have their own record, SYS:OpenMUI/Extras/Data:
+"Use real MUI" leaves them in place (UP-MCC works with a real MUI too),
+and Uninstall removes them with OpenMUI.
 
 Bundled MUI classes (NList, TextEditor, TheBar and others) are
 installed only when no same or newer version is in a LIBS:MUI drawer; an
@@ -75,7 +100,7 @@ files in LIBS:Zune are kept in the backup and returned by Uninstall and
 "Use real MUI".
 
 Novice installs everything without questions; Intermediate and Expert
-ask whether to install the translations. Pretend mode changes nothing.
+ask which of the four options to install. Pretend mode changes nothing.
 
 Use real MUI, Use OpenMUI, Uninstall
 ------------------------------------
@@ -123,9 +148,11 @@ Add SDK/include to the include path and link with -lmui:
 Source and licences
 -------------------
 Source.tar.gz has the corresponding source and the native build tools.
+OpenMUI: https://github.com/creep-ltx/openmui
 Zune68: https://github.com/reinauer/zune68
 AROS:   https://github.com/aros-development-team/AROS
 LICENSE has the AROS Public License; the bundled classes keep their own
 licences and copyright notices, with their sources and under Docs.
-UP-MCC and the Up Rough themes are in OpenMUI Extras, an archive of its
-own with its own installer.
+UP-MCC (https://github.com/spotUP/up-mcc) is MIT (Extras/Docs/UP-MCC/
+LICENSE), its Lucide icons ISC, the Inter font SIL Open Font License 1.1;
+the Up Rough themes are MIT, by Spot.

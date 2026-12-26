@@ -13,6 +13,9 @@
 #define MUIB_Settingsgroup                 (MUIB_ZUNE | 0x00003100)
 
 /*** Methods ****************************************************************/
+/* MUI 4/5's names of the same two methods */
+#define MUIM_Mccprefs_ConfigToGadgets MUIM_Settingsgroup_ConfigToGadgets
+#define MUIM_Mccprefs_GadgetsToConfig MUIM_Settingsgroup_GadgetsToConfig
 #define MUIM_Settingsgroup_ConfigToGadgets \
     (MUIB_MUI | 0x00427043)        /* MUI: V11 */
 #define MUIM_Settingsgroup_GadgetsToConfig \

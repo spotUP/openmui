@@ -194,6 +194,12 @@ struct MUI_MinMax
 #define MUIV_Font_Button   ((IPTR)-7)
 #define MUIV_Font_Knob     ((IPTR)-8)
 #define MUIV_Font_NegCount ((IPTR)-9)
+/* MUI 4/5's: shown in Normal, Bubble in Tiny, Huge in Big (font.c) */
+#define MUIV_Font_Gauge    ((IPTR)-9)
+#define MUIV_Font_Menu     ((IPTR)-10)
+#define MUIV_Font_Tab      ((IPTR)-11)
+#define MUIV_Font_Bubble   ((IPTR)-12)
+#define MUIV_Font_Huge     ((IPTR)-13)
 
 /* Possible keyevents (user configurable) */
 enum

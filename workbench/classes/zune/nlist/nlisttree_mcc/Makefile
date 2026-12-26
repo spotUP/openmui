@@ -2,7 +2,7 @@
 #
 # NListtree.mcc - New Listtree MUI Custom Class
 # Copyright (C) 1999-2001 by Carsten Scholling
-# Copyright (C) 2001-2014 NList Open Source Team
+# Copyright (C) 2001-2021 NList Open Source Team
 #
 # This library is free software; you can redistribute it and/or
 # modify it under the terms of the GNU Lesser General Public
@@ -31,7 +31,7 @@
 # # to explicitly compile for AmigaOS3
 # > make OS=os3
 #
-# # to compile for AmigaOS4 but with debugging
+# # to compile for AmigaOS4 but without debugging
 # > make OS=os4 DEBUG=
 #
 
@@ -148,12 +148,13 @@ endif
 # none - because we want to compile with -Wall all the time
 
 # Common Directories
-PREFIX   = $(CDTHIS)
-OBJDIR   = .obj_$(OS)
-BINDIR   = bin_$(OS)
-VPATH    = $(OBJDIR)
-DEPFILE  = Makefile.dep
-DESTDIR  = MUI:Libs/MUI
+PREFIX    = $(CDTHIS)
+OBJDIR    = .obj_$(OS)
+BINDIR    = bin_$(OS)
+COMMONDIR = $(CDUP)common
+VPATH     = $(OBJDIR)
+DEPFILE   = Makefile.dep
+DESTDIR   = MUI:Libs/MUI
 
 # target definition
 TARGET    = $(BINDIR)/NListtree.mcc
@@ -164,7 +165,7 @@ WARN     = -W -Wall -Wwrite-strings -Wpointer-arith -Wsign-compare
 OPTFLAGS = -O3 -fomit-frame-pointer
 DEBUG    = -DDEBUG -fno-omit-frame-pointer -O0
 DEBUGSYM = -g -gstabs
-CFLAGS   = -I. -I../nlisttree_mcp -I../include $(CPU) $(WARN) \
+CFLAGS   = -I. -I../include $(CPU) $(WARN) \
            $(OPTFLAGS) $(DEBUG) $(DEBUGSYM) $(USER_CFLAGS) -c
 LDFLAGS  = $(CPU) $(DEBUGSYM)
 LDLIBS   =
@@ -176,6 +177,7 @@ LDLIBS   =
 LOBJS = library.o
 
 COBJS = NListtree.o \
+        NListtree_locale.o \
         ClipboardServer.o \
         QuickSort.o \
         Debug.o
@@ -224,8 +226,8 @@ ifeq ($(OS), os3)
 
   # Compiler/Linker flags
   CPU     = -m68020-60 -msoft-float
-  CFLAGS  += -noixemul -DNO_INLINE_STDARG -D__amigaos3__
-  LDFLAGS += -noixemul
+  CFLAGS  += -mcrt=clib2 -DNO_INLINE_STDARG -D__amigaos3__
+  LDFLAGS += -mcrt=clib2
   LDLIBS  += -ldebug -lmui
 
   # additional object files required
@@ -312,7 +314,7 @@ endif
 .PHONY: all
 ifeq ($(wildcard $(DEPFILE)),$(DEPFILE))
 # great, we have a dependecies file, let's make our target
-all: $(BINDIR) $(OBJDIR) $(M68KSTUBS) $(TARGET) #$(TESTTARGET)
+all: $(BINDIR) $(OBJDIR) $(COMMONDIR) $(COMMONDIR)/NListtree_locale.c $(M68KSTUBS) $(TARGET) #$(TESTTARGET)
 else
 # no dependecies, create it and then call make again
 all: depend
@@ -359,6 +361,10 @@ $(OBJDIR)/mccclass_68k.o: ../include/mccclass_68k.c
 	@echo "  CC $<"
 	@$(CC) $(CFLAGS) $< -o $@
 
+$(OBJDIR)/NListtree_locale.o: $(COMMONDIR)/NListtree_locale.c $(COMMONDIR)/NListtree_locale.h
+	@echo "  CC $<"
+	@$(CC) $(CFLAGS) $< -o $@
+
 # for linking the target
 $(TARGET): $(M68KSTUBS) $(MCCOBJS)
 	@echo "  LD $@.debug"
@@ -387,6 +393,7 @@ clean:
 distclean: clean
 	-$(RMDIR) $(OBJDIR)
 	-$(RMDIR) $(BINDIR)
+	-$(RMDIR) $(COMMONDIR)
 
 # install
 .PHONY: install

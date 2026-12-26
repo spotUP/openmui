@@ -287,7 +287,9 @@ _aslfilerequest
 _darkpens_module
 _dispose_custom_frame
 _dt_dispose_picture
+_dt_load_brush
 _dt_load_picture
+_file_size
 _load_custom_frame
 _load_prefs
 _main_cancel_pressed
@@ -300,6 +302,7 @@ _main_use_pressed
 _metaDispatcher
 _mui4draw_module
 _restore_env
+_save_envarc
 _snprintf
 _theme_strip
 _theme_underlay
@@ -314,6 +317,8 @@ _zune_boopsi_image_open
 _zune_font_get
 _zune_frame_spec_to_intern
 _zune_gradient_string_to_intern
+_zune_group_virt_offset
+_zune_identity_library
 _zune_imspec_cleanup
 _zune_imspec_create_vector
 _zune_imspec_draw

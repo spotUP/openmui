@@ -209,7 +209,7 @@ MUI). Group `mui3` (ID as in `programs.sh`):
 | ami2ha | ami2ha (Home Assistant) | 0.5 (2026) | Aminet comm/tcp/ami2ha-0.5.lha | freeware | ? | its 020 build ends at once on every target (wants a configuration) |
 | amihomeassist | AmiHomeassist | 0.9.1 (2026) | Aminet comm/tcp/AmiHomeassist.lha | freeware | 11 | NList; a settings window and the dashboard |
 | amiatari2600 | AmiAtari2600's launcher | 0.1 (2026) | Aminet misc/emu/AmiAtari2600.lha | freeware | 19 | a list of games |
-| amipg | AmiPG (Roland synth editor) | 17.340 (2026) | Aminet mus/midi/AmiPG_MUI.lha | freeware | 0 | ends at once on OpenMUI and MUI 3.8 (OS 3.1), opens on MUI 5 (OS 3.2.1) |
+| amipg | AmiPG (Roland synth editor) | 17.340 (2026) | Aminet mus/midi/AmiPG_MUI.lha | freeware | 0 | ends at once on MUI 3.8 and on OpenMUI up to 1.1 (OS 3.1), opens on MUI 5 (OS 3.2.1) and, with scrollbars, on OpenMUI since 2026-12-24 |
 | xsysinfo | xSysInfo (system information) | 0.12.0 (2026) | Aminet util/moni/xSysInfo.lha | freeware | 15 | `xSysInfo MUI` with identify.library from the archive |
 | kompensator | Kompensator (startup editor) | 2.1 (2026) | Aminet util/batch/Kompensator.lha | freeware | 19, 0 | lists and strings |
 | rsgui | RSGUI (Roadshow settings) | 1.2 (2026) | Aminet comm/net/RSGUI.lha | freeware | 11 | opens without Roadshow |

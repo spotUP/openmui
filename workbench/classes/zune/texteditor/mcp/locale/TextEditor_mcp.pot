@@ -1,5 +1,5 @@
 # Translation catalog description file (pot-style)
-# $Id: TextEditor_mcp.pot 954 2014-04-05 11:31:14Z damato $
+# $Id$
 # 
 # version 2
 msgid ""

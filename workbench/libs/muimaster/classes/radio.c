@@ -172,7 +172,7 @@ IPTR Radio__OM_NEW(struct IClass *cl, Object *obj, struct opSet *msg)
     buttons = AllocVec(i * sizeof(Object *) * 3, MEMF_PUBLIC);
     if (!buttons)
     {
-        FreeVec(grouptags);
+        FreeTagItems(grouptags);
         return FALSE;
     }
     imgobjs = buttons + i;
@@ -291,6 +291,8 @@ IPTR Radio__OM_SET(struct IClass *cl, Object *obj, struct opSet *msg)
                 Radio_SelectRow(data, tag->ti_Data, TRUE);
                 data->entries_active = tag->ti_Data;
             }
+            else
+                tag->ti_Tag = TAG_IGNORE;   /* no notification, as MUI */
             break;
         }
     }

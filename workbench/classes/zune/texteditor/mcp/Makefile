@@ -2,7 +2,7 @@
 #
 # TextEditor.mcc - Textediting MUI Custom Class
 # Copyright (C) 1997-2000 Allan Odgaard
-# Copyright (C) 2005-2014 TextEditor.mcc Open Source Team
+# Copyright (C) 2005-2021 TextEditor.mcc Open Source Team
 #
 # This library is free software; you can redistribute it and/or
 # modify it under the terms of the GNU Lesser General Public
@@ -31,7 +31,7 @@
 # # to explicitly compile for AmigaOS3
 # > make OS=os3
 #
-# # to compile for AmigaOS4 but with debugging
+# # to compile for AmigaOS4 but without debugging
 # > make OS=os4 DEBUG=
 #
 
@@ -255,11 +255,10 @@ ifeq ($(OS), os3)
 
   # Compiler/Linker flags
   CPU     = -m68020-60 -msoft-float
-  CFLAGS  += -noixemul -DNO_INLINE_STDARG -D__amigaos3__
-  LDFLAGS += -noixemul
+  CFLAGS  += -mcrt=clib2 -DNO_INLINE_STDARG -D__amigaos3__
+  LDFLAGS += -mcrt=clib2
   LDLIBS  += -ldebug -lmui
 
-  # additional object files required
   # additional object files required
   COBJS += vastubs.o \
            extrasrc/GetHead.o \
@@ -285,6 +284,9 @@ ifeq ($(OS), mos)
   CFLAGS  += -noixemul
   LDFLAGS += -noixemul
   LDLIBS  += -ldebug
+
+  COBJS += extrasrc/GetHead.o \
+           extrasrc/GetSucc.o
 
 else
 ifeq ($(OS), aros-i386)
@@ -396,10 +398,6 @@ $(OBJDIR)/mccclass_68k.o: ../include/mccclass_68k.c
 	@echo "  CC $<"
 	@$(CC) $(CFLAGS) $< -o $@
 
-$(LOCALE)/%.catalog: $(LOCALE)/%.ct $(LOCALE)/TextEditor_mcp.cd
-	@echo "  MK $@"
-	@$(FC) $(LOCALE)/TextEditor_mcp.cd $< CATALOG $@
-
 # for linking the target
 $(TARGET): $(M68KSTUBS) $(MCPOBJS)
 	@echo "  LD $@.debug"
@@ -417,13 +415,13 @@ $(TESTTARGET): $(TESTOBJS)
 locale.h: locale.c
 locale.c: $(LOCALE)/TextEditor_mcp.pot C_h.sd C_c.sd
 	@echo "  MK $@"
-	@$(FC) $(LOCALE)/TextEditor_mcp.pot locale.h=C_h.sd locale.c=C_c.sd
+	@$(FC) $(LOCALE)/TextEditor_mcp.pot locale.h=C_h.sd locale.c=C_c.sd CODESET ISO-8859-1
 
 ## CATALOG GENERATION #################
 
 $(LOCALE)/%.catalog: $(LOCALE)/%.po
 	@echo "  MK $@"
-	@$(FC) POFILE $< CATALOG $@
+	@$(FC) REVISION $(shell git rev-list --all --count $<) POFILE $< CATALOG $@
 
 .IGNORE: $(CATALOGS)
 

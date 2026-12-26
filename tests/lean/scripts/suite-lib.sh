@@ -36,6 +36,11 @@ host_install() { # DRIVE
     # classes that come with MUI 3.8 itself (Busy, Listtree): on Zune its own build of them
     # ("make plugins", Libs/MUI next to the library), as Zune's installer puts them; MUI 3.8's
     # own Listtree.mcc reset the machine under Zune (2026-11-05)
+    # OWNMCC=1: every class OpenMUI bundles from its own build (NList, TextEditor, BetterString,
+    # TheBar...), as on a machine where only OpenMUI installed them; not Toolbar (CLASSES)
+    if [ "$TARGET" = zune ] && [ -n "${OWNMCC:-}" ] && [ "${dst#Toolbar}" = "$dst" ] && [ -f "$own/$dst" ]; then
+      cp "$own/$dst" "$cdir/$dst"; z=$((z+1)); continue
+    fi
     if [ "$TARGET" = zune ] && [ "${src#mui38usr/}" != "$src" ]; then
       if [ -f "$own/$dst" ]; then cp "$own/$dst" "$cdir/$dst"; z=$((z+1)); continue; fi
       case "$dst" in *.mcp) continue ;; esac

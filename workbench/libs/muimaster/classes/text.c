@@ -683,14 +683,6 @@ IPTR Text__OM_GET(struct IClass *cl, Object *obj, struct opGet *msg)
     case MUIA_Text_PreParse:
         STORE = (IPTR)(data->preparse ? data->preparse : (CONST_STRPTR)"");
         return TRUE;
-
-    case MUIA_Version:
-        STORE = ZUNE68_BUILTIN_VERSION;
-        return TRUE;
-
-    case MUIA_Revision:
-        STORE = ZUNE68_BUILTIN_REVISION;
-        return TRUE;
     }
     return DoSuperMethodA(cl, obj, (Msg) msg);
 #undef STORE

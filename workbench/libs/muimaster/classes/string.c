@@ -56,12 +56,12 @@ extern struct Library *MUIMasterBase;
 #define TI_LAST MUIA_Textinputscroll_HorizBar
 #define IS_TI(tag) ((ULONG)((tag) - TI_FIRST) <= (ULONG)(TI_LAST - TI_FIRST))
 /* The Textinput attributes the module takes at OM_NEW/OM_SET, a bit each
- * from TI_FIRST (Multiline, WordWrap, IsNumeric, MinVal, MaxVal, Changed,
+ * from TI_FIRST (Multiline, AutoExpand, LeftOffset, WordWrap, IsNumeric, MinVal, MaxVal, Changed,
  * CursorPos, Editable, MarkStart, MarkEnd, NoInput, SetMin, SetMax, SetVMax,
- * Styles, SetVMin, Font, ResetMarkOnCursor); the others have no function
+ * Styles, SetVMin, TopLine, Font, ResetMarkOnCursor); the others have no function
  * and do not load it (Popplaceholder.mcc gives every String
  * MUIA_Textinput_DefaultPopup) */
-static const ULONG ti_in_module[2] = { 0x493C0001, 0x021009F6 };
+static const ULONG ti_in_module[2] = { 0x493C0029, 0x021809F6 };
 #define TI_IN_MODULE(tag) (ti_in_module[((tag) - TI_FIRST) >> 5] \
     & (1UL << (((tag) - TI_FIRST) & 31)))
 
@@ -524,9 +524,10 @@ static __attribute__((noinline)) BOOL string_placeholder(
     return TRUE;
 }
 
-/* The attributes OM_NEW and OM_SET take alike: a field or a flag */
+/* The attributes OM_NEW and OM_SET take alike: a field or a flag (attr as
+ * ti_alias() gives it: a Textinput name is not in the table) */
 static __attribute__((noinline)) void string_set_plain(
-    struct MUI_StringData *data, struct TagItem *tag)
+    struct MUI_StringData *data, ULONG attr, IPTR value)
 {
     static const struct { ULONG attr; ULONG what; } plain[] =
     {
@@ -544,19 +545,19 @@ static __attribute__((noinline)) void string_set_plain(
     };
     unsigned i;
 
-    for (i = 0; plain[i].attr != tag->ti_Tag; i++)
+    for (i = 0; plain[i].attr != attr; i++)
         if (i == sizeof(plain) / sizeof(plain[0]) - 1)
         {
             /* BetterString's focus objects */
             if (string_ext(data))
-                (&data->ext->KeyUpFocus)[tag->ti_Tag
-                    == MUIA_String_KeyDownFocus] = (Object *)tag->ti_Data;
+                (&data->ext->KeyUpFocus)[attr
+                    == MUIA_String_KeyDownFocus] = (Object *)value;
             return;
         }
     if ((LONG)plain[i].what < 0)
-        *(IPTR *)((UBYTE *)data + (UWORD)plain[i].what) = tag->ti_Data;
+        *(IPTR *)((UBYTE *)data + (UWORD)plain[i].what) = value;
     else
-        _handle_bool_tag(data->msd_Flags, tag->ti_Data, plain[i].what);
+        _handle_bool_tag(data->msd_Flags, value, plain[i].what);
 }
 
 /**************************************************************************
@@ -567,6 +568,7 @@ IPTR String__OM_NEW(struct IClass *cl, Object *obj, struct opSet *msg)
     struct MUI_StringData *data;
     struct TagItem *tags, *tag;
     CONST_STRPTR str = NULL;
+    BOOL mui38 = zune_task_identity() < ZUNE_ID_MUI4;
     char integerbuf[22];
     BOOL fixed = GetTagData(MUIA_Textinput_Font, MUIV_Textinput_Font_Normal,
         msg->ops_AttrList) == MUIV_Textinput_Font_Fixed;
@@ -577,14 +579,16 @@ IPTR String__OM_NEW(struct IClass *cl, Object *obj, struct opSet *msg)
      * (window.c, ContextMenuUnderPointerCheck), as on MUI 3.8 */
     obj = (Object *) DoSuperNewTags(cl, obj, NULL,
         MUIA_PointerType, MUIV_PointerType_Text,
-        MUIA_ContextMenu, zune_task_identity() < ZUNE_ID_MUI4 ? 2 : 1,
+        MUIA_ContextMenu, mui38 ? 2 : 1,
         fixed ? MUIA_Font : TAG_IGNORE, MUIV_Font_Fixed,
         TAG_MORE, (IPTR) msg->ops_AttrList);
     if (!obj)
         return FALSE;
 
     data = INST_DATA(cl, obj);
-    data->BufferSize = 80;
+    /* MUI 3.8 answers and holds 127, MUI 5 80 (its autodoc's too), with the
+     * terminator */
+    data->BufferSize = mui38 ? 127 : 80;
     data->Columns = -1;
     if (fixed)
         data->msd_Flags = MSDF_FIXEDFONT;
@@ -602,8 +606,10 @@ IPTR String__OM_NEW(struct IClass *cl, Object *obj, struct opSet *msg)
                 t = MUIA_String_BufferPos;
             else if ((t = ti_alias(t)) == tag->ti_Tag)
             {
+                /* (without ZUNE_STRING_NEW Multiline and NoInput did
+                 * nothing: they can be given only now) */
                 if (TI_IN_MODULE(t))
-                    String_Mui45(obj, data, t, tag, NULL);
+                    String_Mui45(obj, data, t, tag, ZUNE_STRING_NEW);
                 continue;
             }
         }
@@ -623,7 +629,7 @@ IPTR String__OM_NEW(struct IClass *cl, Object *obj, struct opSet *msg)
         case MUIA_String_StayActive:
         case MUIA_String_KeyUpFocus:   /* BetterString */
         case MUIA_String_KeyDownFocus:
-            string_set_plain(data, tag);
+            string_set_plain(data, t, tag->ti_Data);
             break;
 
         case MUIA_String_Placeholder:
@@ -696,7 +702,9 @@ IPTR String__OM_NEW(struct IClass *cl, Object *obj, struct opSet *msg)
     data->ehn.ehn_Events = IDCMP_MOUSEBUTTONS;
     data->ehn.ehn_Flags = MUI_EHF_GUIMODE;
     data->ehn.ehn_Object = obj;
-    data->ehn.ehn_Class = cl;
+    /* a Multiline String's keys go through its subclass (Textinput.mcc's
+     * word wrap and scrollers), as the original Textinput's do */
+    data->ehn.ehn_Class = MULTILINE(data) ? NULL : cl;
 
     CurrentTime(&data->OldClick_Sec, &data->OldClick_Micro);
 
@@ -816,7 +824,7 @@ IPTR String__OM_SET(struct IClass *cl, Object *obj, struct opSet *msg)
         case MUIA_String_StayActive:
         case MUIA_String_KeyUpFocus:   /* BetterString */
         case MUIA_String_KeyDownFocus:
-            string_set_plain(data, tag);
+            string_set_plain(data, t, tag->ti_Data);
             break;
 
         case MUIA_String_Secret:
@@ -850,7 +858,7 @@ IPTR String__OM_SET(struct IClass *cl, Object *obj, struct opSet *msg)
              * Backspace move NumChars - BufferPos bytes */
             data->BufferPos = MIN((ULONG)tag->ti_Data, data->NumChars);
             data->msd_Flags &= ~(MSDF_MARKING | MSDF_TIMARK);
-            data->msd_RedrawReason = MOVE_CURSOR;
+            data->msd_RedrawReason = NEW_CONTENTS;
             MUI_Redraw(obj, MADF_DRAWUPDATE);
             break;
 
@@ -858,7 +866,7 @@ IPTR String__OM_SET(struct IClass *cl, Object *obj, struct opSet *msg)
             /* Scrolling the view must not move the editing cursor. Drawing
              * may bring it back into view when the gadget is active. */
             data->DispPos = MIN((ULONG)tag->ti_Data, data->NumChars);
-            data->msd_RedrawReason = MOVE_CURSOR;
+            data->msd_RedrawReason = NEW_CONTENTS;
             MUI_Redraw(obj, MADF_DRAWUPDATE);
             break;
 
@@ -1054,6 +1062,17 @@ static __attribute__((noinline)) void string_pens_setup(Object *obj,
         data->pens[i] = psi.p_pen;
         if (psi.p_is_allocated)
             data->pens_obtained |= 1 << i;
+    }
+    /* The cursor's default, the mark pen, is the background's grey on a
+     * screen of four colours: no cursor to see. The marked text's colours
+     * then, white on blue there, as MUI 3.8's cursor is. */
+    if (data->pens[SP_CURSOR] == _pens(obj)[MPEN_BACKGROUND])
+    {
+        if (data->pens_obtained & (1 << SP_CURSOR))
+            ReleasePen(muiRenderInfo(obj)->mri_Colormap,
+                data->pens[SP_CURSOR]);
+        data->pens_obtained &= ~(1 << SP_CURSOR);
+        data->pens[SP_CURSOR] = data->pens[SP_MARKBG];
     }
 }
 
@@ -1309,8 +1328,11 @@ IPTR String__MUIM_Draw(struct IClass *cl, Object *obj,
     textpen = data->pens[ACTIVE(data) ? SP_ACTIVE : SP_INACTIVE];
 
     /* the contents may have been changed in the buffer (an edit hook, a
-     * program through the gadget) */
-    data->NumChars = strlen(data->Buffer);
+     * program through the gadget); not by a key in a Multiline String,
+     * whose text may be long */
+    if (!MULTILINE(data) || data->msd_EditHook
+        || !STRING_KEY_REASON(data->msd_RedrawReason))
+        data->NumChars = strlen(data->Buffer);
     if (data->BufferPos > data->NumChars)
         data->BufferPos = data->NumChars;
 
@@ -1387,8 +1409,8 @@ IPTR String__MUIM_Draw(struct IClass *cl, Object *obj,
             else
                 text_left = textleft_save
                     + TextLength(rp, dispstr, cursoroffset);
-            SetABPenDrMd(rp, data->pens[SP_ACTIVE], data->pens[SP_CURSOR],
-                JAM2);
+            SetABPenDrMd(rp, STRING_CURSORTEXT(data),
+                data->pens[SP_CURSOR], JAM2);
             Move(rp, text_left, text_top);
             Text(rp, ((data->BufferPos < data->NumChars)
                     ? dispstr + cursoroffset : (STRPTR) " "), 1);
@@ -1557,9 +1579,9 @@ static __attribute__((noinline)) ULONG String_Edit(struct IClass *cl,
         }
         else
         {
-            /* ASCII 32-126 is printable in every locale; the locale says
-             * for the rest */
-            if (arg >= 0x7f)
+            /* ASCII 32-126 and Latin-1's 160-255 are printable in every
+             * locale; the locale says for the rest */
+            if (arg >= 0x7f && arg < 0xa0)
             {
                 struct Locale *locale = OpenLocale(NULL);
                 BOOL printable = IsPrint(locale, arg);
@@ -1666,7 +1688,8 @@ static __attribute__((noinline)) ULONG String_Edit(struct IClass *cl,
 
     if (edited)
     {
-        if (data->msd_RedrawReason != DO_ADDCHAR || op != SE_CHAR)
+        if (data->msd_RedrawReason != (op == SE_CHAR ? DO_ADDCHAR
+                : DO_BACKSPACE))
             data->msd_RedrawReason = NEW_CONTENTS;
         data->msd_Flags |= MSDF_CHANGED;
         return TIP_EDITED | TIP_UPDATE;
@@ -2307,6 +2330,11 @@ static IPTR String_GoActive(struct IClass *cl, Object *obj, Msg msg)
         data->msd_Flags &= ~MSDF_MULTICLICK;
     }
     string_activity(obj, data, active);
+    /* The new background has drawn the String (Draw clears the reason),
+     * but not where both states have the same one, as by default: the
+     * cursor then came with the first key, and stayed after the String */
+    if (data->msd_RedrawReason != NO_REASON)
+        MUI_Redraw(obj, MADF_DRAWUPDATE);
     return 0;
 }
 

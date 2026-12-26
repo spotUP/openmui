@@ -303,16 +303,21 @@ static __attribute__((noinline)) struct ZuneOpener *opener_of(
     return NULL;
 }
 
-/* A free record, or that of an ended task at the address of this one */
+/* A free record: that of an ended task at the address of this one, a new
+ * one, or the first with no opens left */
 static struct ZuneOpener *free_opener(struct MUIMasterBase_intern *base,
     struct Task *task)
 {
-    struct ZuneOpener *o;
+    struct ZuneOpener *o, *spare = NULL;
 
     for (o = base->IdOpeners; o < base->IdOpeners + ZUNE_ID_OPENERS; o++)
+    {
         if (!o->task || o->task == task)
             return o;
-    return NULL;
+        if (!o->count && !spare)
+            spare = o;
+    }
+    return spare;
 }
 
 /* A task's new record with its first open counted (none when all 32 are
@@ -385,7 +390,7 @@ static __attribute__((noinline)) UBYTE opener_identity(
     struct ZuneOpener *o;
     UBYTE id;
 
-    if ((o = opener_of(base, me)))
+    if ((o = opener_of(base, me)) && (o->count || o->nested))
     {
         /* a class module's LibOpen opening this library on the program's
          * task (mccinit.c does, in every MCC) while this library loads
@@ -426,8 +431,12 @@ void zune_identity_close(struct Library *lib)
 
     if (lib != MUIMasterBase && lib->lib_OpenCnt)
         lib->lib_OpenCnt--;
-    if ((o = opener_of(base, FindTask(NULL))) && !o->nested && !--o->count)
-        o->task = NULL;
+    /* The record stays with no opens left: exec expunges an unused class
+     * library, whose close comes here, on whatever task ran short of
+     * memory, and that program is still who it was. free_opener() gives
+     * the record to another. */
+    if ((o = opener_of(base, FindTask(NULL))) && !o->nested && o->count)
+        o->count--;
 }
 
 /* Around this library's own OpenLibrary, CloseLibrary or RemLibrary of a
@@ -468,6 +477,18 @@ void zune_module_remove(register struct Library *lib __asm("a1"))
     zune_identity_nest(1);
     RemLibrary(lib);
     zune_identity_nest(-1);
+}
+
+/* The base the calling program was given (its version and revision are
+ * what a built-in object answers): the shared one if there is no copy */
+struct Library *zune_identity_library(void)
+{
+    UBYTE id = zune_task_identity();
+    struct Library *c = NULL;
+
+    if (id < ZUNE_ID_MUI5)
+        c = MUIMB(MUIMasterBase)->IdCopy[id - 1];
+    return c ? c : MUIMasterBase;
 }
 
 /* The identity of the calling task: its record, else what the settings

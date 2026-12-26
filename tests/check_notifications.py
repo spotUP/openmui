@@ -5,7 +5,6 @@ OS allocation and dispatch are modelled. Callback scripts call the real C
 methods on the emulated stack; freed blocks are poisoned and checked.
 """
 import struct
-import os
 import sys
 from pathlib import Path
 from check_class_lifetime import Harness, EXEC, INTUITION
@@ -26,6 +25,7 @@ class NotifyHarness(Harness):
         self.dead = False
         self.mem.w32(self.symbols['_UtilityBase'], UTILITY)
         self.mem.w16(CLASS + 32, 0)
+        self.mem.w32(OBJECT - 4, CLASS)  # OCLASS: Notify frees the object
         self.trap(UTILITY - 48, self.next_tag)
         self.trap(EXEC - 258, self.rem_head)
         # notification nodes and lists are sized blocks freed with their
@@ -64,6 +64,10 @@ class NotifyHarness(Harness):
             super().free_vec()
 
     def mem_release(self, address, size):
+        # The object itself: rootclass's part, which Notify frees
+        if address == OBJECT - 12:
+            self.super_method()
+            return
         assert self.allocations.get(address) == size, \
             ('pool free size', hex(address), size, self.allocations.get(address))
         self.freed[address] = bytes([0xa5]) * size
@@ -142,33 +146,28 @@ class NotifyHarness(Harness):
 
 
 def check(path):
-    # Built-in versions describe Zune68's implementation series, not the
-    # library release number or a claimed proprietary MUI feature level.
-    builtin_version = (21, 227) if os.environ.get('ZUNE68_TEST_MUI5') == '1' else (1, 1)
     VERSION, REVISION = 0x80422301, 0x80427eaa
-    for name in ['Text', 'Rectangle', 'Window']:
-        h = NotifyHarness(path)
-        storage = h.words(0)
-        for attr, value in zip([VERSION, REVISION], builtin_version):
-            assert h.call(name + '__OM_GET', CLASS, OBJECT,
-                          h.words(0x104, attr, storage))
-            assert h.mem.r32(storage) == value
-        h.finish()
-    # Groups and families leave the answer to Notify.
-    for name in ['Family', 'Group']:
+    # Every class leaves the answer to Notify.
+    for name in ['Family', 'Group', 'Text', 'Rectangle', 'Window']:
         for attr in [VERSION, REVISION]:
             h = NotifyHarness(path)
             h.call(name + '__OM_GET', CLASS, OBJECT, h.words(0x104, attr, h.words(0)))
             assert h.dead, name
             h.machine.cleanup()
     # Notify reports the nearest external class library, as MUI does, and
-    # the built-in series for built-in classes. OCLASS is at object - 4,
+    # the version of the MUI the program gets (identity.c's base) for
+    # built-in classes. OCLASS is at object - 4,
     # IClass h_Data at 16 and cl_Super at 24.
-    for library, expected in [(None, builtin_version), ('external', (20, 131)),
+    for library, expected in [(None, (19, 35)), ('external', (20, 131)),
                               ('subclass', (20, 131))]:
         h = NotifyHarness(path)
         builtin = h.words(*[0] * 8)
         h.mem.w32(builtin + 16, h.mem.r32(h.symbols['_MUIMasterBase']))
+        base = h.words(*[0] * 9)
+        h.mem.w16(base + 20, 19)
+        h.mem.w16(base + 22, 35)
+        h.trap(h.symbols['_zune_identity_library'],
+               lambda base=base: h.cpu.w_reg(0, base))
         cls = h.words(*[0] * 8)
         h.mem.w32(cls + 24, builtin)
         if library:

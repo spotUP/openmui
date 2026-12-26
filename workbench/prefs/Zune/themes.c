@@ -145,7 +145,7 @@ static struct theme *theme_read(CONST_STRPTR sub, CONST_STRPTR name)
      * up to 16 more: the custom frames of its picture frames, and one
      * more per record: its MUI 4 modifiers as an item (theme_mods) */
     end = muic + muiclen;
-    for (p = muic; muic && p + 8 <= end && p + 8 + (LONG)be32(p + 4) <= end;
+    for (p = muic; muic && p + 8 <= end && be32(p + 4) <= (ULONG)(end - p - 8);
         p += 8 + be32(p + 4))
         count++;
     if (count && (t = AllocVec(sizeof(*t) + (2 * count + 16)
@@ -161,7 +161,7 @@ static struct theme *theme_read(CONST_STRPTR sub, CONST_STRPTR name)
         char spec[8], path[256];
 
         t->count = 0;
-        for (p = muic; p + 8 <= end && p + 8 + (LONG)be32(p + 4) <= end;
+        for (p = muic; p + 8 <= end && be32(p + 4) <= (ULONG)(end - p - 8);
             p += 8 + be32(p + 4))
         {
             ULONG id = be32(p);

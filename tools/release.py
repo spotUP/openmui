@@ -12,7 +12,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / 'tools'))
-from components import CLASS_FILES, EXAMPLES, EXTRAS_FILES, LANGUAGES, UPMCC_FILES, catalog_paths
+from components import CLASS_FILES, EXAMPLES, EXTRAS_FILES, LANGUAGES, UPMCC_LIBS, catalog_paths
 
 LIBRARIES = ('muimaster.library',)
 
@@ -62,12 +62,6 @@ def archive_name(date, stage):
     return f'{prefix}-{date}-amigaos3-m68k.lha'
 
 
-def extras_archive_name(name):
-    """OpenMUI Extras' archive beside OpenMUI's: OpenMUI-Extras-1.1b3-DATE-..."""
-    prefix, rest = name.split('-', 1)
-    return f'{prefix}-Extras-{rest}'
-
-
 def identity(build_dir):
     """The library's version, date and edition, used for release naming."""
     return library_version(build_dir / 'muimaster.library')
@@ -99,8 +93,8 @@ def component_files(build_dir):
 
 
 def extras_files(build_dir):
-    """OpenMUI Extras' files (components.py), as staged in build/Extras and
-    laid out as in its package"""
+    """The optional parts (components.py: UP-MCC, the Up Rough themes), as
+    staged in build/Extras and laid out as in the package's Extras drawer"""
     extras = build_dir / 'Extras'
     files = list(EXTRAS_FILES)
     for directory in ['SDK', 'Docs']:
@@ -113,7 +107,7 @@ def extras_files(build_dir):
         if not (extras / name).is_file():
             raise ValueError(f'{extras}: missing {name}')
     for name in files:
-        if '/Libs/' in name:
+        if name.startswith(UPMCC_LIBS):
             component_version(extras / name)
     return files
 
@@ -145,33 +139,14 @@ def preflight_lines(files):
     for name in files:
         lines.append('(if (<> (exists (tackon #package "' + name + '")) 1)\n'
                      '    (abort "The package is incomplete. Extract the complete archive again."))')
-        if name == 'Prefs/OpenMUI' or name.startswith(('Libs/MUI/', 'Libs/OpenMUI/')) or '/Libs/MUI/' in name:
+        if name == 'Prefs/OpenMUI' or name.startswith(('Libs/MUI/', 'Libs/OpenMUI/',
+                                                       *('Extras/' + libs for libs in UPMCC_LIBS))):
             lines.append(f'(if (= (getversion (tackon #package "{name}")) 0)\n'
                          f'    (abort "Cannot read the bundled version of {name}."))')
     return lines
 
 
-SHARED = re.compile(r'; ==== shared with Install-Extras: begin[^\n]*(?:\n;[^\n]*)*?====\n'
-                    r'(.*?); ==== shared with Install-Extras: end ====', re.S)
-
-
-def extras_install_script(files, edition=None):
-    """dist/Install-Extras with dist/Install's shared parts (its procedures
-    and its look at LIBS: and MUI, between the "shared with Install-Extras"
-    markers) and the package check filled in."""
-    shared = SHARED.findall((ROOT / 'dist/Install').read_text(encoding='latin1'))
-    if len(shared) != 2:
-        raise ValueError('dist/Install: expected two parts shared with Install-Extras')
-    script = (ROOT / 'dist/Install-Extras').read_text(encoding='latin1')
-    for marker, text in (('; COMPONENT_SHARED', shared[0]), ('; COMPONENT_DETECT', shared[1]),
-                         ('; COMPONENT_PREFLIGHT', '\n'.join(preflight_lines(files)))):
-        if script.count(marker) != 1:
-            raise ValueError(f'dist/Install-Extras: expected one {marker}')
-        script = script.replace(marker, text.rstrip('\n'))
-    return script.replace('[EDITION]', edition or release_version())
-
-
-def install_script(files, class_files=(), edition=None):
+def install_script(files, class_files=(), edition=None, extras=()):
     """dist/Install with the package check and the catalog lines filled in.
 
     The libraries, LIBS:OpenMUI and the MUI classes are installed by the
@@ -184,7 +159,9 @@ def install_script(files, class_files=(), edition=None):
     files = [package_path(name) for name in files]
     files += ['Libs/OpenMUI/' + name for name in class_files
               if 'Libs/OpenMUI/' + name not in files]
-    preflight = preflight_lines(files)
+    # the options' files (UP-MCC, the themes) in the package's Extras drawer
+    preflight = preflight_lines(files + ['Extras/' + name for name in extras
+                                         if name.startswith((*UPMCC_LIBS, 'Fonts/', 'Themes/'))])
     lines = []
     directories = set()
     for name in files:
@@ -295,6 +272,7 @@ def release(build_dir, output_dir, lha, full=True, strip='m68k-amigaos-strip'):
         if not (build_dir / name).is_file():
             raise ValueError(f'{build_dir}: missing {name}')
     files = component_files(build_dir) if full else []
+    extras = extras_files(build_dir) if full else []
     if full and not (build_dir / "compatcheck").is_file():
         raise ValueError(f"{build_dir}: missing compatcheck")
     archiver = shutil.which(lha)
@@ -338,15 +316,26 @@ def release(build_dir, output_dir, lha, full=True, strip='m68k-amigaos-strip'):
             (package / 'Tests/compatcheck').chmod(0o755)
         shutil.copyfile(ROOT / 'LICENSE', package / 'LICENSE')
         (package / 'OpenMUI.readme').write_text(readme, encoding='ascii')
-        for name in ('ReadMe.info', 'Install.info'):
-            shutil.copyfile(ROOT / 'dist' / name, package / name)
+        shutil.copyfile(ROOT / 'dist/ReadMe.info', package / 'ReadMe.info')
+        (package / 'Install.info').write_bytes(make_icon(
+            ROOT / 'dist/Install.info', WBPROJECT, default_tool='installer',
+            tool_types=('MINUSER=Average', 'LANGUAGE=english', 'APPNAME=OpenMUI',
+                        'LOGFILE=RAM:Install-OpenMUI.log'), stack=10000))
         for name in ('ReadMe', 'Compatibility'):
             (package / name).write_text(substitute(
                 (ROOT / 'dist' / name).read_text(encoding='ascii'),
                 version, date, line), encoding='ascii')
         (package / 'Install').write_bytes(
             install_script(files, class_files, line[len('OpenMUI '):]
-                           if line.startswith('OpenMUI ') else None).encode('latin1'))
+                           if line.startswith('OpenMUI ') else None, extras).encode('latin1'))
+        # the options UP-MCC and the Up Rough themes (and UP-MCC's documents
+        # and headers, to read or copy), shipped as Spot released them
+        for name in extras:
+            target = package / 'Extras' / name
+            target.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(build_dir / 'Extras' / name, target)
+            if name.startswith(UPMCC_LIBS):
+                target.chmod(0o755)
         for name in files:
             target = package / package_path(name)
             target.parent.mkdir(parents=True, exist_ok=True)
@@ -360,8 +349,26 @@ def release(build_dir, output_dir, lha, full=True, strip='m68k-amigaos-strip'):
         for name in drawers:
             shutil.copyfile(ROOT / 'dist' / (name + '.info'),
                             package / (name + '.info'))
+        if extras:
+            for name in ('Docs', 'SDK'):
+                shutil.copyfile(ROOT / 'dist' / (name + '.info'),
+                                package / 'Extras' / (name + '.info'))
+            for libs in UPMCC_LIBS:
+                shutil.copyfile(ROOT / 'dist/Libs.info',
+                                package / 'Extras' / (libs.rstrip('/') + '.info'))
+            for name in ('Extras', 'Extras/68000', 'Extras/68020', 'Extras/Fonts', 'Extras/Themes'):
+                (package / (name + '.info')).write_bytes(make_icon(
+                    ROOT / 'dist/OpenMUI.info', WBDRAWER,
+                    (NO_ICON_POSITION, NO_ICON_POSITION)))
         if stripper:
+            # UP-MCC's files stay as released (not stripped)
+            moved = None
+            if extras:
+                moved = stage / 'Extras.keep'
+                (package / 'Extras').rename(moved)
             strip_binaries(package, stripper)
+            if moved:
+                moved.rename(package / 'Extras')
         if full:
             # Ship corresponding sources, including the native build adapters.
             source = stage / 'Source'
@@ -374,9 +381,13 @@ def release(build_dir, output_dir, lha, full=True, strip='m68k-amigaos-strip'):
             shutil.copytree(ROOT / 'tests', source / 'tests', ignore=ignore)
             shutil.copytree(ROOT / 'dist', source / 'dist', ignore=ignore)
             shutil.copytree(ROOT / '.github', source / '.github')
-            for name in ['GNUmakefile', 'LICENSE', 'LICENSE.Author', 'LICENSE.GPL',
+            # docs: the build reads docs/*.md (components.docs()); the charts stay out
+            shutil.copytree(ROOT / 'docs', source / 'docs',
+                            ignore=shutil.ignore_patterns('*.png', '__pycache__'))
+            for name in ['GNUmakefile', 'VERSION', 'README.md', 'CHANGELOG.md',
+                         'LICENSE', 'LICENSE.Author', 'LICENSE.GPL',
                          'LICENSE.LGPL', 'LEGAL', 'ACKNOWLEDGEMENTS',
-                         '.gitmodules', 'OpenMUI.readme', 'OpenMUI-Extras.readme']:
+                         '.gitmodules', 'OpenMUI.readme']:
                 shutil.copyfile(ROOT / name, source / name)
             if (ROOT / 'BUILD.md').exists():
                 shutil.copyfile(ROOT / 'BUILD.md', source / 'BUILD.md')
@@ -389,63 +400,10 @@ def release(build_dir, output_dir, lha, full=True, strip='m68k-amigaos-strip'):
         subprocess.run([archiver, 't', str(temporary_archive)], check=True)
         temporary_readme = stage / archive.with_suffix('.readme').name
         temporary_readme.write_text(readme, encoding='ascii')
-        extras = None
-        if full:
-            extras = release_extras(build_dir, stage, output_dir / extras_archive_name(archive.name),
-                                    archiver, stripper, version, date, line)
         temporary_archive.replace(archive)
         temporary_readme.replace(archive.with_suffix('.readme'))
-        if extras:
-            for path in extras:
-                path.replace(output_dir / path.name)
     print(f'Release: {archive}')
-    if extras:
-        print(f'Release: {output_dir / extras[0].name}')
     return archive
-
-
-def release_extras(build_dir, stage, archive, archiver, stripper, version, date, line):
-    """OpenMUI Extras (components.py): UP-MCC and the themes in an archive of
-    their own with their own installer, dist/Install-Extras. Assembled in
-    stage; returns the archive and its readme there."""
-    files = extras_files(build_dir)
-    root = stage / 'extras'
-    package = root / 'OpenMUI-Extras'
-    for name in files:
-        target = package / name
-        target.parent.mkdir(parents=True, exist_ok=True)
-        shutil.copyfile(build_dir / 'Extras' / name, target)
-        if '/Libs/' in name:
-            target.chmod(0o755)
-    # the switch removes an installation by its record (Remove in the
-    # installer); UP-MCC's own files are shipped as Spot released them
-    (package / 'Tools').mkdir()
-    shutil.copyfile(build_dir / 'Tools/OpenMUISwitch', package / 'Tools/OpenMUISwitch')
-    (package / 'Tools/OpenMUISwitch').chmod(0o755)
-    if stripper:
-        subprocess.run([stripper, '--strip-all', str(package / 'Tools/OpenMUISwitch')], check=True)
-    edition = line[len('OpenMUI '):] if line.startswith('OpenMUI ') else None
-    (package / 'Install').write_bytes(extras_install_script(files, edition).encode('latin1'))
-    (package / 'Install.info').write_bytes(make_icon(
-        ROOT / 'dist/Install.info', WBPROJECT, default_tool='Installer',
-        tool_types=('MINUSER=Average', 'LANGUAGE=english', 'APPNAME=OpenMUI-Extras',
-                    'LOGFILE=RAM:Install-OpenMUI-Extras.log')))
-    (package / 'ReadMe').write_text(substitute(
-        (ROOT / 'dist/Extras-ReadMe').read_text(encoding='ascii'), version, date, line),
-        encoding='ascii')
-    shutil.copyfile(ROOT / 'dist/ReadMe.info', package / 'ReadMe.info')
-    for name in ('Libs', 'Docs', 'SDK'):
-        shutil.copyfile(ROOT / 'dist' / (name + '.info'), package / (name + '.info'))
-    shutil.copyfile(ROOT / 'dist/OpenMUI.info', root / 'OpenMUI-Extras.info')
-    readme = substitute((ROOT / 'OpenMUI-Extras.readme').read_text(encoding='ascii'),
-                        version, date, line)
-    temporary_archive = root / archive.name
-    subprocess.run([archiver, 'ao5', str(temporary_archive),
-                    'OpenMUI-Extras', 'OpenMUI-Extras.info'], cwd=root, check=True)
-    subprocess.run([archiver, 't', str(temporary_archive)], check=True)
-    temporary_readme = root / archive.with_suffix('.readme').name
-    temporary_readme.write_text(readme, encoding='ascii')
-    return temporary_archive, temporary_readme
 
 
 def main():

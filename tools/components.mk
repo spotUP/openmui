@@ -46,7 +46,7 @@ check-components: prefs plugins catalogs sdk examples
 # muiscreen.library and PSI, its public screen inspector (SYS:Prefs/PSI)
 tools: $(BUILD)/Tools/OpenMUISwitch $(BUILD)/Prefs/PSI muiscreen
 .PHONY: muiscreen
-muiscreen:
+muiscreen: sdk
 	$(MAKE) -C $(ROOT)/workbench/libs/muiscreen BUILD=$(COMPONENT_BUILD)
 $(BUILD)/Prefs/PSI: $(ROOT)/workbench/prefs/PSI/psi.c $(GENERATED)
 	@mkdir -p $(@D)

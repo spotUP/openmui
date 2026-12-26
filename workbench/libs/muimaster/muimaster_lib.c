@@ -108,6 +108,9 @@ BPTR LibClose(struct MUIMasterBase_intern *base __asm("a6"))
      * flush, closes this library on this task: not the program's close:
      * identity.c's record nesting around the release) */
     zune_identity_release();
+    /* nobody has the library open: nobody is inside the picture module */
+    if (!base->library.lib_OpenCnt && base->PicturesKept)
+        dt_free_kept();
     /* Not while external classes are being closed: one of them closing
      * this library ends inside that release, whose caller goes on */
     if (!base->library.lib_OpenCnt &&

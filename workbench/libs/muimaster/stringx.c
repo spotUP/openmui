@@ -296,6 +296,8 @@ static IPTR string_insert(Object *obj, struct MUI_StringData *data,
             data->BufferPos = old_bufferpos;
         MUI_Redraw(obj, MADF_DRAWUPDATE);
     }
+    else
+        data->BufferPos = old_bufferpos;
     return 0;
 }
 

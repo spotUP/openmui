@@ -210,6 +210,8 @@ struct MUIP_Application_UpdateMenus
     (MUIB_MUI|0x004235cb)   /* MUI: V4  isg struct DiskObject * */
 #define MUIA_Application_DoubleStart \
     (MUIB_MUI|0x00423bc6)   /* MUI: V4  ..g BOOL              */
+#define MUIA_Application_IconifyTitle \
+    (MUIB_MUI|0x00422cb8)   /* MUI: V18 isg STRPTR            */
 #define MUIA_Application_DropObject \
     (MUIB_MUI|0x00421266)   /* MUI: V5  is. Object *          */
 #define MUIA_Application_ForceQuit \

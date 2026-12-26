@@ -2,7 +2,7 @@
 
  TextEditor.mcc - Textediting MUI Custom Class
  Copyright (C) 1997-2000 Allan Odgaard
- Copyright (C) 2005-2014 TextEditor.mcc Open Source Team
+ Copyright (C) 2005-2021 TextEditor.mcc Open Source Team
 
  This library is free software; you can redistribute it and/or
  modify it under the terms of the GNU Lesser General Public
@@ -21,6 +21,7 @@
 ***************************************************************************/
 
 #include <string.h>
+#include <stdlib.h>
 
 #include <exec/memory.h>
 #include <libraries/mui.h>
@@ -38,14 +39,17 @@
 #include "Debug.h"
 
 /// GetFont()
-static struct TextFont *GetFont(UNUSED struct InstData *data, void *obj, long attr)
+static struct TextFont *GetFont(Object *obj, long attr, const char *def)
 {
   struct TextFont *font = NULL;
   char *setting;
 
   ENTER();
 
-  if(DoMethod(obj, MUIM_GetConfigItem, attr, &setting) && setting != NULL)
+  if(DoMethod(obj, MUIM_GetConfigItem, attr, &setting) == FALSE)
+    setting = (char *)def;
+
+  if(setting != NULL && setting[0] != '\0')
   {
     char *fontname;
     int fontnameLen;
@@ -83,21 +87,103 @@ static struct TextFont *GetFont(UNUSED struct InstData *data, void *obj, long at
 
 ///
 /// SetCol()
-static void SetCol(struct InstData *data, void *obj, long item, ULONG *storage, long bit)
+static LONG SetCol(Object *obj, long item, const void *def)
 {
   struct MUI_PenSpec *spec;
+  LONG pen;
 
   ENTER();
 
   if(DoMethod(obj, MUIM_GetConfigItem, item, &spec))
+    pen = MUI_ObtainPen(muiRenderInfo(obj), spec, 0L);
+  else
+    pen = MUI_ObtainPen(muiRenderInfo(obj), (struct MUI_PenSpec *)def, 0L);
+
+  RETURN(pen);
+  return pen;
+}
+
+///
+/// StringToRGB()
+void StringToRGB(const char *str, ULONG *rgb)
+{
+  size_t len;
+
+  ENTER();
+
+  len = strlen(str);
+  if(len == 0)
   {
-    *storage = MUI_ObtainPen(muiRenderInfo(obj), spec, 0L);
-    data->allocatedpens |= 1<<bit;
+    *rgb = 0xff000000;
+  }
+  else if(len == 6)
+  {
+    // "rrggbb"
+    *rgb = 0xff000000 | strtoul(str, NULL, 16);
   }
   else
-    W(DBF_STARTUP, "couldn't get config item: 0x%08lx", item);
+  {
+    // "rrrrrrrr,gggggggg,bbbbbbbb"
+    ULONG tmp;
 
-  LEAVE();
+    *rgb = 0xff000000;
+    tmp = strtoul(&str[ 0], NULL, 16);
+    *rgb |= ((tmp >> 24) & 0xff) << 16;
+    tmp = strtoul(&str[ 9], NULL, 16);
+    *rgb |= ((tmp >> 24) & 0xff) << 8;
+    tmp = strtoul(&str[18], NULL, 16);
+    *rgb |= ((tmp >> 24) & 0xff) << 0;
+  }
+}
+
+///
+/// GetPenAndRGB()
+LONG GetPenAndRGB(struct InstData *data, LONG item, CONST_APTR def, ULONG *rgb)
+{
+  struct MUI_PenSpec *spec;
+  LONG pen;
+  BOOL haveRGB;
+
+  ENTER();
+
+  if(DoMethod(data->object, MUIM_GetConfigItem, item, &spec) == FALSE)
+    spec = (struct MUI_PenSpec *)def;
+
+  #if !defined(__AROS__)
+  if(spec != NULL &&
+     spec->buf[0] == 'r')
+  {
+    StringToRGB(&spec->buf[1], rgb);
+    haveRGB = TRUE;
+  }
+  #else
+  if(spec != NULL &&
+     spec->ps_buf[0] == 'r')
+  {
+    StringToRGB(&spec->ps_buf[1], rgb);
+    haveRGB = TRUE;
+  }
+  #endif
+  else
+  {
+    haveRGB = FALSE;
+  }
+
+  if(data->rgbMode == FALSE || isFlagClear(data->flags, FLG_Truecolor) || haveRGB == FALSE)
+    pen = MUI_ObtainPen(muiRenderInfo(data->object), spec, 0);
+  else
+    pen = -1;
+
+  if(haveRGB == FALSE && pen != -1)
+  {
+    ULONG rgb3[3];
+
+    GetRGB32(_screen(data->object)->ViewPort.ColorMap, MUIPEN(pen), 1, rgb3);
+    *rgb = 0xff000000 | ((rgb3[0] >> 24) & 0xff) << 16 | ((rgb3[1] >> 24) & 0xff) << 8 | ((rgb3[2] >> 24) & 0xff) << 0;
+  }
+
+  RETURN(pen);
+  return pen;
 }
 
 ///
@@ -106,36 +192,26 @@ void InitConfig(struct IClass *cl, Object *obj)
 {
   struct InstData *data = INST_DATA(cl, obj);
   IPTR setting = 0;
+  LONG value;
   BOOL loadDefaultKeys = FALSE;
   LONG oldTabSize = data->TabSize;
 
   ENTER();
 
-  data->allocatedpens = 0;
-  data->textcolor         = _pens(obj)[MPEN_TEXT];
-  data->backgroundcolor   = _pens(obj)[MPEN_BACKGROUND];
-  data->highlightcolor    = _pens(obj)[MPEN_SHINE];
-  data->cursorcolor       = _pens(obj)[MPEN_SHINE];
-  data->cursortextcolor   = _pens(obj)[MPEN_TEXT];
-  data->markedcolor       = _pens(obj)[MPEN_FILL];
-  data->separatorshine    = _pens(obj)[MPEN_HALFSHINE];
-  data->separatorshadow   = _pens(obj)[MPEN_HALFSHADOW];
-  data->inactivecolor     = _pens(obj)[MPEN_HALFSHADOW];
+  data->textColor         = GetPenAndRGB(data, MUICFG_TextEditor_TextColor, CFG_TextEditor_TextColor_Def, &data->textRGB);
+  data->highlightColor    = GetPenAndRGB(data, MUICFG_TextEditor_HighlightColor, CFG_TextEditor_HighlightColor_Def, &data->highlightRGB);
 
-  SetCol(data, obj, MUICFG_TextEditor_TextColor, &data->textcolor, 0);
-  SetCol(data, obj, MUICFG_TextEditor_CursorColor, &data->cursorcolor, 1);
-  SetCol(data, obj, MUICFG_TextEditor_CursorTextColor, &data->cursortextcolor, 2);
-  SetCol(data, obj, MUICFG_TextEditor_HighlightColor, &data->highlightcolor, 3);
-  SetCol(data, obj, MUICFG_TextEditor_MarkedColor, &data->markedcolor, 4);
-  SetCol(data, obj, MUICFG_TextEditor_SeparatorShine, &data->separatorshine, 5);
-  SetCol(data, obj, MUICFG_TextEditor_SeparatorShadow, &data->separatorshadow, 6);
-  SetCol(data, obj, MUICFG_TextEditor_InactiveColor, &data->inactivecolor, 7);
+  data->cursorcolor       = SetCol(obj, MUICFG_TextEditor_CursorColor,     CFG_TextEditor_CursorColor_Def);
+  data->markedcolor       = SetCol(obj, MUICFG_TextEditor_MarkedColor,     CFG_TextEditor_MarkedColor_Def);
+  data->separatorshine    = SetCol(obj, MUICFG_TextEditor_SeparatorShine,  CFG_TextEditor_SeparatorShine_Def);
+  data->separatorshadow   = SetCol(obj, MUICFG_TextEditor_SeparatorShadow, CFG_TextEditor_SeparatorShadow_Def);
+  data->inactivecolor     = SetCol(obj, MUICFG_TextEditor_InactiveColor,   CFG_TextEditor_InactiveColor_Def);
 
   if(isFlagClear(data->flags, FLG_OwnBackground))
   {
     IPTR background = MUII_BACKGROUND;
 
-    data->backgroundcolor = 0;
+    data->backgroundcolor = -1;
 
     if(DoMethod(obj, MUIM_GetConfigItem, MUICFG_TextEditor_Background, &setting) && setting != 0)
     {
@@ -146,12 +222,15 @@ void InitConfig(struct IClass *cl, Object *obj)
         struct MUI_PenSpec *spec = (struct MUI_PenSpec *)(bg_setting+2);
 
         data->backgroundcolor = MUI_ObtainPen(muiRenderInfo(obj), spec, 0L);
-        data->allocatedpens |= 1<<8;
       }
 
       background = (IPTR)setting;
     }
     set(obj, MUIA_Background, background);
+  }
+  else
+  {
+    data->backgroundcolor   = SetCol(obj, MUICFG_TextEditor_Background, CFG_TextEditor_Background_Def);
   }
 
   if(DoMethod(obj, MUIM_GetConfigItem, MUICFG_TextEditor_TabSize, &setting))
@@ -168,80 +247,98 @@ void InitConfig(struct IClass *cl, Object *obj)
   else
   {
     // assume the default value for both
-    data->TabSize = 4;
-    data->GlobalTabSize = 4;
+    data->TabSize = CFG_TextEditor_TabSize_Def;
+    data->GlobalTabSize = CFG_TextEditor_TabSize_Def;
   }
 
   if(DoMethod(obj, MUIM_GetConfigItem, MUICFG_TextEditor_CursorWidth, &setting))
     data->CursorWidth = MINMAX(1, *(long *)setting, 6);
   else
-    data->CursorWidth = 6;
+    data->CursorWidth = CFG_TextEditor_CursorWidth_Def;
 
-  data->normalfont = GetFont(data, obj, MUICFG_TextEditor_NormalFont);
-  data->fixedfont = GetFont(data, obj, MUICFG_TextEditor_FixedFont);
-  data->font = (data->use_fixedfont == TRUE) ? data->fixedfont : data->normalfont;
-
-  if(DoMethod(obj, MUIM_GetConfigItem, MUICFG_TextEditor_BlockQual, &setting))
+  if(isFlagSet(data->flags, FLG_OwnFont))
   {
-    switch(*(LONG *)setting)
-    {
-      default:
-      case 0:
-        data->blockqual = IEQUALIFIER_LSHIFT | IEQUALIFIER_RSHIFT;
-        break;
-      case 1:
-        data->blockqual = IEQUALIFIER_CONTROL;
-        break;
-      case 2:
-        data->blockqual = IEQUALIFIER_LALT | IEQUALIFIER_RALT;
-        break;
-      case 3:
-        data->blockqual = 0;
-        break;
-    }
+    set(obj, MUIA_Font, data->ownfont);
   }
   else
-    data->blockqual = IEQUALIFIER_LSHIFT | IEQUALIFIER_RSHIFT;
-
-  data->BlinkSpeed = FALSE;
-  if(DoMethod(obj, MUIM_GetConfigItem, MUICFG_TextEditor_BlinkSpeed, &setting))
   {
-    if(*(LONG *)setting != 0)
+    data->normalfont = GetFont(obj, MUICFG_TextEditor_NormalFont, CFG_TextEditor_NormalFont_Def);
+    data->fixedfont = GetFont(obj, MUICFG_TextEditor_FixedFont, CFG_TextEditor_FixedFont_Def);
+
+    if(data->fixedfont != NULL && isFlagSet(data->fixedfont->tf_Flags, FPF_PROPORTIONAL))
     {
-      data->blinkhandler.ihn_Object    = obj;
-      data->blinkhandler.ihn_Millis    = MINMAX(1, *(LONG *)setting, 20)*25;
-      data->blinkhandler.ihn_Method    = MUIM_TextEditor_ToggleCursor;
-      data->blinkhandler.ihn_Flags     = MUIIHNF_TIMER;
-      data->BlinkSpeed = 1;
+      // somehow the user managed to choose a proportional font as fixed font,
+      // reject this one and fall back to MUI's internal fixed font if required
+      CloseFont(data->fixedfont);
+      data->fixedfont = NULL;
     }
+
+    if(data->use_fixedfont == TRUE && data->fixedfont == NULL)
+      set(obj, MUIA_Font, MUIV_Font_Fixed);
+    else if(data->normalfont == NULL)
+      set(obj, MUIA_Font, MUIV_Font_Normal);
+  }
+
+  if(DoMethod(obj, MUIM_GetConfigItem, MUICFG_TextEditor_BlockQual, &setting))
+    value = *(LONG *)setting;
+  else
+    value = CFG_TextEditor_BlockQual_Def;
+  switch(value)
+  {
+    default:
+    case 0:
+      data->blockqual = IEQUALIFIER_LSHIFT | IEQUALIFIER_RSHIFT;
+      break;
+    case 1:
+      data->blockqual = IEQUALIFIER_CONTROL;
+      break;
+    case 2:
+      data->blockqual = IEQUALIFIER_LALT | IEQUALIFIER_RALT;
+      break;
+    case 3:
+      data->blockqual = 0;
+      break;
+  }
+
+  data->BlinkSpeed = 0;
+  if(DoMethod(obj, MUIM_GetConfigItem, MUICFG_TextEditor_BlinkSpeed, &setting))
+    value = *(LONG *)setting;
+  else
+    value = CFG_TextEditor_BlinkSpeed_Def;
+  if(value != 0)
+  {
+    data->blinkhandler.ihn_Object    = obj;
+    data->blinkhandler.ihn_Millis    = MINMAX(1, value, 20) * 25;
+    data->blinkhandler.ihn_Method    = MUIM_TextEditor_ToggleCursor;
+    data->blinkhandler.ihn_Flags     = MUIIHNF_TIMER;
+    data->BlinkSpeed = 1;
   }
 
   if(isFlagClear(data->flags, FLG_OwnFrame))
   {
     if(MUIMasterBase->lib_Version >= 20)
-      set(obj, MUIA_Frame, DoMethod(obj, MUIM_GetConfigItem, MUICFG_TextEditor_Frame, &setting) ? (STRPTR)setting : (STRPTR)"302200");
+      set(obj, MUIA_Frame, DoMethod(obj, MUIM_GetConfigItem, MUICFG_TextEditor_Frame, &setting) ? (STRPTR)setting : (STRPTR)CFG_TextEditor_Frame_Def);
     else
       set(obj, MUIA_Frame, MUIV_Frame_String);
   }
 
-  data->TypeAndSpell = FALSE;
   if(DoMethod(obj, MUIM_GetConfigItem, MUICFG_TextEditor_TypeNSpell, &setting))
-  {
-    if(*(long *)setting)
-      data->TypeAndSpell = TRUE;
-    set(obj, MUIA_TextEditor_TypeAndSpell, data->TypeAndSpell);
-  }
+    data->TypeAndSpell = *(LONG *)setting;
+  else
+    data->TypeAndSpell = CFG_TextEditor_TypeNSpell_Def;
+  set(obj, MUIA_TextEditor_TypeAndSpell, data->TypeAndSpell);
 
   if(DoMethod(obj, MUIM_GetConfigItem, MUICFG_TextEditor_CheckWord, &setting))
-  {
-    if(*(long *)setting)
-      setFlag(data->flags, FLG_CheckWords);
-    else
-      clearFlag(data->flags, FLG_CheckWords);
-  }
+    value = *(LONG *)setting;
+  else
+    value = CFG_TextEditor_CheckWord_Def;
+  if(value)
+    setFlag(data->flags, FLG_CheckWords);
+  else
+    clearFlag(data->flags, FLG_CheckWords);
 
-  data->Flow = data->actualline->line.Flow;
-  data->Pen = GetColor(data->CPos_X, data->actualline);
+  data->Flow = isFlagSet(data->flags, FLG_GlobalFlow) ? data->GlobalFlow : data->actualline->line.Flow;
+  GetColor(data, data->CPos_X, data->actualline, &data->Pen);
 
   if(isFlagClear(data->flags, FLG_FirstInit))
   {
@@ -250,39 +347,37 @@ void InitConfig(struct IClass *cl, Object *obj)
     SetAttrs(obj,
       MUIA_FillArea, FALSE,
       MUIA_TextEditor_Flow, data->Flow,
-      MUIA_TextEditor_Pen, data->Pen,
+      MUIA_TextEditor_Pen, data->Pen.color,
       MUIA_TextEditor_AreaMarked, FALSE,
       MUIA_TextEditor_UndoAvailable, FALSE,
       MUIA_TextEditor_RedoAvailable, FALSE,
       MUIA_TextEditor_HasChanged, FALSE,
+      MUIA_TextEditor_ContentsChanged, FALSE,
+      MUIA_TextEditor_MetaDataChanged, FALSE,
       TAG_DONE);
     data->NoNotify = FALSE;
   }
 
   UpdateStyles(data);
 
+  if(data->slider != NULL)
   {
-    long lort = TRUE;
-
-    setting = (long)&lort;
-    DoMethod(obj, MUIM_GetConfigItem, MUICFG_TextEditor_Smooth, &setting);
-    if(data->slider != NULL)
-      set(data->slider, MUIA_Prop_DoSmooth, *(long *)setting);
+    if(DoMethod(obj, MUIM_GetConfigItem, MUICFG_TextEditor_Smooth, &setting))
+      value = *(LONG *)setting != 0;
+    else
+      value = CFG_TextEditor_Smooth_Def;
+    set(data->slider, MUIA_Prop_DoSmooth, value);
   }
 
-  data->selectPointer = TRUE;
   if(DoMethod(obj, MUIM_GetConfigItem, MUICFG_TextEditor_SelectPointer, &setting))
-  {
-    if(*(long *)setting == 0)
-      data->selectPointer = FALSE;
-  }
+    data->selectPointer = *(LONG *)setting != 0;
+  else
+    data->selectPointer = CFG_TextEditor_SelectPointer_Def;
 
-  data->inactiveCursor = TRUE;
   if(DoMethod(obj, MUIM_GetConfigItem, MUICFG_TextEditor_InactiveCursor, &setting))
-  {
-    if(*(long *)setting == 0)
-      data->inactiveCursor = FALSE;
-  }
+    data->inactiveCursor =  *(LONG *)setting != 0;
+  else
+    data->inactiveCursor = CFG_TextEditor_InactiveCursor_Def;
 
   {
     ULONG undoSteps;
@@ -290,8 +385,6 @@ void InitConfig(struct IClass *cl, Object *obj)
     // get the saved undo size only if it was not yet set by the application
     if(data->userUndoBufferSize == FALSE)
     {
-      undoSteps = 500;
-
       if(DoMethod(obj, MUIM_GetConfigItem, MUICFG_TextEditor_UndoSize, &setting))
       {
         undoSteps = *(long *)setting;
@@ -300,6 +393,8 @@ void InitConfig(struct IClass *cl, Object *obj)
         if(undoSteps != 0)
           undoSteps = MAX(undoSteps, 20);
       }
+      else
+        undoSteps = CFG_TextEditor_UndoSize_Def;
     }
     else
       undoSteps = data->maxUndoSteps;
@@ -307,20 +402,40 @@ void InitConfig(struct IClass *cl, Object *obj)
     ResizeUndoBuffer(data, undoSteps);
   }
 
-  data->LookupSpawn = FALSE;
-  data->LookupCmd[0] = '\0';
+  data->LookupSpawn = CFG_TextEditor_LookupExeType_Def;
+  strlcpy(data->LookupCmd, CFG_TextEditor_LookupCommand_Def, sizeof(data->LookupCmd));
+  // we still handle the obsolete combined setting of exe type and command
   if(DoMethod(obj, MUIM_GetConfigItem, MUICFG_TextEditor_LookupCmd, &setting))
   {
     data->LookupSpawn = (BOOL)*(ULONG *)setting;
     strlcpy(data->LookupCmd, (char *)setting+4, sizeof(data->LookupCmd));
   }
+  // but we prefer the new separated settings
+  if(DoMethod(obj, MUIM_GetConfigItem, MUICFG_TextEditor_LookupExeType, &setting))
+  {
+    data->LookupSpawn = (BOOL)*(ULONG *)setting;
+  }
+  if(DoMethod(obj, MUIM_GetConfigItem, MUICFG_TextEditor_LookupCommand, &setting))
+  {
+    strlcpy(data->LookupCmd, (char *)setting, sizeof(data->LookupCmd));
+  }
 
-  data->SuggestSpawn = TRUE;
-  strlcpy(data->SuggestCmd, "\"Open('f', 'T:Matches', 'W');WriteLn('f', '%s');Close('f')\"", sizeof(data->SuggestCmd));
+  data->SuggestSpawn = CFG_TextEditor_SuggestExeType_Def;
+  strlcpy(data->SuggestCmd, CFG_TextEditor_SuggestCommand_Def, sizeof(data->SuggestCmd));
+  // we still handle the obsolete combined setting of exe type and command
   if(DoMethod(obj, MUIM_GetConfigItem, MUICFG_TextEditor_SuggestCmd, &setting))
   {
     data->SuggestSpawn = (BOOL)*(ULONG *)setting;
     strlcpy(data->SuggestCmd, (char *)setting+4, sizeof(data->SuggestCmd));
+  }
+  // but we prefer the new separated settings
+  if(DoMethod(obj, MUIM_GetConfigItem, MUICFG_TextEditor_SuggestExeType, &setting))
+  {
+    data->SuggestSpawn = (BOOL)*(ULONG *)setting;
+  }
+  if(DoMethod(obj, MUIM_GetConfigItem, MUICFG_TextEditor_SuggestCommand, &setting))
+  {
+    strlcpy(data->SuggestCmd, (char *)setting, sizeof(data->SuggestCmd));
   }
 
   if(DoMethod(obj, MUIM_GetConfigItem, MUICFG_TextEditor_ConfigVersion, &setting))
@@ -410,29 +525,60 @@ void FreeConfig(struct IClass *cl, Object *obj)
   if(data->RawkeyBindings != NULL)
     FreeVecPooled(data->mypool, data->RawkeyBindings);
 
-  if(data->allocatedpens & (1<<0))
-    MUI_ReleasePen(muiRenderInfo(obj), data->textcolor);
-  if(data->allocatedpens & (1<<1))
+  if(data->textColor != -1)
+  {
+    MUI_ReleasePen(muiRenderInfo(obj), data->textColor);
+    data->textColor = -1;
+  }
+  if(data->highlightColor != -1)
+  {
+    MUI_ReleasePen(muiRenderInfo(obj), data->highlightColor);
+    data->highlightColor = -1;
+  }
+  if(data->cursorcolor != -1)
+  {
     MUI_ReleasePen(muiRenderInfo(obj), data->cursorcolor);
-  if(data->allocatedpens & (1<<2))
-    MUI_ReleasePen(muiRenderInfo(obj), data->cursortextcolor);
-  if(data->allocatedpens & (1<<3))
-    MUI_ReleasePen(muiRenderInfo(obj), data->highlightcolor);
-  if(data->allocatedpens & (1<<4))
+    data->cursorcolor = -1;
+  }
+  if(data->markedcolor != -1)
+  {
     MUI_ReleasePen(muiRenderInfo(obj), data->markedcolor);
-  if(data->allocatedpens & (1<<5))
+    data->markedcolor = -1;
+  }
+  if(data->separatorshine != -1)
+  {
     MUI_ReleasePen(muiRenderInfo(obj), data->separatorshine);
-  if(data->allocatedpens & (1<<6))
+    data->separatorshine = -1;
+  }
+  if(data->separatorshadow != -1)
+  {
     MUI_ReleasePen(muiRenderInfo(obj), data->separatorshadow);
-  if(data->allocatedpens & (1<<7))
+    data->separatorshadow = -1;
+  }
+  if(data->inactivecolor != -1)
+  {
     MUI_ReleasePen(muiRenderInfo(obj), data->inactivecolor);
-  if(data->allocatedpens & (1<<8))
+    data->inactivecolor = -1;
+  }
+  if(data->backgroundcolor != -1)
+  {
     MUI_ReleasePen(muiRenderInfo(obj), data->backgroundcolor);
+    data->backgroundcolor = -1;
+  }
 
   if(data->normalfont != NULL)
+  {
     CloseFont(data->normalfont);
+    data->normalfont = NULL;
+  }
   if(data->fixedfont != NULL)
+  {
     CloseFont(data->fixedfont);
+    data->fixedfont = NULL;
+  }
+
+  // forget the previously used font
+  data->font = NULL;
 
   if(data->BlinkSpeed == 2)
   {

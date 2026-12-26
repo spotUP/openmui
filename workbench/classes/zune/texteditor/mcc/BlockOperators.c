@@ -2,7 +2,7 @@
 
  TextEditor.mcc - Textediting MUI Custom Class
  Copyright (C) 1997-2000 Allan Odgaard
- Copyright (C) 2005-2014 TextEditor.mcc Open Source Team
+ Copyright (C) 2005-2021 TextEditor.mcc Open Source Team
 
  This library is free software; you can redistribute it and/or
  modify it under the terms of the GNU Lesser General Public
@@ -190,15 +190,16 @@ STRPTR GetBlock(struct InstData *data, struct marking *block)
       if(startline->line.Colors != NULL && startline->line.Colors[0].column != EOC)
       {
         struct Grow colorGrow;
-        UWORD lastcolor = GetColor(startx, startline);
+        struct TEColor lastcolor;
         struct LineColor *oldcolors = startline->line.Colors;
 
         D(DBF_BLOCK, "export colors");
 
         InitGrow(&colorGrow, data->mypool, sizeof(struct LineColor));
+        GetColor(data, startx, startline, &lastcolor);
 
         // apply the active color
-        if(lastcolor != 0)
+        if(IsDefaultColor(data, &lastcolor) == FALSE)
         {
           struct LineColor newColor;
 
@@ -215,7 +216,7 @@ STRPTR GetBlock(struct InstData *data, struct marking *block)
         while(oldcolors->column != EOC)
         {
           // apply real color changes only
-          if(oldcolors->color != lastcolor)
+          if(IsSameColor(&oldcolors->color, &lastcolor) == FALSE)
           {
             struct LineColor newColor;
 
@@ -230,12 +231,12 @@ STRPTR GetBlock(struct InstData *data, struct marking *block)
         }
 
         // unapply the last active color
-        if(lastcolor != 0)
+        if(IsDefaultColor(data, &lastcolor) == FALSE)
         {
           struct LineColor newColor;
 
           newColor.column = strlen(startline->line.Contents)-startx+1;
-          newColor.color = 0;
+          SetDefaultColor(data, &newColor.color);
           AddToGrow(&colorGrow, &newColor);
         }
 
@@ -245,7 +246,7 @@ STRPTR GetBlock(struct InstData *data, struct marking *block)
           struct LineColor terminator;
 
           terminator.column = EOC;
-          terminator.color = 0;
+          SetDefaultColor(data, &terminator.color);
           AddToGrow(&colorGrow, &terminator);
         }
 
@@ -356,18 +357,19 @@ STRPTR GetBlock(struct InstData *data, struct marking *block)
       if(stopline->line.Colors != NULL && stopline->line.Colors[0].column != EOC)
       {
         struct Grow colorGrow;
-        UWORD lastcolor = 0;
+        struct TEColor lastcolor;
         struct LineColor *oldcolors = stopline->line.Colors;
 
         D(DBF_BLOCK, "export colors");
 
         InitGrow(&colorGrow, data->mypool, sizeof(struct LineColor));
+        SetDefaultColor(data, &lastcolor);
 
         // copy all colors until the end of the block
         while(oldcolors->column <= stopx)
         {
           // apply real color changes only
-          if(oldcolors->color != lastcolor)
+          if(IsSameColor(&oldcolors->color, &lastcolor) == FALSE)
           {
             AddToGrow(&colorGrow, oldcolors);
             // remember this color change
@@ -377,12 +379,12 @@ STRPTR GetBlock(struct InstData *data, struct marking *block)
         }
 
         // unapply the last active color
-        if(lastcolor != 0)
+        if(IsDefaultColor(data, &lastcolor) == FALSE)
         {
           struct LineColor newColor;
 
           newColor.column = stopx + 1;
-          newColor.color = 0;
+          SetDefaultColor(data, &newColor.color);
           AddToGrow(&colorGrow, &newColor);
         }
 
@@ -392,7 +394,7 @@ STRPTR GetBlock(struct InstData *data, struct marking *block)
           struct LineColor terminator;
 
           terminator.column = EOC;
-          terminator.color = 0;
+          SetDefaultColor(data, &terminator.color);
           AddToGrow(&colorGrow, &terminator);
         }
 
@@ -527,13 +529,14 @@ STRPTR GetBlock(struct InstData *data, struct marking *block)
       if(startline->line.Colors != NULL && startline->line.Colors[0].column != EOC)
       {
         struct Grow colorGrow;
-        UWORD lastcolor = GetColor(startx, startline);
+        struct TEColor lastcolor;
         struct LineColor *oldcolors = startline->line.Colors;
 
         InitGrow(&colorGrow, data->mypool, sizeof(struct LineColor));
+        GetColor(data, startx, startline, &lastcolor);
 
         // apply the active color
-        if(lastcolor != 0)
+        if(IsDefaultColor(data, &lastcolor) == FALSE)
         {
           struct LineColor newColor;
 
@@ -550,7 +553,7 @@ STRPTR GetBlock(struct InstData *data, struct marking *block)
         while(oldcolors->column <= stopx)
         {
           // apply real color changes only
-          if(oldcolors->color != lastcolor)
+          if(IsSameColor(&oldcolors->color, &lastcolor) == FALSE)
           {
             struct LineColor newColor;
 
@@ -565,12 +568,12 @@ STRPTR GetBlock(struct InstData *data, struct marking *block)
         }
 
         // unapply the last active color
-        if(lastcolor != 0)
+        if(IsDefaultColor(data, &lastcolor) == FALSE)
         {
           struct LineColor newColor;
 
           newColor.column = stopx - startx + 1;
-          newColor.color = 0;
+          SetDefaultColor(data, &newColor.color);
           AddToGrow(&colorGrow, &newColor);
         }
 
@@ -580,7 +583,7 @@ STRPTR GetBlock(struct InstData *data, struct marking *block)
           struct LineColor terminator;
 
           terminator.column = EOC;
-          terminator.color = 0;
+          SetDefaultColor(data, &terminator.color);
           AddToGrow(&colorGrow, &terminator);
         }
 
@@ -751,7 +754,7 @@ LONG CutBlock2(struct InstData *data, ULONG flags, struct marking *newblock)
     if(isFlagSet(flags, CUTF_CLIPBOARD))
     {
       // write the block to the clipboard
-      if((clipSession = ClientStartSession(IFFF_WRITE)) != (IPTR)NULL)
+      if((clipSession = ClientStartSession(data, IFFF_WRITE)) != (IPTR)NULL)
       {
         ClientWriteChars(clipSession, startline, startx, startline->line.Length-startx);
       }
@@ -821,7 +824,7 @@ LONG CutBlock2(struct InstData *data, ULONG flags, struct marking *newblock)
   {
     if(isFlagSet(flags, CUTF_CLIPBOARD))
     {
-      if((clipSession = ClientStartSession(IFFF_WRITE)) != (IPTR)NULL)
+      if((clipSession = ClientStartSession(data, IFFF_WRITE)) != (IPTR)NULL)
       {
         ClientWriteChars(clipSession, startline, startx, stopx-startx);
         ClientEndSession(clipSession);
@@ -871,6 +874,8 @@ end:
 // adjust the block structure accordingly
 void CheckBlock(struct InstData *data, struct line_node *line)
 {
+  ENTER();
+
   // we make sure the line is not referenced by other
   // structures as well such as the global blockinfo structure.
   if(data->blockinfo.startline == line)
@@ -891,6 +896,7 @@ void CheckBlock(struct InstData *data, struct line_node *line)
     }
   }
 
+  LEAVE();
 }
 
 ///

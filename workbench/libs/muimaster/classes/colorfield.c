@@ -350,7 +350,7 @@ IPTR Colorfield__OM_SET(struct IClass *cl, Object *obj,
             SetRGB32(&_screen(obj)->ViewPort, data->pen, data->rgb[0],
                 data->rgb[1], data->rgb[2]);
 
-            if (GetBitMapAttr(_rp(obj)->BitMap, BMA_DEPTH) > 8)
+            if (GetBitMapAttr(_screen(obj)->RastPort.BitMap, BMA_DEPTH) > 8)
             {
                 MUI_Redraw(obj, MADF_DRAWUPDATE);
             }

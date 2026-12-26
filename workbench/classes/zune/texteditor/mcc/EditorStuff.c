@@ -2,7 +2,7 @@
 
  TextEditor.mcc - Textediting MUI Custom Class
  Copyright (C) 1997-2000 Allan Odgaard
- Copyright (C) 2005-2014 TextEditor.mcc Open Source Team
+ Copyright (C) 2005-2021 TextEditor.mcc Open Source Team
 
  This library is free software; you can redistribute it and/or
  modify it under the terms of the GNU Lesser General Public
@@ -192,7 +192,7 @@ BOOL PasteClip(struct InstData *data, LONG x, struct line_node *actline)
 
   ENTER();
 
-  if((clipSession = ClientStartSession(IFFF_READ)) != (IPTR)NULL)
+  if((clipSession = ClientStartSession(data, IFFF_READ)) != (IPTR)NULL)
   {
     LONG error;
     BOOL newline = TRUE;
@@ -477,6 +477,7 @@ BOOL MergeLines(struct InstData *data, struct line_node *line)
   BOOL highlight = line->line.Highlight;
   UWORD flow = line->line.Flow;
   UWORD separator = line->line.Separator;
+  BOOL metaDataChanged = data->MetaDataChanged;
 
   ENTER();
 
@@ -486,6 +487,8 @@ BOOL MergeLines(struct InstData *data, struct line_node *line)
   next = GetNextLine(line);
 
   data->HasChanged = TRUE;
+  data->ContentsChanged = TRUE;
+  data->ChangeEvent = TRUE;
   if(line->line.Length == 1)
   {
     emptyline = TRUE;
@@ -527,10 +530,11 @@ BOOL MergeLines(struct InstData *data, struct line_node *line)
       struct Grow styleGrow;
       struct Grow colorGrow;
       UWORD style = 0;
-      UWORD end_color = 0;
+      struct TEColor end_color;
 
       InitGrow(&styleGrow, data->mypool, sizeof(struct LineStyle));
       InitGrow(&colorGrow, data->mypool, sizeof(struct LineColor));
+      SetDefaultColor(data, &end_color);
 
       if((line2Styles = next->line.Styles) != NULL)
       {
@@ -563,6 +567,7 @@ BOOL MergeLines(struct InstData *data, struct line_node *line)
           {
             D(DBF_STYLE, "prepending style 0x%04lx at column %ld", line1Styles->style, line1Styles->column);
             AddToGrow(&styleGrow, line1Styles);
+            metaDataChanged = TRUE;
             line1Styles++;
           }
         }
@@ -587,6 +592,7 @@ BOOL MergeLines(struct InstData *data, struct line_node *line)
             newStyle.column = line2Styles->column + line->line.Length - 1;
             newStyle.style = line2Styles->style;
             AddToGrow(&styleGrow, &newStyle);
+            metaDataChanged = TRUE;
 
             line2Styles++;
           }
@@ -610,29 +616,32 @@ BOOL MergeLines(struct InstData *data, struct line_node *line)
       {
         while(line1Colors->column != EOC && line1Colors->column < line->line.Length)
         {
-          D(DBF_STYLE, "applying color change from %ld to %ld in column %ld (1)", end_color, line1Colors->color, line1Colors->column);
+          D(DBF_STYLE, "applying color change from %ld/%ld to %ld/%ld in column %ld (1)", end_color.color, end_color.isRGB, line1Colors->color, line1Colors->color.isRGB, line1Colors->column);
           end_color = line1Colors->color;
           AddToGrow(&colorGrow, line1Colors);
+          metaDataChanged = TRUE;
           line1Colors++;
         }
 
         FreeVecPooled(data->mypool, line->line.Colors);
       }
 
-      if(end_color != 0 && (line2Colors == NULL || (line2Colors->column != 1 && line2Colors->column != EOC)))
+      if(IsDefaultColor(data, &end_color) == FALSE && (line2Colors == NULL || (line2Colors->column != 1 && line2Colors->column != EOC)))
       {
         struct LineColor newColor;
 
         D(DBF_STYLE, "resetting color in column %ld (1)", line->line.Length - 1);
-        end_color = 0;
         newColor.column = line->line.Length;
-        newColor.color = 0;
+        SetDefaultColor(data, &newColor.color);
         AddToGrow(&colorGrow, &newColor);
+        metaDataChanged = TRUE;
+
+        SetDefaultColor(data, &end_color);
       }
 
       if((line2Colors = next->line.Colors) != NULL)
       {
-        if(line2Colors->column == 1 && line2Colors->color == end_color)
+        if(line2Colors->column == 1 && IsSameColor(&line2Colors->color, &end_color) == TRUE)
         {
           D(DBF_STYLE, "skipping 1st color change of 2nd line");
           line2Colors++;
@@ -646,6 +655,7 @@ BOOL MergeLines(struct InstData *data, struct line_node *line)
           newColor.column = line2Colors->column + line->line.Length-1;
           newColor.color = line2Colors->color;
           AddToGrow(&colorGrow, &newColor);
+          metaDataChanged = TRUE;
 
           end_color = line2Colors->color;
           line2Colors++;
@@ -653,16 +663,16 @@ BOOL MergeLines(struct InstData *data, struct line_node *line)
 
         FreeVecPooled(data->mypool, next->line.Colors);
 
-        if(end_color != 0)
+        if(IsDefaultColor(data, &end_color) == FALSE)
         {
           struct LineColor newColor;
 
           D(DBF_STYLE, "resetting color in column %ld (2)", newbufferSize - next->line.Length - 1);
           newColor.column = newbufferSize - next->line.Length - 1;
-          newColor.color = 0;
+          SetDefaultColor(data, &newColor.color);
           AddToGrow(&colorGrow, &newColor);
 
-          end_color = 0;
+          end_color = newColor.color;
         }
       }
 
@@ -671,7 +681,7 @@ BOOL MergeLines(struct InstData *data, struct line_node *line)
         struct LineColor terminator;
 
         terminator.column = EOC;
-        terminator.color = 0;
+        SetDefaultColor(data, &terminator.color);
         AddToGrow(&colorGrow, &terminator);
       }
 
@@ -746,6 +756,8 @@ BOOL MergeLines(struct InstData *data, struct line_node *line)
       DumpText(data, data->visual_y, 0, data->maxlines, TRUE);
     }
 
+    data->MetaDataChanged = metaDataChanged;
+
     result = TRUE;
   }
 
@@ -782,8 +794,11 @@ BOOL SplitLine(struct InstData *data, LONG x, struct line_node *line, BOOL move_
     struct LineColor *colors = line->line.Colors;
     struct Grow newStyleGrow;
     struct Grow newColorGrow;
+    BOOL metaDataChanged = data->MetaDataChanged;
 
     data->HasChanged = TRUE;
+    data->ContentsChanged = TRUE;
+    data->ChangeEvent = TRUE;
     Init_LineNode(data, newline, &line->line.Contents[x]);
     newline->line.Highlight = line->line.Highlight;
     newline->line.Flow = line->line.Flow;
@@ -828,6 +843,7 @@ BOOL SplitLine(struct InstData *data, LONG x, struct line_node *line, BOOL move_
         newStyle.column = 1;
         newStyle.style = BOLD;
         AddToGrow(&newStyleGrow, &newStyle);
+        metaDataChanged = TRUE;
       }
       if(isFlagSet(style, ITALIC))
       {
@@ -837,6 +853,7 @@ BOOL SplitLine(struct InstData *data, LONG x, struct line_node *line, BOOL move_
         newStyle.column = 1;
         newStyle.style = ITALIC;
         AddToGrow(&newStyleGrow, &newStyle);
+        metaDataChanged = TRUE;
       }
       if(isFlagSet(style, UNDERLINE))
       {
@@ -846,6 +863,7 @@ BOOL SplitLine(struct InstData *data, LONG x, struct line_node *line, BOOL move_
         newStyle.column = 1;
         newStyle.style = UNDERLINE;
         AddToGrow(&newStyleGrow, &newStyle);
+        metaDataChanged = TRUE;
       }
 
       // add the remaining style changes to the new line
@@ -879,6 +897,7 @@ BOOL SplitLine(struct InstData *data, LONG x, struct line_node *line, BOOL move_
         newStyle.column = x+1;
         newStyle.style = ~BOLD;
         AddToGrow(&oldStyleGrow, &newStyle);
+        metaDataChanged = TRUE;
       }
       if(isFlagSet(style, ITALIC))
       {
@@ -888,6 +907,7 @@ BOOL SplitLine(struct InstData *data, LONG x, struct line_node *line, BOOL move_
         newStyle.column = x+1;
         newStyle.style = ~ITALIC;
         AddToGrow(&oldStyleGrow, &newStyle);
+        metaDataChanged = TRUE;
       }
       if(isFlagSet(style, UNDERLINE))
       {
@@ -897,6 +917,7 @@ BOOL SplitLine(struct InstData *data, LONG x, struct line_node *line, BOOL move_
         newStyle.column = x+1;
         newStyle.style = ~UNDERLINE;
         AddToGrow(&oldStyleGrow, &newStyle);
+        metaDataChanged = TRUE;
       }
 
       if(newStyleGrow.itemCount > 0)
@@ -929,9 +950,10 @@ BOOL SplitLine(struct InstData *data, LONG x, struct line_node *line, BOOL move_
     if(colors != NULL)
     {
       struct Grow oldColorGrow;
-      UWORD color = GetColor(x, line);
+      struct TEColor color;
 
       InitGrow(&oldColorGrow, data->mypool, sizeof(struct LineColor));
+      GetColor(data, x, line, &color);
 
       // ignore all color changes up to the given position
       while(colors->column <= x+1)
@@ -942,14 +964,15 @@ BOOL SplitLine(struct InstData *data, LONG x, struct line_node *line, BOOL move_
         colors++;
       }
 
-      if(color != 0 && colors->column-x != 1)
+      if(IsDefaultColor(data, &color) == FALSE && colors->column-x != 1)
       {
         struct LineColor newColor;
 
-        D(DBF_STYLE, "adding new color %ld", color);
+        D(DBF_STYLE, "adding new color %ld/%ld", color.color, color.isRGB);
         newColor.column = 1;
         newColor.color = color;
         AddToGrow(&newColorGrow, &newColor);
+        metaDataChanged = TRUE;
       }
 
       // add the remaining color changes to the new line
@@ -957,7 +980,7 @@ BOOL SplitLine(struct InstData *data, LONG x, struct line_node *line, BOOL move_
       {
         struct LineColor newColor;
 
-        D(DBF_STYLE, "copying color %ld from column %ld to column %ld", colors->color, colors->column, colors->column-x);
+        D(DBF_STYLE, "copying color %ld/%ld from column %ld to column %ld", colors->color.color, colors->color.isRGB, colors->column, colors->column-x);
         newColor.column = colors->column - x;
         newColor.color = colors->color;
         AddToGrow(&newColorGrow, &newColor);
@@ -970,7 +993,7 @@ BOOL SplitLine(struct InstData *data, LONG x, struct line_node *line, BOOL move_
         struct LineColor terminator;
 
         terminator.column = EOC;
-        terminator.color = 0;
+        SetDefaultColor(data, &terminator.color);
         AddToGrow(&newColorGrow, &terminator);
       }
 
@@ -982,7 +1005,7 @@ BOOL SplitLine(struct InstData *data, LONG x, struct line_node *line, BOOL move_
         struct LineColor terminator;
 
         terminator.column = EOC;
-        terminator.color = 0;
+        SetDefaultColor(data, &terminator.color);
         AddToGrow(&oldColorGrow, &terminator);
       }
 
@@ -1045,7 +1068,7 @@ BOOL SplitLine(struct InstData *data, LONG x, struct line_node *line, BOOL move_
           oldhook = InstallLayerHook(data->rport->Layer, LAYERS_NOBACKFILL);
           ScrollRasterBF(data->rport, 0, data->fontheight,
                     _mleft(data->object), data->ypos,
-                    _mright(data->object), (data->ypos + ((data->maxlines-1) * data->fontheight)) - 1);
+                    _mright(data->object), _mbottom(data->object));
           InstallLayerHook(data->rport->Layer, oldhook);
 
           PrintLine(data, 0, line, data->maxlines-1, FALSE);
@@ -1130,6 +1153,8 @@ BOOL SplitLine(struct InstData *data, LONG x, struct line_node *line, BOOL move_
 
       result = TRUE;
     }
+
+    data->MetaDataChanged = metaDataChanged;
   }
 
   RETURN(result);
@@ -1269,6 +1294,8 @@ static void UpdateChange(struct InstData *data, LONG x, struct line_node *line, 
     OptimizedPrint(data, skip, line, line_nr, width);
     ScrollIntoDisplay(data);
     data->HasChanged = TRUE;
+    data->ContentsChanged = TRUE;
+    data->ChangeEvent = TRUE;
   }
 
   LEAVE();
@@ -1468,11 +1495,13 @@ BOOL RemoveChars(struct InstData *data, LONG x, struct line_node *line, LONG len
   if(line->line.Colors != NULL && line->line.Colors[0].column != EOC)
   {
     struct Grow colorGrow;
-    UWORD start_color = GetColor(x-1, line);
-    UWORD end_color = GetColor(x+length, line);
+    struct TEColor start_color;
+    struct TEColor end_color;
     ULONG c = 0;
 
     InitGrow(&colorGrow, data->mypool, sizeof(struct LineColor));
+    GetColor(data, x-1, line, &start_color);
+    GetColor(data, x+length, line, &end_color);
 
     // skip all colors before the the starting column
     while(line->line.Colors[c].column <= x)
@@ -1483,7 +1512,7 @@ BOOL RemoveChars(struct InstData *data, LONG x, struct line_node *line, LONG len
 
     // if the colors differs between the start and the end of the range
     // then we must add color changes accordingly
-    if(start_color != end_color)
+    if(IsSameColor(&start_color, &end_color) == FALSE)
     {
       struct LineColor newColor;
 
@@ -1515,7 +1544,7 @@ BOOL RemoveChars(struct InstData *data, LONG x, struct line_node *line, LONG len
       struct LineColor terminator;
 
       terminator.column = EOC;
-      terminator.color = 0;
+      SetDefaultColor(data, &terminator.color);
       AddToGrow(&colorGrow, &terminator);
     }
 

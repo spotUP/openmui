@@ -40,6 +40,7 @@ class PrefsHarness:
         self.events, self.configs = [], {}
         self.next_config = 0x72000
         self.value = 10
+        self.saved = 1
         self.trap(self.symbols['_MUI_NewObject'], self.new_config)
         self.trap(self.symbols['_DoMethod'], self.method)
         self.trap(self.symbols['_snprintf'], self.format_path)
@@ -47,6 +48,10 @@ class PrefsHarness:
         # Cancel/Revert after a Test put back the ENV file (and BehaveAs)
         # as they were at the start, byte for byte: DOS, not modelled here
         self.trap(self.symbols['_restore_env'], self.restore_env)
+        # Save: the ENVARC file is written beside the old one and takes its
+        # place when it is as long as ENV's (DOS too)
+        self.trap(self.symbols['_file_size'], lambda: self.cpu.w_reg(0, 178))
+        self.trap(self.symbols['_save_envarc'], self.save_envarc)
         self.trap(MASTER - 36, self.dispose)
         self.trap(INTUITION - 648, self.set_attrs)
 
@@ -94,6 +99,12 @@ class PrefsHarness:
     def restore_env(self):
         # (the name is the program's appname, not set in this harness)
         self.events.append(('restore',))
+
+    def save_envarc(self):
+        assert self.arg(2) == 178, 'the size of the file in ENV:'
+        self.events.append(('save', 'ENVARC:OpenMUI/TESTAPP.prefs',
+                            self.configs[self.arg(0)]))
+        self.cpu.w_reg(0, self.saved)
 
     def file_request(self):
         self.mem.w_block(self.arg(3), b'RAM:import.prefs\0')
@@ -188,8 +199,8 @@ def check(path):
 
         for action, paths in (
                 ('main_use_pressed', ['ENV:OpenMUI/TESTAPP.prefs']),
-                ('main_save_pressed', ['ENVARC:OpenMUI/TESTAPP.prefs',
-                                       'ENV:OpenMUI/TESTAPP.prefs'])):
+                ('main_save_pressed', ['ENV:OpenMUI/TESTAPP.prefs',
+                                       'ENVARC:OpenMUI/TESTAPP.prefs'])):
             h.events.clear()
             h.value = 40
             h.call(action)

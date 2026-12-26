@@ -11,7 +11,7 @@ MUI 5. Its look and memory use follow MUI 3.8.
 > Zune, the MUI-compatible toolkit of AROS (The AROS Development Team), as
 > ported to AmigaOS 3 by Stefan Reinauer (Zune68).
 
-**Version 1.1b7.** Problem reports: see
+**Version 1.2b9.** Problem reports: see
 [Reporting a problem](#reporting-a-problem).
 
 ## Memory and speed
@@ -37,7 +37,7 @@ Further figures: [README](../README.md#speed).
 
 ## Installing
 
-1. Unpack the archive `OpenMUI-1.0-YYYY.MM.DD-amigaos3-m68k.lha`.
+1. Unpack the archive `OpenMUI-VERSION-YYYY.MM.DD-amigaos3-m68k.lha`.
 2. Double-click *Install*, or from a Shell in that drawer:
    `Installer Install MINUSER AVERAGE`.
 3. Reboot when it is done.
@@ -102,34 +102,39 @@ old one then stays where it is), and takes the test build's own files out
 of `LIBS:Zune`. Anything else in `LIBS:Zune` is yours: it goes to the backup
 and comes back with *Uninstall* or *Use real MUI*.
 
-Release 1.0 also installed Spot's UP-MCC (its classes, `up-mcc.library`,
-the Inter font and its themes). These are now in OpenMUI Extras (below): an
-update from 1.0 removes them with the earlier installation and says so at
-the end. Install OpenMUI Extras afterwards to get them back.
-
 Novice level installs everything without questions. Intermediate and Expert
-ask whether to install the translations. Pretend mode changes nothing.
+ask which options to install (below). Pretend mode changes nothing.
 
-### OpenMUI Extras
+### Options
 
-What OpenMUI itself does not need comes in an archive of its own,
-`OpenMUI-Extras-<version>-<date>-amigaos3-m68k.lha`, with its own *Install*:
+One question, all options chosen unless you untick them:
 
-- Spot's [UP-MCC](https://github.com/spotUP/selecta) 1.0: eleven flat-look
-  classes and their preference page (`LIBS:MUI`), `up-mcc.library` (`LIBS:`),
-  the Inter font (`FONTS:`) and UP-MCC's Dark and Light themes
-  (`ENVARC:UP-MCC`). UP-MCC also works with a real MUI. The package
-  holds a build for the 68000 and one for the 68020; the installer picks the
-  one for your processor.
-- The themes *Up Rough Dark* and *Up Rough Light* (and *Lowres* variants of both for AGA/ECS screens) for the Theme cycle on the
-  System page (`ENVARC:OpenMUI/Themes`). No theme is chosen for you.
+- **Bundled MUI classes**: NList, NListtree, TextEditor, BetterString, TheBar,
+  Busy, Listtree and others, with their preference pages (`LIBS:MUI`). Many
+  MUI programs need them. Without this option only `Rawimage.mcc`, which
+  OpenMUI's preferences program uses, is installed.
+- **Translations**: the catalogs for 22 languages (`LOCALE:Catalogs`).
+- **UP-MCC classes**: Spot's [UP-MCC](https://github.com/spotUP/up-mcc) 5.3.0,
+  eleven flat-look classes and their preference page (`LIBS:MUI`),
+  `up-mcc.library` (`LIBS:`), the Inter font (`FONTS:`) and UP-MCC's Dark and
+  Light themes (`ENVARC:UP-MCC`). Programs written for UP-MCC need them. The
+  archive has a build for the 68000 and 68010 and one for the 68020 and better;
+  the installer picks the one for your processor.
+- **Up Rough themes**: *Up Rough Dark* and *Up Rough Light* (and *Lowres*
+  variants of both for AGA/ECS screens) for the Theme cycle on the System page
+  (`ENVARC:OpenMUI/Themes`). No theme is chosen for you.
 
-Classes are installed with the same care as OpenMUI's bundled ones; the font
-and themes only where you have no file of that name. OpenMUI Extras keeps
-its own record in `SYS:OpenMUI/Extras/Data`, so updating or removing OpenMUI
-leaves it alone. To remove it, run its *Install* again and choose *Remove
-OpenMUI Extras*. With release 1.0 still installed, it asks you to install
-the new OpenMUI first.
+The UP-MCC classes are installed with the same care as OpenMUI's bundled
+ones; its font and themes only where you have no file of that name. UP-MCC
+and the Up Rough themes are written down in a record of their own,
+`SYS:OpenMUI/Extras/Data`: *Use real MUI* leaves them in place (UP-MCC works
+with a real MUI too), and *Uninstall* removes them with OpenMUI. Their files
+are in the archive's `Extras` drawer, with UP-MCC's documents and headers.
+
+Earlier test builds came as two archives, OpenMUI and OpenMUI Extras. An
+installed OpenMUI Extras is removed first, like an earlier OpenMUI, and the
+options you choose now take its place. Release 1.0 had UP-MCC in OpenMUI's
+own record; an update from it works the same way.
 
 ## Switching between OpenMUI and a real MUI
 
@@ -155,8 +160,8 @@ SYS:OpenMUI/Data/OpenMUISwitch STATUS       ; what is installed where
 ```
 
 `UNINSTALL` and the other actions also take `SETTINGS` (with `UNINSTALL`:
-remove `ENV:OpenMUI` and `ENVARC:OpenMUI` too, and an earlier test build's
-`ENV:Zune` and `ENVARC:Zune`), `QUIET` and `HOME=<drawer>`.
+remove `ENV:OpenMUI` and `ENVARC:OpenMUI` too (an earlier test build's
+`ENV:Zune` and `ENVARC:Zune` were moved there), `QUIET` and `HOME=<drawer>`.
 
 ## Uninstalling
 
@@ -308,7 +313,7 @@ authors and artists. Put your own into `LIBS:OpenMUI/Images`.
 
 ## The files in LIBS:OpenMUI
 
-About 45 rarely used classes and parts of the library are files of their own
+About 60 rarely used classes and parts of the library are files of their own
 in `LIBS:OpenMUI`, and are loaded the first time a program needs one. This keeps
 the library, and the memory a program takes, small. Class files are named
 `<Name>.mui` (for example `Register.mui`, `Gauge.mui`, `Popasl.mui`). Parts of

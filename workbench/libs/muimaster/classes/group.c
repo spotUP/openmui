@@ -201,6 +201,23 @@ static inline struct MUI_GroupData *GDATA_(APTR p)
 }
 #define GDATA(cl, obj) GDATA_(INST_DATA(cl, obj))
 
+/* A virtual group's offsets for MUI_Layout, which places each of its
+ * children by them: read, not got (two OM_GETs through the whole class
+ * chain per child at every layout) */
+struct __dummyGroupData__
+{
+    struct MUI_NotifyData mnd;
+    struct MUI_AreaData mad CLASS_INSTANCE_ALIGN;
+    struct MUI_GroupData mgd CLASS_INSTANCE_ALIGN;
+};
+
+const LONG *zune_group_virt_offset(Object *group)
+{
+    struct MUI_GroupData *data = &((struct __dummyGroupData__ *)group)->mgd;
+
+    return &GV(data)->virt_offx;    /* and virt_offy after it */
+}
+
 static inline __attribute__((always_inline)) Object *group_title(struct MUI_GroupData *data)
 {
     return data->x ? data->x->titlegroup : NULL;
@@ -212,6 +229,20 @@ static inline __attribute__((always_inline)) BOOL group_grid(struct MUI_GroupDat
     struct GroupExtra *x = data->x;
 
     return x && (x->columns != 1 || x->rows != 1);
+}
+
+/* Spacing on one axis or both; MUIV_Group_Spacing_Default (MUI 5, -100):
+ * the settings' again */
+static __attribute__((noinline)) void group_set_spacing(
+    struct MUI_GroupData *data, ULONG axes, LONG v)
+{
+    data->flags &= ~axes;
+    if (v != -100)
+        data->flags |= axes;
+    if (axes & GROUP_HSPACING)
+        data->horiz_spacing = v;
+    if (axes & GROUP_VSPACING)
+        data->vert_spacing = v;
 }
 
 /* A grid's columns and rows for its children now, from the Columns or
@@ -1363,8 +1394,7 @@ IPTR Group__OM_NEW(struct IClass *cl, Object *obj, struct opSet *msg)
             break;
 
         case MUIA_Group_HorizSpacing:
-            data->flags |= GROUP_HSPACING;
-            data->horiz_spacing = v;
+            group_set_spacing(data, GROUP_HSPACING, v);
             break;
 
         case MUIA_Group_LayoutHook:
@@ -1389,14 +1419,11 @@ IPTR Group__OM_NEW(struct IClass *cl, Object *obj, struct opSet *msg)
             break;
 
         case MUIA_Group_Spacing:
-            data->flags |= (GROUP_HSPACING | GROUP_VSPACING);
-            data->horiz_spacing = v;
-            data->vert_spacing = v;
+            group_set_spacing(data, GROUP_HSPACING | GROUP_VSPACING, v);
             break;
 
         case MUIA_Group_VertSpacing:
-            data->flags |= GROUP_VSPACING;
-            data->vert_spacing = v;
+            group_set_spacing(data, GROUP_VSPACING, v);
             break;
 
         case MUIA_Group_Virtual:
@@ -1707,17 +1734,13 @@ IPTR Group__OM_SET(struct IClass *cl, Object *obj, struct opSet *msg)
             forward = v;
             break;
         case MUIA_Group_HorizSpacing:
-            data->flags |= GROUP_HSPACING;
-            data->horiz_spacing = v;
+            group_set_spacing(data, GROUP_HSPACING, v);
             break;
         case MUIA_Group_Spacing:
-            data->flags |= (GROUP_HSPACING | GROUP_VSPACING);
-            data->horiz_spacing = v;
-            data->vert_spacing = v;
+            group_set_spacing(data, GROUP_HSPACING | GROUP_VSPACING, v);
             break;
         case MUIA_Group_VertSpacing:
-            data->flags |= GROUP_VSPACING;
-            data->vert_spacing = v;
+            group_set_spacing(data, GROUP_VSPACING, v);
             break;
         case MUIA_Group_LayoutHook:
             /* [ach] MUI takes this after OM_NEW too, although its
@@ -1796,7 +1819,7 @@ IPTR Group__OM_GET(struct IClass *cl, Object *obj, struct opGet *msg)
         return DoSuperMethodA(cl, obj, (Msg)msg);
     case MUIA_Group_ActivePage: v = data->active_page; break;
     case MUIA_Group_ChildList: v = (IPTR)&data->childlist; break;
-    case MUIA_Group_Horiz: v = data->flags & GROUP_HORIZ; break;
+    case MUIA_Group_Horiz: v = !!(data->flags & GROUP_HORIZ); break;
     case MUIA_Group_HorizSpacing: v = data->horiz_spacing; break;
     case MUIA_Group_VertSpacing: v = data->vert_spacing; break;
     case MUIA_Group_ChildCount: v = data->num_children; break;
@@ -3023,7 +3046,7 @@ static void minmax_2d_rows_pass(struct GroupExtra *x,
         else
             max_h = MAX(max_h, min_h);
         if (x->columns > 0)
-            row->weight /= x->columns;
+            row->weight /= x->columns;     /* below 1: 0, as MUI 3.8 */
         row->min = min_h;
         row->max = max_h;
         x->vert_weight_sum += row->weight;
@@ -4018,7 +4041,17 @@ static void group_layout_2d(struct MUI_GroupData *data, Object *obj)
     if (x->rows == 0 || x->columns == 0
         || data->num_children > x->rows * x->columns
         || x->row_infos == NULL || x->col_infos == NULL)
+    {
+        /* no memory for the arrays: the children are shown and drawn all
+         * the same, so each needs a box */
+        Object *child;
+
+        FOR_CHILD(&data->childlist, n, child)
+            if (!IS_HIDDEN(child))
+                MUI_Layout(child, 0, 0, _minwidth(child),
+                    _minheight(child), 0);
         return;
+    }
 
     if (data->flags & GROUP_VIRTUAL)
     {

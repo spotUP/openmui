@@ -5,7 +5,7 @@
                                            0x9d5100C0 to 0x9d5100FF
 
  Copyright (C) 1996-2001 by Gilles Masson
- Copyright (C) 2001-2014 NList Open Source Team
+ Copyright (C) 2001-2021 NList Open Source Team
 
  This library is free software; you can redistribute it and/or
  modify it under the terms of the GNU Lesser General Public
@@ -109,28 +109,42 @@ BOOL NL_OnWindow(struct NLData *data,LONG x,LONG y)
 
 
 
-struct NImgList *GetNImage(struct NLData *data,char *ImgName)
+struct NImgList *GetNImage(struct NLData *data, const char *ImgName)
 {
-  struct NImgList *nimg = &data->NImage;
-  int nameLen = strlen(ImgName)+2;
+  struct NImgList *nimg = NULL;
 
-  while (nimg && nimg->ImgName && strcmp(nimg->ImgName,ImgName))
-    nimg = nimg->next;
-  if (!nimg && (nimg = (struct NImgList *)AllocVecPooled(data->Pool, sizeof(struct NImgList)+nameLen)) != NULL)
-  { nimg->ImgName = (char *) nimg;
-    nimg->ImgName = &nimg->ImgName[sizeof(struct NImgList)];
-    strlcpy(nimg->ImgName, ImgName, nameLen);
-    nimg->NImgObj = NULL;
-    nimg->width = -1;
-    nimg->height = -1;
-    nimg->dx = 0;
-    nimg->dy = 0;
-    nimg->next = data->NImage.next;
-    data->NImage.next = nimg;
+  if(IS_VALID_IMAGE_NAME(ImgName))
+  {
+	nimg = &data->NImage;
+
+    while(nimg != NULL && nimg->ImgName != NULL && (nimg->ImgName == INVALID_IMAGE_NAME || strcmp(nimg->ImgName, ImgName) != 0))
+      nimg = nimg->next;
   }
-  if (nimg && !nimg->NImgObj && data->adding_member && (nimg->width != -1000))
-  { if ((data->adding_member == 1) && !data->NList_Quiet && !data->NList_Disabled && data->SETUP && data->SHOW && DoMethod(data->NL_Group,MUIM_Group_InitChange))
+
+  if(nimg == NULL && IS_VALID_IMAGE_NAME(ImgName))
+  {
+    int nameLen = strlen(ImgName)+1;
+
+    if((nimg = (struct NImgList *)AllocVecPooled(data->Pool, sizeof(*nimg)+nameLen)) != NULL)
+    {
+      nimg->ImgName = (char *)nimg;
+      nimg->ImgName = &nimg->ImgName[sizeof(*nimg)];
+      strlcpy(nimg->ImgName, ImgName, nameLen);
+      nimg->NImgObj = NULL;
+      nimg->width = -1;
+      nimg->height = -1;
+      nimg->dx = 0;
+      nimg->dy = 0;
+      nimg->next = data->NImage.next;
+      data->NImage.next = nimg;
+    }
+  }
+
+  if(nimg != NULL && nimg->NImgObj == NULL && data->adding_member && (nimg->width != -1000))
+  {
+    if ((data->adding_member == 1) && !data->NList_Quiet && !data->NList_Disabled && data->SETUP && data->SHOW && DoMethod(data->NL_Group,MUIM_Group_InitChange))
       data->adding_member = 2;
+
     if (data->adding_member >= 2)
     {
       nimg->NImgObj = MUI_NewObject(MUIC_Image,
@@ -158,7 +172,8 @@ struct NImgList *GetNImage(struct NLData *data,char *ImgName)
           data->do_images = TRUE;
       }
       else
-      { nimg->width = -1000;
+      {
+        nimg->width = -1000;
         nimg->height = 2;
       }
     }
@@ -185,10 +200,13 @@ void DeleteNImages(struct NLData *data)
 struct NImgList *GetNImage2(struct NLData *data,APTR imgobj)
 {
   struct NImgList *nimg2 = data->NImage2;
+
   while (nimg2 && (nimg2->NImgObj != imgobj) && (nimg2->ImgName != imgobj))
     nimg2 = nimg2->next;
+
   if (!nimg2 && (nimg2 = (struct NImgList *)AllocVecPooled(data->Pool, sizeof(struct NImgList))) != NULL)
-  { nimg2->NImgObj = NULL;
+  {
+    nimg2->NImgObj = NULL;
     nimg2->width = -1000;
     nimg2->height = 2;
     nimg2->dx = 0;
@@ -206,21 +224,26 @@ struct NImgList *GetNImage2(struct NLData *data,APTR imgobj)
  */
     }
     else
-    { if ((data->adding_member == 1) && !data->NList_Quiet && !data->NList_Disabled && data->SETUP && data->SHOW && DoMethod(data->NL_Group,MUIM_Group_InitChange))
+    {
+      if ((data->adding_member == 1) && !data->NList_Quiet && !data->NList_Disabled && data->SETUP && data->SHOW && DoMethod(data->NL_Group,MUIM_Group_InitChange))
         data->adding_member = 2;
+
       if (data->adding_member >= 2)
-      { nimg2->NImgObj = (APTR) nimg2->ImgName;
+      {
+        nimg2->NImgObj = (APTR) nimg2->ImgName;
         nimg2->ImgName = NULL;
 /*D(bug("%lx|OM_ADDMEMBER,nimg2->NImgObj %ld\n",obj,data->adding_member));*/
         DoMethod(data->NL_Group,OM_ADDMEMBER,nimg2->NImgObj);
         set(nimg2->NImgObj, MUIA_Disabled, FALSE);
 
         if (data->SHOW)
-        { nimg2->width = _defwidth(nimg2->NImgObj);
+        {
+          nimg2->width = _defwidth(nimg2->NImgObj);
           nimg2->height = _defheight(nimg2->NImgObj);
         }
         else
-        { nimg2->width = -1;
+        {
+          nimg2->width = -1;
           nimg2->height = -1;
           data->do_images = TRUE;
         }
@@ -331,15 +354,15 @@ void GetImages(struct NLData *data)
 
     while (nimg)
     {
-      if (!nimg->NImgObj)
-        GetNImage(data,nimg->ImgName);
+      if(nimg->NImgObj == NULL && nimg->ImgName != NULL)
+        GetNImage(data, nimg->ImgName);
       nimg = nimg->next;
     }
 
     while (nimg2)
     {
-      if (nimg2->ImgName && !nimg2->NImgObj && (nimg2->width == -1000))
-        GetNImage2(data,nimg2->ImgName);
+      if(nimg2->NImgObj == NULL && nimg2->ImgName != NULL && nimg2->width == -1000)
+        GetNImage2(data, nimg2->ImgName);
       nimg2 = nimg2->next;
     }
     data->do_images = FALSE;

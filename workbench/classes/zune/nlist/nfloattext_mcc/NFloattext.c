@@ -4,7 +4,7 @@
  Registered MUI class, Serial Number: 1d51 (0x9d5100a1 to 0x9d5100aF)
 
  Copyright (C) 1996-2001 by Gilles Masson
- Copyright (C) 2001-2014 NList Open Source Team
+ Copyright (C) 2001-2021 NList Open Source Team
 
  This library is free software; you can redistribute it and/or
  modify it under the terms of the GNU Lesser General Public
@@ -60,14 +60,15 @@ static Object * VARARGS68K DoSuperNew(struct IClass *cl, Object *obj, ...)
 {
   Object *rc;
   VA_LIST args;
-
-  ENTER();
+  struct opSet msg;
 
   VA_START(args, obj);
-  rc = (Object *)DoSuperMethod(cl, obj, OM_NEW, VA_ARG(args, ULONG), NULL);
+  msg.MethodID = OM_NEW;
+  msg.ops_AttrList = VA_ARG(args, struct TagItem *);
+  msg.ops_GInfo = NULL;
+  rc = (Object *)DoSuperMethodA(cl, obj, (Msg)&msg);
   VA_END(args);
 
-  RETURN(rc);
   return rc;
 }
 #endif
@@ -179,7 +180,7 @@ static IPTR mNFT_Dispose(struct IClass *cl,Object *obj,Msg msg)
 {
   struct NFTData *data;
   data = INST_DATA(cl,obj);
-  DoMethod(obj,MUIM_NList_Clear,NULL);
+  DoMethod(obj,MUIM_NList_Clear);
   if (data->NFloattext_Copied && data->NFloattext_Text)
     FreeVec(data->NFloattext_Text);
   data->NFloattext_Text = NULL;
@@ -202,7 +203,7 @@ static IPTR mNFT_Set(struct IClass *cl,Object *obj,Msg msg)
     {
       case MUIA_Floattext_Text:
       case MUIA_NFloattext_Text:
-        DoMethod(obj,MUIM_NList_Clear,NULL);
+        DoMethod(obj,MUIM_NList_Clear);
         if (data->NFloattext_Copied && data->NFloattext_Text)
           FreeVec(data->NFloattext_Text);
         data->NFloattext_Copied = FALSE;

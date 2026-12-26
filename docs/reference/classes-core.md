@@ -129,9 +129,10 @@ Own the application window family, optional menustrip, configuration object, mes
 | `MUIA_Application_GetWinPosSize` |  |  |  | Count occupied records until the first zero w1 in the first 299 slots. |
 | `MUIA_Application_HelpFile` | V8 | isg | STRPTR | Store a borrowed help-file pointer, initially NULL. |
 | `MUIA_Application_Iconified` | V4 | .sg | BOOL | Treat exactly 1 as iconify and any other value as restore. |
+| `MUIA_Application_IconifyTitle` | V18 | isg | STRPTR | The name under the icon (and in the Tools menu) of the iconified application. |
 | `MUIA_Application_Menu` | V4 | i.g | struct NewMenu | Build the application menustrip from a borrowed NewMenu array with MUIO_MenustripNM when no Menustrip is supplied. |
 | `MUIA_Application_MenuAction` | V4 | ..g | ULONG | Store and return the last application menu-action value, initially zero. |
-| `MUIA_Application_MenuHelp` | V4 | ..g | ULONG | This attribute is declared but has no Application implementation. |
+| `MUIA_Application_MenuHelp` | V4 | ..g | ULONG | Set to the UserData of a menu item the user pressed Help on (the windows open with WA_MenuHelp); initially zero. |
 | `MUIA_Application_Menustrip` | V8 | i.. | Object | Supply the application-wide menu tree, initially NULL. |
 | `MUIA_Application_RexxHook` | V7 | isg | struct Hook | Store a borrowed fallback hook for Rexx commands matched neither by a standard command nor by Commands. |
 | `MUIA_Application_RexxMsg` | V4 | ..g | struct RxMsg | Return the current Rexx request during a command or fallback hook; NULL outside those callbacks. |
@@ -162,7 +163,7 @@ Own the application window family, optional menustrip, configuration object, mes
 | `MUIM_Application_GetMenuCheck` | V4 | ULONG MenuID | inherited or in a module | Return MUIA_Menuitem_Checked of the first menu item whose UserData equals MenuID. |
 | `MUIM_Application_GetMenuState` | V4 | ULONG MenuID | inherited or in a module | Return MUIA_Menuitem_Enabled of the first menu item whose UserData equals MenuID. |
 | `MUIM_Application_Iconify` |  |  | inherited or in a module | Declared in application.h, but not handled by the Application dispatcher. |
-| `MUIM_Application_Input` | V4 | ULONG *signal | inherited or in a module | Construct a polling mask and invoke NewInput. |
+| `MUIM_Application_Input` | V4 | ULONG *signal | inherited or in a module | Construct a polling mask and invoke NewInput. *Every source is taken as signalled, as NewInput with 0: every signal input handler is called each time, as MUI 3.8 does.* |
 | `MUIM_Application_InputBuffered` | V4 | (none) | inherited or in a module | Process all pending input as NewInput does, treating every event source as signalled, without removing a ReturnID. |
 | `MUIM_Application_Load` | V4 | STRPTR name | inherited or in a module | Read a PREF/MUIO chunk into a temporary Dataspace, then send MUIM_Import to each application window. *Underlying results are ignored.* |
 | `MUIM_Application_NewInput` | V11 | ULONG *signal | inherited or in a module | Process pending pushed methods, handle the signalled event sources, drain newly pushed methods, and remove at most one ReturnID from its FIFO. |
@@ -174,7 +175,7 @@ Own the application window family, optional menustrip, configuration object, mes
 | `MUIM_Application_Run` | V20 |  | inherited or in a module |  |
 | `MUIM_Application_Save` | V4 | STRPTR name | inherited or in a module | Export each window into a temporary Dataspace, then write an IFF PREF file containing PRHD and MUIO chunks. *Underlying results are ignored.* |
 | `MUIM_Application_SetConfigItem` | V11 | ULONG item; APTR data | inherited or in a module | Set a supported string-valued configuration item with MUIM_Configdata_SetString. |
-| `MUIM_Application_SetConfigdata` |  | APTR configdata | inherited or in a module | Close currently open windows, install the new object, read its ZunePrefs pointer, and queue reopening. |
+| `MUIM_Application_SetConfigdata` |  | APTR configdata | inherited or in a module | Close currently open windows, install the new object, read its ZunePrefs pointer, dispose the replaced object, and queue reopening. |
 | `MUIM_Application_SetMenuCheck` | V4 | ULONG MenuID; LONG stat | inherited or in a module | Set MUIA_Menuitem_Checked to stat on the menu item whose UserData equals MenuID. |
 | `MUIM_Application_SetMenuState` | V4 | ULONG MenuID; LONG stat | inherited or in a module | Set MUIA_Menuitem_Enabled to stat on the menu item whose UserData equals MenuID. |
 | `MUIM_Application_ShowHelp` | V4 | Object *window; char *name; char *node; LONG line | inherited or in a module | Open an AmigaGuide file synchronously with OpenAmigaGuideA from amigaguide.library V39, then close it. |
@@ -219,11 +220,11 @@ Difference: Event data is borrowed only for the call.
 | `MUIA_Window_InputEvent` | V4 | ..g | struct InputEvent | Before raw-key dispatch, set this tag to a temporary InputEvent containing the raw key, qualifiers, timestamp and event-address information. |
 | `MUIA_Window_IsSubWindow` | V4 | isg | BOOL | Store a normalized subwindow flag, initially FALSE. |
 | `MUIA_Window_LeftEdge` | V4 | i.g | LONG | Request the next opening position. |
-| `MUIA_Window_Menu` | V4 | i.. | struct NewMenu | Declared in window.h, but not implemented by Window. |
+| `MUIA_Window_Menu` | V4 | i.. | struct NewMenu | MUI 3's way to give a window menus: a NewMenu array, made into the window's own menustrip. *MUIV_Window_Menu_NoMenu does nothing, as in MUI 3.8: use MUIA_Window_NoMenus.* |
 | `MUIA_Window_MenuAction` | V8 | isg | ULONG | Menu selection sets this tag to the selected menu item's UserData, also sets Application_MenuAction, and queues that value through Application_ReturnID. |
 | `MUIA_Window_Menustrip` | V8 | i.g | Object | Supply an owned local Menustrip, initially NULL. |
-| `MUIA_Window_MouseObject` | V10 | ..g | Object | Declared in window.h, but not implemented by Window. |
-| `MUIA_Window_NeedsMouseObject` | V10 | i.. | BOOL | Declared in window.h, but not implemented by Window. |
+| `MUIA_Window_MouseObject` | V10 | ..g | Object | The object under the pointer: the innermost one, the group in its gaps, NULL outside the contents or while the window is not active. *The get works without it, as in MUI 3.8.* |
+| `MUIA_Window_NeedsMouseObject` | V10 | i.. | BOOL | Notify MUIA_Window_MouseObject when the pointer moves to another object. |
 | `MUIA_Window_NoMenus` | V4 | is. | BOOL | Store a right-mouse-button trap request, initially FALSE. |
 | `MUIA_Window_Opacity` |  | isg* |  |  |
 | `MUIA_Window_Open` | V4 | .sg | BOOL | Request opening or closing. *Initially FALSE; initialization tags are ignored.* |
@@ -455,7 +456,7 @@ Store copied byte records under nonzero ULONG identifiers.
 | `MUIM_Dataspace_Clear` | V11 | (none) | yes | Free each record allocation and reinitialize the list as empty while holding the exclusive semaphore. |
 | `MUIM_Dataspace_Find` | V11 | ULONG id | yes | Search the record list for an identifier and return its payload. |
 | `MUIM_Dataspace_Get` |  | ULONG id; ULONG *size | yes |  |
-| `MUIM_Dataspace_Merge` | V11 | Object *dataspace | yes | Return 1 without copying or changing records. |
+| `MUIM_Dataspace_Merge` | V11 | Object *dataspace | yes | Add every record of the other dataspace to this one, as MUIM_Dataspace_Add does: a record of an id already here replaces it. |
 | `MUIM_Dataspace_ReadIFF` | V11 | struct IFFHandle *handle | yes | Read bytes from the current IFF chunk and interpret successive records as a big-endian 32-bit identifier, a big-endian 32-bit payload length, and that many payload bytes. |
 | `MUIM_Dataspace_Remove` | V11 | ULONG id | yes | Unlink and free the first record with the specified identifier. |
 | `MUIM_Dataspace_WriteIFF` | V11 | struct IFFHandle *handle; ULONG type; ULONG id | yes | Push an IFF chunk, write records in current list order, then pop the chunk. |
@@ -476,20 +477,20 @@ Also handled by the dispatcher: `OM_NEW`, `OM_GET`, `OM_DISPOSE`.
 |---|---|---|---|---|
 | `MUIA_Configdata_Application` |  | i* |  |  |
 | `MUIA_Configdata_ApplicationBase` |  | i* |  |  |
-| `MUIA_Configdata_SignalPort` |  | i* |  |  |
+| `MUIA_Configdata_SignalPort` |  |  |  | not handled.  |
 | `MUIA_Configdata_ZunePrefs` |  | g* |  |  |
 
 ### Methods
 
 | Method | Since | Message (after MethodID) | Dispatched here | Meaning |
 |---|---|---|---|---|
-| `MUIM_Configdata_GetPubScrnDesc` |  | CONST_STRPTR name | yes |  |
+| `MUIM_Configdata_GetPubScrnDesc` |  | CONST_STRPTR name | inherited or in a module |  |
 | `MUIM_Configdata_GetString` |  | ULONG id | yes |  |
 | `MUIM_Configdata_GetULong` |  | ULONG id | yes |  |
 | `MUIM_Configdata_GetWindowPos` |  |  | yes |  |
 | `MUIM_Configdata_Load` |  | CONST_STRPTR filename | yes |  |
-| `MUIM_Configdata_LoadPubScreens` |  |  | yes |  |
-| `MUIM_Configdata_PubScreensChanged` |  |  | yes |  |
+| `MUIM_Configdata_LoadPubScreens` |  |  | inherited or in a module |  |
+| `MUIM_Configdata_PubScreensChanged` |  |  | inherited or in a module |  |
 | `MUIM_Configdata_Save` |  | CONST_STRPTR filename | yes |  |
 | `MUIM_Configdata_SaveWindowPositions` |  |  | yes |  |
 | `MUIM_Configdata_SetFont` |  | ULONG id; CONST_STRPTR font | yes |  |
@@ -499,9 +500,9 @@ Also handled by the dispatcher: `OM_NEW`, `OM_GET`, `OM_DISPOSE`.
 | `MUIM_Configdata_SetString` |  | ULONG id; CONST_STRPTR string | yes |  |
 | `MUIM_Configdata_SetULong` |  | ULONG id; ULONG val | yes |  |
 | `MUIM_Configdata_SetWindowPos` |  |  | yes |  |
-| `MUIM_Configdata_SetupNotify` |  |  | yes |  |
+| `MUIM_Configdata_SetupNotify` |  |  | inherited or in a module |  |
 
-Also handled by the dispatcher: `OM_NEW`, `OM_DISPOSE`, `OM_GET`, `MUIM_GetConfigItem`.
+Also handled by the dispatcher: `MUIM_Dataspace_Find`, `MUIM_Dataspace_Add`, `MUIM_Dataspace_Remove`, `MUIM_Dataspace_Clear`, `MUIM_Dataspace_ReadIFF`, `MUIM_Dataspace_WriteIFF`, `OM_NEW`, `OM_DISPOSE`, `OM_GET`, `MUIM_GetConfigItem`.
 
 ## Menuitem
 

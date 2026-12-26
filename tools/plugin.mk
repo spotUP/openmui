@@ -2,6 +2,8 @@
 .DEFAULT_GOAL := zune68-plugin
 .DELETE_ON_ERROR:
 override OS := os3
+# where upstream's NList makefiles put the texts they make: not in the source
+override COMMONDIR := $(OBJDIR)
 override DEPFILE := /dev/null
 include Makefile
 
@@ -18,6 +20,11 @@ override CFLAGS := $(CPUFLAGS) -noixemul $(PLUGIN_CFLAGS) \
   -I$(OBJDIR) -I. -I../include -I../include/mui \
   -I../../include -I../mcp -I../nlistview_mcc -I../nlistviews_mcp
 PLUGIN_SOURCES := $(if $(LOBJS),$(LOBJS) $(COBJS),$(MCPOBJS) $(MCCOBJS))
+# NList.mcc and NListtree.mcc have their few menu texts in menutexts.h, not
+# their settings class's catalog source as upstream's makefiles say.
+PLUGIN_SOURCES := $(if $(wildcard locale),$(PLUGIN_SOURCES),$(filter-out %_locale.o,$(PLUGIN_SOURCES)))
+# locale.o, or NListviews_locale.o: made from the class's texts
+LOCNAME := $(basename $(firstword $(filter locale.o %_locale.o,$(PLUGIN_SOURCES))))
 PLUGIN_OBJECTS := $(addprefix $(OBJDIR)/,$(filter-out vastubs.o,$(PLUGIN_SOURCES)))
 PLUGIN_OUTPUT := $(BUILD)/Libs/MUI/$(if $(PLUGIN_NAME),$(PLUGIN_NAME),$(notdir $(TARGET)))
 .PHONY: zune68-plugin
@@ -44,15 +51,15 @@ $(OBJDIR)/%.o: %.c
 	@mkdir -p $(@D)
 	$(CC) $(CFLAGS) -MMD -MP -c $< -o $@
 
-ifneq ($(filter locale.o,$(PLUGIN_SOURCES)),)
+ifneq ($(LOCNAME),)
 POT := $(firstword $(wildcard locale/*.pot))
-$(OBJDIR)/locale.c: $(POT) C_h.sd C_c.sd
+$(OBJDIR)/$(LOCNAME).c: $(POT) C_h.sd C_c.sd
 	@mkdir -p $(@D)
-	$(FC) $(POT) $(OBJDIR)/locale.h=C_h.sd $(OBJDIR)/locale.c=C_c.sd
-$(OBJDIR)/locale.h: $(OBJDIR)/locale.c
+	$(FC) $(POT) $(OBJDIR)/$(LOCNAME).h=C_h.sd $(OBJDIR)/$(LOCNAME).c=C_c.sd
+$(OBJDIR)/$(LOCNAME).h: $(OBJDIR)/$(LOCNAME).c
 	@test -f $@ || $(FC) $(POT) $@=C_h.sd
-$(PLUGIN_OBJECTS): $(OBJDIR)/locale.h
-$(OBJDIR)/locale.o: $(OBJDIR)/locale.c
+$(PLUGIN_OBJECTS): $(OBJDIR)/$(LOCNAME).h
+$(OBJDIR)/$(LOCNAME).o: $(OBJDIR)/$(LOCNAME).c
 	$(CC) $(CFLAGS) -MMD -MP -c $< -o $@
 endif
 -include $(PLUGIN_OBJECTS:.o=.d) $(RUNTIME_OBJECTS:.o=.d)

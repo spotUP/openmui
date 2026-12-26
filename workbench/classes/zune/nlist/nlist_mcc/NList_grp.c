@@ -5,7 +5,7 @@
                                            0x9d5100C0 to 0x9d5100FF
 
  Copyright (C) 1996-2001 by Gilles Masson
- Copyright (C) 2001-2014 NList Open Source Team
+ Copyright (C) 2001-2021 NList Open Source Team
 
  This library is free software; you can redistribute it and/or
  modify it under the terms of the GNU Lesser General Public
@@ -77,7 +77,14 @@ DISPATCHER(NGR_Dispatcher)
 
 struct MUI_CustomClass *NGR_Create(void)
 {
-  NGR_Class = MUI_CreateCustomClass(NULL, (STRPTR)MUIC_Group, NULL, sizeof(struct NGRData), ENTRY(NGR_Dispatcher));
+  if((NGR_Class = MUI_CreateCustomClass(NULL, (STRPTR)MUIC_Group, NULL, sizeof(struct NGRData), ENTRY(NGR_Dispatcher))) != NULL)
+  {
+    if(LIB_VERSION_IS_AT_LEAST(MUIMasterBase, 20, 0))
+    {
+      // set up unique names for our custom classes
+      NGR_Class->mcc_Class->cl_ID = (ClassID)MUIC_NList "/NGR";
+    }
+  }
 
   return (NGR_Class);
 }

@@ -134,7 +134,7 @@ NList.mcc/MUIM_NList_UseImage
 NList.mcc/NList.mcc
 
     *******************************************************************
-    Copyright (C) 2001-2014 NList Open Source Team
+    Copyright (C) 2001-2021 NList Open Source Team
     $Id$
 
     This MCC public custom class is very similar to the MUI's list
@@ -831,7 +831,7 @@ NList.mcc/MUIM_NList_UseImage
     FUNCTION
         Same function as List.mui/MUIA_List_DropMark.
 
-        After a successful drop operation, this attribute holds
+        After a successfull drop operation, this attribute holds
         the position where we should insert the new entry(ies).
 
     SEE ALSO
@@ -845,7 +845,7 @@ NList.mcc/MUIM_NList_UseImage
         Same function as MUIA_NList_DropMark but will return the
         current DropMark type instead of the DropMark entry number.
 
-        After a successful drop operation, this attribute holds
+        After a successfull drop operation, this attribute holds
         the type of dropmark which where drawn.
 
     SEE ALSO
@@ -1925,7 +1925,7 @@ NList.mcc/MUIM_NList_UseImage
         MUIM_NList_Clear --
 
     SYNOPSIS
-        DoMethod(obj,MUIM_NList_Clear,);
+        DoMethod(obj,MUIM_NList_Clear);
 
     FUNCTION
         Same function as List.mui/MUIM_List_Clear.
@@ -2408,7 +2408,7 @@ NList.mcc/MUIM_NList_UseImage
         the object.
 
         The only thing you should do with it is to include it in
-        \33O[%p]. The result may be NULL in which case NList
+        \33O[%08lx]. The result may be NULL in which case NList
         was unable to create the image, but the \33O[] combination
         simply draws nothing when receiving a NULL.
 

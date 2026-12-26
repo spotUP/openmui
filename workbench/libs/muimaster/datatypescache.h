@@ -85,6 +85,11 @@ struct dt_node
     struct BackFillInfo *bfi;
     UBYTE mask;
     UWORD mode;
+    UBYTE brush;          /* loaded with pens */
+    ULONG namesum;        /* dt_name_sum(filename): looked at before Stricmp */
+    ULONG specsum;        /* of the spec's name that led here (dt_load_brush) */
+    UBYTE specloads;      /* ... at this count of settings loads */
+    struct ilbm_pic *ilbm; /* set for a brush OpenMUI read itself (o is NULL) */
     struct png_pic *png;  /* set when OpenMUI decoded a PNG itself (o is NULL) */
     struct NewImage *img_verticalcontainer;
     struct NewImage *img_verticalknob;
@@ -121,8 +126,15 @@ void DrawPartToImage(struct NewImage *src, struct NewImage *dest, UWORD sx,
     UWORD sy, UWORD sw, UWORD sh, UWORD dx, UWORD dy);
 struct NewImage *NewImageContainer(UWORD w, UWORD h);
 
+/* a picture in its own colours */
 struct dt_node *dt_load_picture(CONST_STRPTR filename, struct Screen *scr);
 void dt_dispose_picture(struct dt_node *node);
+void dt_free_kept(void);
+/* a brush picture, whose colour numbers mean pens (mri_Pens; ilbmdecode.c),
+ * by its spec's name: the name as it is, or for a name without a device
+ * in the images drawers */
+struct dt_node *dt_load_brush(CONST_STRPTR name, struct Screen *scr,
+    const UWORD *pens);
 struct MUI_ImageSpec_intern;
 /* make the planar copies of a PNG brush for the background of obj, which
  * shows it; only when PngLoaded (muimaster_intern.h) is set */

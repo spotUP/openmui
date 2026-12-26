@@ -42,6 +42,31 @@
 
 extern struct Library *MUIMasterBase;
 
+/* The drop mark goes: it lies on the first line of a row, which is drawn
+ * again, or below the last one */
+static void EraseDropMark(Object *obj, struct MUI_ListData *data)
+{
+    LONG y = data->drop_mark_y, n = 0;
+
+    if (y <= 0)                 /* 0: a new list, no mark yet */
+        return;
+    data->drop_mark_y = -1;
+    if (data->entries_num)      /* (no row height without) */
+        n = data->entries_first + (y - data->entries_top_pixel)
+            / data->entry_maxheight;
+    if (n < data->entries_num
+        && n < data->entries_first + data->entries_visible)
+    {
+        data->entries[n].flags |= ENTRY_RENDER;
+        if (data->update != UPDATEMODE_ALL)
+            data->update = UPDATEMODE_NEEDED;
+        MUI_Redraw(obj, MADF_DRAWUPDATE);
+    }
+    else
+        DoMethod(obj, MUIM_DrawBackground, _mleft(data->area), y,
+            _mwidth(data->area), 1, 0, 0, 0);
+}
+
 /****i* List.mui/MUIM_DragReport *********************************************
 *
 *   NAME
@@ -59,6 +84,12 @@ IPTR zune_list_drag_report(struct IClass *cl, Object *obj,
     struct RastPort *rp = _rp(obj);
     LONG n, y;
     UWORD old_pattern;
+
+    if (!msg)                   /* MUIM_DragFinish: no mark any more */
+    {
+        EraseDropMark(obj, data);
+        return TRUE;
+    }
 
     /* Choose new drop mark position */
 
@@ -87,8 +118,10 @@ IPTR zune_list_drag_report(struct IClass *cl, Object *obj,
             * data->entry_maxheight;
         if (y != data->drop_mark_y)
         {
-            DoMethod(obj, MUIM_DrawBackground, _mleft(data->area),
-                data->drop_mark_y, _mwidth(data->area), 1, 0, 0, 0);
+            /* the drag image is over the list: asked again without it */
+            if (!msg->update)
+                return MUIV_DragReport_Refresh;
+            EraseDropMark(obj, data);
 
             /* Draw new drop mark and store its position */
 

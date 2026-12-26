@@ -119,9 +119,12 @@ Object *MakePoppen(void)
 
 Object *MakeString(void)
 {
+    /* (a String's own default is 79 characters, and every setting goes
+     * through its gadget when the settings are saved) */
     return StringObject,
         StringFrame,
         MUIA_CycleChain, 1,
+        MUIA_String_MaxLen, 256,
         End;
 }
 

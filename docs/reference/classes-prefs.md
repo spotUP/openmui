@@ -41,7 +41,7 @@ Also handled by the dispatcher: `OM_NEW`.
 |---|---|
 | Name | `MUIC_Aboutmui` = `"Aboutmui.mui"` |
 | Superclass | `Window` |
-| Where | built into `muimaster.library`; source `classes/aboutmui.c` |
+| Where | class file `LIBS:OpenMUI/Aboutmui.mui`; source `classes/aboutmui.c` |
 
 ### Attributes
 
@@ -59,7 +59,12 @@ Also handled by the dispatcher: `OM_NEW`.
 | Superclass | `Group` |
 | Where | built into `muimaster.library`; source `classes/mccprefs.c` |
 
-Also handled by the dispatcher: `OM_NEW`.
+### Methods
+
+| Method | Since | Message (after MethodID) | Dispatched here | Meaning |
+|---|---|---|---|---|
+| `MUIM_Mccprefs_ConfigToGadgets` |  |  | inherited or in a module |  |
+| `MUIM_Mccprefs_GadgetsToConfig` |  |  | inherited or in a module |  |
 
 ## Imageadjust
 

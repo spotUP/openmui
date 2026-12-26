@@ -93,6 +93,10 @@ struct MUIP_Textinput_HandleURL      { STACKED ULONG MethodID; STACKED STRPTR ur
 #define MUIA_Textinput_MaxLines           MCC_TI_ID(102) /* i.g ULONG  */
 #define MUIA_Textinput_AutoExpand         MCC_TI_ID(103) /* isg BOOL   */
 #define MUIA_Textinput_Contents           MCC_TI_ID(104) /* isg STRPTR */
+#define MUIA_Textinput_LeftOffset         MCC_TI_ID(105) /* .sg ULONG, private: the first column shown */
+/* OpenMUI's own [..G]: the length of the text (Textinput.mcc asks for it
+ * at every key instead of counting it) */
+#define MUIA_Textinput_Length             MCC_TI_ID(106)
 #define MUIA_Textinput_Blinkrate          MCC_TI_ID(108) /* isg ULONG  */
 #define MUIA_Textinput_Cursorstyle        MCC_TI_ID(109) /* isg ULONG  */
 #define MUIA_Textinput_AdvanceOnCR        MCC_TI_ID(110) /* isg BOOL   */

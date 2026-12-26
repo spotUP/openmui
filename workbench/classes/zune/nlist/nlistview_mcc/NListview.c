@@ -4,7 +4,7 @@
  Registered MUI class, Serial Number: 1d51 (0x9d510020 to 0x9d51002F)
 
  Copyright (C) 1996-2001 by Gilles Masson
- Copyright (C) 2001-2014 NList Open Source Team
+ Copyright (C) 2001-2021 NList Open Source Team
 
  This library is free software; you can redistribute it and/or
  modify it under the terms of the GNU Lesser General Public
@@ -56,7 +56,7 @@ static LONG IMsgToChar(struct IntuiMessage *imsg, ULONG dccode, ULONG dcquali)
 
   if(imsg->Class == IDCMP_RAWKEY)
   {
-    TEXT buf[4];
+    char buf[4];
 
     ie.ie_Code         = imsg->Code & ~dccode;
     ie.ie_Qualifier    = imsg->Qualifier & ~dcquali;
@@ -460,14 +460,15 @@ static Object * VARARGS68K DoSuperNew(struct IClass *cl, Object *obj, ...)
 {
   Object *rc;
   VA_LIST args;
-
-  ENTER();
+  struct opSet msg;
 
   VA_START(args, obj);
-  rc = (Object *)DoSuperMethod(cl, obj, OM_NEW, VA_ARG(args, ULONG), NULL);
+  msg.MethodID = OM_NEW;
+  msg.ops_AttrList = VA_ARG(args, struct TagItem *);
+  msg.ops_GInfo = NULL;
+  rc = (Object *)DoSuperMethodA(cl, obj, (Msg)&msg);
   VA_END(args);
 
-  RETURN(rc);
   return rc;
 }
 #endif
@@ -688,6 +689,11 @@ static IPTR mNLV_Setup(struct IClass *cl, Object *obj, struct MUIP_Setup *msg)
 }
 
 
+// MUI 4's (V20), not in every header; MUI 3.8 ignores it
+#ifndef MUIM_Application_UnpushMethod
+#define MUIM_Application_UnpushMethod 0x804211ddUL
+#endif
+
 static IPTR mNLV_Cleanup(struct IClass *cl, Object *obj, struct MUIP_Cleanup *msg)
 {
   struct NLVData *data = INST_DATA(cl, obj);
@@ -696,6 +702,10 @@ static IPTR mNLV_Cleanup(struct IClass *cl, Object *obj, struct MUIP_Cleanup *ms
 
   if(_win(obj) != NULL)
     DoMethod(_win(obj), MUIM_Window_RemEventHandler, (IPTR)&data->eh);
+
+  // a pushed method must not reach a disposed object (upstream's fix for
+  // YAM ticket #590)
+  DoMethod(_app(obj), MUIM_Application_UnpushMethod, (IPTR)obj, 0, MUIM_NListview_SetScrollers);
 
   data->SETUP = FALSE;
 

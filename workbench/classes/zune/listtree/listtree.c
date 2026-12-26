@@ -126,12 +126,12 @@ static IPTR DisplayHook_Proxy(struct Hook *hook, Object *obj, struct MUIP_NListt
          * buffer in case of O[] has to be dinamically allocated and writable (so that user can put
          * address there)
          */
-        if ((s = strstr(column, "O[")) != NULL)
+        if ((s = strstr(column, "\033O[")) != NULL && strchr(s, ']'))
         {
             char tmp[16], *e;
             int len_o, len_h;
 
-            s += 2;
+            s += 3;
             e = strchr(s, ']');
             len_o = e - s;
 
@@ -291,7 +291,12 @@ Object *Listtree__OM_NEW(struct IClass *cl, Object *obj, struct opSet *msg)
     data->notifysimulatehook.h_SubEntry     = (HOOKFUNC)NotifySimulate_Function;
     data->notifysimulatehook.h_Data         = cl;
 
-    data->pool = CreatePool(MEMF_ANY | MEMF_CLEAR, 16 * 1024, 8 * 1024);
+    data->pool = CreatePool(MEMF_ANY | MEMF_CLEAR, 1024, 512);
+    if (!data->pool)
+    {
+        CoerceMethod(cl, obj, OM_DISPOSE);
+        return FALSE;
+    }
 
     /* parse initial taglist */
     for (tags = msg->ops_AttrList; (tag = NextTagItem(&tags)); )
@@ -389,7 +394,8 @@ IPTR Listtree__OM_DISPOSE(struct IClass *cl, Object *obj, Msg msg)
 
     /* Destruct hook called by dispose on NListree will need the pool,
      * so destroy it only after super dispose is called */
-    DeletePool(pool);
+    if (pool)
+        DeletePool(pool);
 
     return result;
 }

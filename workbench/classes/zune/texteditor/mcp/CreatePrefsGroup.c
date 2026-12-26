@@ -2,7 +2,7 @@
 
  TextEditor.mcc - Textediting MUI Custom Class
  Copyright (C) 1997-2000 Allan Odgaard
- Copyright (C) 2005-2014 TextEditor.mcc Open Source Team
+ Copyright (C) 2005-2021 TextEditor.mcc Open Source Team
 
  This library is free software; you can redistribute it and/or
  modify it under the terms of the GNU Lesser General Public
@@ -406,14 +406,14 @@ Object *CreatePrefsGroup(struct InstData_MCP *data)
             Child, VSpace(0),
             Child, ColGroup(2),
               Child, TxtLabel(tr(MSG_Label_UndoLevel), 0),
-              Child, data->undosize = SliderObject,
+              Child, data->o[MCP_UndoSize] = SliderObject,
                 MUIA_ShortHelp, tr(MSG_HelpBubble_UndoLevel),
                 MUIA_Numeric_Min, 0,
                 MUIA_Numeric_Max, 2000,
                 MUIA_CycleChain, TRUE,
               End,
               Child, TxtLabel(tr(MSG_Label_TabSize), 0),
-              Child, data->tabsize = SliderObject,
+              Child, data->o[MCP_TabSize] = SliderObject,
                 MUIA_ShortHelp, tr(MSG_HELP_TABSIZE),
                 MUIA_Numeric_Min, 2,
                 MUIA_Numeric_Max, 12,
@@ -423,13 +423,13 @@ Object *CreatePrefsGroup(struct InstData_MCP *data)
               Child, TxtLabel(tr(MSG_Label_Smooth), 0),
               Child, HGroup,
                 MUIA_ShortHelp, tr(MSG_HelpBubble_Smooth),
-                Child, data->smooth = MUI_MakeObject(MUIO_Checkmark, NULL),
+                Child, data->o[MCP_Smooth] = MUI_MakeObject(MUIO_Checkmark, NULL),
                 Child, HSpace(0),
               End,
               Child, TxtLabel(tr(MSG_Label_SelectPointer), 0),
               Child, HGroup,
                 MUIA_ShortHelp, tr(MSG_HELP_SelectPointer),
-                Child, data->selectPointer = MUI_MakeObject(MUIO_Checkmark, NULL),
+                Child, data->o[MCP_SelectPointer] = MUI_MakeObject(MUIO_Checkmark, NULL),
                 Child, HSpace(0),
               End,
             End,
@@ -448,26 +448,26 @@ Object *CreatePrefsGroup(struct InstData_MCP *data)
             MUIA_FrameTitle, tr(MSG_GroupTitle_Design),
 
             Child, TxtLabel(tr(MSG_Label_Frame), 0),
-            Child, data->frame = MUI_NewObject("Popframe.mui",
+            Child, data->o[MCP_Frame] = MUI_NewObject("Popframe.mui",
               MUIA_Window_Title, tr(MSG_PopWinTitle_Frame),
               MUIA_ShortHelp, tr(MSG_HELP_DESIGN_FRAME),
               MUIA_CycleChain, TRUE,
             End,
             Child, TxtLabel(tr(MSG_Label_Background), 0),
-            Child, data->background = MUI_NewObject("Popimage.mui",
+            Child, data->o[MCP_Background] = MUI_NewObject("Popimage.mui",
               MUIA_Window_Title, tr(MSG_PopWinTitle_Background),
               MUIA_ShortHelp, tr(MSG_HELP_DESIGN_BACKGROUND),
               MUIA_Imageadjust_Type, 2,
               MUIA_CycleChain, TRUE,
             End,
             Child, TxtLabel(tr(MSG_Label_Text), 0),
-            Child, data->textcolor = PoppenObject,
+            Child, data->o[MCP_TextColor] = PoppenObject,
               MUIA_Window_Title, tr(MSG_PopWinTitle_Text),
               MUIA_ShortHelp, tr(MSG_HELP_DESIGN_TEXT),
               MUIA_CycleChain, TRUE,
             End,
             Child, TxtLabel(tr(MSG_Label_Highlight), 0),
-            Child, data->highlightcolor = PoppenObject,
+            Child, data->o[MCP_HighlightColor] = PoppenObject,
               MUIA_Window_Title, tr(MSG_PopWinTitle_Highlight),
               MUIA_ShortHelp, tr(MSG_HELP_DESIGN_HIGHLIGHT),
               MUIA_CycleChain, TRUE,
@@ -480,13 +480,13 @@ Object *CreatePrefsGroup(struct InstData_MCP *data)
             MUIA_Frame, MUIV_Frame_Group,
             MUIA_FrameTitle, tr(MSG_GroupTitle_Separator),
             Child, TxtLabel(tr(MSG_Label_SeparatorShine), 0),
-            Child, data->separatorshine = PoppenObject,
+            Child, data->o[MCP_SeparatorShine] = PoppenObject,
               MUIA_Window_Title, tr(MSG_PopWinTitle_SeparatorShine),
               MUIA_ShortHelp, tr(MSG_HELP_SEPARATOR_SHINE),
               MUIA_CycleChain, TRUE,
             End,
             Child, TxtLabel(tr(MSG_Label_SeparatorShadow), 0),
-            Child, data->separatorshadow = PoppenObject,
+            Child, data->o[MCP_SeparatorShadow] = PoppenObject,
               MUIA_Window_Title, tr(MSG_PopWinTitle_SeparatorShadow),
               MUIA_ShortHelp, tr(MSG_HELP_SEPARATOR_SHADOW),
               MUIA_CycleChain, TRUE,
@@ -506,23 +506,23 @@ Object *CreatePrefsGroup(struct InstData_MCP *data)
             Child, ColGroup(2),
               Child, TxtLabel(tr(MSG_Label_Normal), 0),
               Child, PopaslObject,
-                MUIA_Popstring_String,  data->normalfont = BetterStringObject,
+                MUIA_Popstring_String, data->o[MCP_NormalFont] = BetterStringObject,
                   StringFrame,
                   MUIA_CycleChain, TRUE,
                 End,
-                MUIA_Popstring_Button,  popNormalFontButton = MUI_MakeObject(MUIO_PopButton, mui39 == TRUE ? MUII_PopFont : MUII_PopUp),
-                MUIA_Popasl_Type,     ASL_FontRequest,
+                MUIA_Popstring_Button, popNormalFontButton = MUI_MakeObject(MUIO_PopButton, mui39 == TRUE ? MUII_PopFont : MUII_PopUp),
+                MUIA_Popasl_Type, ASL_FontRequest,
                 MUIA_ShortHelp, tr(MSG_HELP_FONTS_NORMAL),
               End,
               Child, TxtLabel(tr(MSG_Label_Fixed), 0),
               Child, PopaslObject,
-                MUIA_Popstring_String,  data->fixedfont = BetterStringObject,
+                MUIA_Popstring_String,  data->o[MCP_FixedFont] = BetterStringObject,
                   StringFrame,
                   MUIA_CycleChain, TRUE,
                 End,
-                MUIA_Popstring_Button,  popFixedFontButton = MUI_MakeObject(MUIO_PopButton, mui39 == TRUE ? MUII_PopFont : MUII_PopUp),
-                MUIA_Popasl_Type,     ASL_FontRequest,
-                ASLFO_Flags,        FOF_FIXEDWIDTHONLY,
+                MUIA_Popstring_Button, popFixedFontButton = MUI_MakeObject(MUIO_PopButton, mui39 == TRUE ? MUII_PopFont : MUII_PopUp),
+                MUIA_Popasl_Type, ASL_FontRequest,
+                ASLFO_Flags, FOF_FIXEDWIDTHONLY,
                 MUIA_ShortHelp, tr(MSG_HELP_FONTS_FIXED),
               End,
             End,
@@ -534,25 +534,25 @@ Object *CreatePrefsGroup(struct InstData_MCP *data)
             MUIA_FrameTitle, tr(MSG_GroupTitle_Cursor),
             MUIA_Group_Columns, 2,
             Child, TxtLabel(tr(MSG_Label_Cursor), 0),
-            Child, data->cursorcolor = PoppenObject,
+            Child, data->o[MCP_CursorColor] = PoppenObject,
               MUIA_Window_Title, tr(MSG_PopWinTitle_Cursor),
               MUIA_ShortHelp, tr(MSG_HELP_CURSOR_NORMAL),
               MUIA_CycleChain, TRUE,
             End,
             Child, TxtLabel(tr(MSG_Label_Selected), 0),
-            Child, data->markedcolor = PoppenObject,
+            Child, data->o[MCP_MarkedColor] = PoppenObject,
               MUIA_Window_Title, tr(MSG_PopWinTitle_Selected),
               MUIA_ShortHelp, tr(MSG_HELP_CURSOR_SELECTED),
               MUIA_CycleChain, TRUE,
             End,
             Child, TxtLabel(tr(MSG_Label_InactiveColor), 0),
-            Child, data->inactiveColor = PoppenObject,
+            Child, data->o[MCP_InactiveColor] = PoppenObject,
               MUIA_Window_Title, tr(MSG_PopWinTitle_InactiveColor),
               MUIA_ShortHelp, tr(MSG_HELP_CURSOR_INACTIVE),
               MUIA_CycleChain, TRUE,
             End,
             Child, TxtLabel(tr(MSG_Label_Width), 0),
-            Child, data->cursorwidth = NewObject(widthslider_mcc->mcc_Class, NULL,
+            Child, data->o[MCP_CursorWidth] = NewObject(widthslider_mcc->mcc_Class, NULL,
               MUIA_Numeric_Min, 1,
               MUIA_Numeric_Max, 6,
               MUIA_Numeric_Format, tr(MSG_SliderText_StdWidth),
@@ -560,7 +560,7 @@ Object *CreatePrefsGroup(struct InstData_MCP *data)
               MUIA_CycleChain, TRUE,
             End,
             Child, TxtLabel(tr(MSG_Label_BlinkSpeed), 0),
-            Child, data->blinkspeed = NewObject(speedslider_mcc->mcc_Class, NULL,
+            Child, data->o[MCP_BlinkSpeed] = NewObject(speedslider_mcc->mcc_Class, NULL,
               MUIA_Numeric_Min, 0,
               MUIA_Numeric_Max, 20,
               MUIA_Numeric_Format, tr(MSG_SliderText_StdSpeed),
@@ -571,7 +571,7 @@ Object *CreatePrefsGroup(struct InstData_MCP *data)
             Child, HGroup,
               MUIA_VertWeight, 0,
               MUIA_ShortHelp, tr(MSG_HELP_InactiveCursor),
-              Child, data->inactiveCursor = MUI_MakeObject(MUIO_Checkmark, NULL),
+              Child, data->o[MCP_InactiveCursor] = MUI_MakeObject(MUIO_Checkmark, NULL),
               Child, HSpace(0),
             End,
           End,
@@ -582,9 +582,9 @@ Object *CreatePrefsGroup(struct InstData_MCP *data)
         Child, HGroup,
           Child, defaultkeys = SimpleButton(tr(MSG_Button_DefaultKeys)),
           Child, TxtLabel(tr(MSG_Label_BlkQual), 1000),
-          Child, data->blockqual = MUI_MakeObject(MUIO_Cycle, NULL, data->cycleentries),
+          Child, data->o[MCP_BlockQual] = MUI_MakeObject(MUIO_Cycle, NULL, data->cycleentries),
         End,
-        Child, data->keybindings = ListviewObject,
+        Child, data->o[MCP_Keybindings] = ListviewObject,
           MUIA_CycleChain, TRUE,
           MUIA_Listview_DragType, MUIV_Listview_DragType_Immediate,
           MUIA_Listview_List, keylist = ListObject,
@@ -595,8 +595,8 @@ Object *CreatePrefsGroup(struct InstData_MCP *data)
             MUIA_List_DestructHook,   &ListDestructHook,
             MUIA_List_DisplayHook,    &ListDisplayHook,
             MUIA_List_DragSortable,   TRUE,
-            MUIA_List_Format,         "P=\33r W=100 0, P=\33c 1, 2",
-//            MUIA_List_Format, "P=\33r W=100 0, P=\33c NoTB NoBar 1, 2",
+            MUIA_List_Format,         "P=\33r W=100, P=\33c,",
+//            MUIA_List_Format, "P=\33r W=100, P=\33c NoTB NoBar,",
 //            MUIA_List_SourceArray, keybindings,
 //            MUIA_List_TitleClick, TRUE,
 //            MUIA_List_DragType, MUIV_List_DragType_Default,
@@ -666,22 +666,22 @@ Object *CreatePrefsGroup(struct InstData_MCP *data)
 
         Child, ColGroup(3),
           Child, TxtLabel(tr(MSG_Label_LookupCmd), 0),
-          Child, data->LookupExeType = CycleObject,
+          Child, data->o[MCP_LookupExeType] = CycleObject,
             MUIA_Cycle_Entries, data->execution,
             MUIA_Weight, 0,
             MUIA_CycleChain, TRUE,
           End,
-          Child, data->lookupcmd = BetterStringObject, StringFrame,
+          Child, data->o[MCP_LookupCommand] = BetterStringObject, StringFrame,
             MUIA_ShortHelp, tr(MSG_HELP_SPELLCHECKER_LOOKUP_CMD),
             MUIA_CycleChain, TRUE,
           End,
           Child, TxtLabel(tr(MSG_Label_SuggestCmd), 0),
-          Child, data->SuggestExeType = CycleObject,
+          Child, data->o[MCP_SuggestExeType] = CycleObject,
             MUIA_Cycle_Entries, data->execution,
             MUIA_Weight, 0,
             MUIA_CycleChain, TRUE,
           End,
-          Child, data->suggestcmd = BetterStringObject, StringFrame,
+          Child, data->o[MCP_SuggestCommand] = BetterStringObject, StringFrame,
             MUIA_String_AdvanceOnCR, TRUE,
             MUIA_ShortHelp, tr(MSG_HELP_SPELLCHECKER_SUGGEST_CMD),
             MUIA_CycleChain, TRUE,
@@ -689,9 +689,9 @@ Object *CreatePrefsGroup(struct InstData_MCP *data)
         End,
         Child, ColGroup(2),
           Child, TxtLabel(tr(MSG_Label_SpellNType), 1000),
-          Child, data->typenspell = MUI_MakeObject(MUIO_Checkmark, NULL),
+          Child, data->o[MCP_TypeNSpell] = MUI_MakeObject(MUIO_Checkmark, NULL),
           Child, TxtLabel(tr(MSG_Label_LookupWords), 1000),
-          Child, data->CheckWord = MUI_MakeObject(MUIO_Checkmark, NULL),
+          Child, data->o[MCP_CheckWord] = MUI_MakeObject(MUIO_Checkmark, NULL),
           MUIA_Weight, 0,
         End,
 
@@ -775,21 +775,21 @@ Object *CreatePrefsGroup(struct InstData_MCP *data)
 */
     set(editor, MUIA_TextEditor_Slider, slider);
 
-    set(data->blockqual, MUIA_ShortHelp, tr(MSG_HelpBubble_BlockQual));
-    set(data->typenspell, MUIA_ShortHelp, tr(MSG_HelpBubble_TypeNSpell));
-    set(data->CheckWord, MUIA_ShortHelp, tr(MSG_HelpBubble_CheckWord));
+    set(data->o[MCP_BlockQual], MUIA_ShortHelp, tr(MSG_HelpBubble_BlockQual));
+    set(data->o[MCP_TypeNSpell], MUIA_ShortHelp, tr(MSG_HelpBubble_TypeNSpell));
+    set(data->o[MCP_CheckWord], MUIA_ShortHelp, tr(MSG_HelpBubble_CheckWord));
     set(defaultkeys, MUIA_ShortHelp, tr(MSG_HELP_BUTTON_DEFAULTKEYS));
     set(defaultkeys, MUIA_CycleChain, TRUE);
     set(data->hotkey, MUIA_ShortHelp, tr(MSG_HELP_BUTTON_SNOOP));
     set(data->insertkey, MUIA_ShortHelp, tr(MSG_HELP_BUTTON_INSERT));
     set(data->deletekey, MUIA_ShortHelp, tr(MSG_HELP_BUTTON_DELETE));
 
-    set(data->hotkey, MUIA_String_AttachedList, data->keybindings);
+    set(data->hotkey, MUIA_String_AttachedList, data->o[MCP_Keybindings]);
     set(popbutton, MUIA_CycleChain, TRUE);
     set(popNormalFontButton, MUIA_CycleChain, TRUE);
     set(popFixedFontButton, MUIA_CycleChain, TRUE);
 
-    DoMethod(data->lookupcmd, MUIM_Notify, MUIA_String_Acknowledge, MUIV_EveryTime, MUIV_Notify_Window, 3, MUIM_Set, MUIA_Window_ActiveObject, data->suggestcmd);
+    DoMethod(data->o[MCP_LookupCommand], MUIM_Notify, MUIA_String_Acknowledge, MUIV_EveryTime, MUIV_Notify_Window, 3, MUIM_Set, MUIA_Window_ActiveObject, data->o[MCP_SuggestCommand]);
 
     DoMethod(button, MUIM_Notify, MUIA_Selected, TRUE, MUIV_Notify_Window, 3, MUIM_Set, MUIA_Window_ActiveObject, data->hotkey);
     DoMethod(button, MUIM_Notify, MUIA_Selected, FALSE, data->hotkey, 3, MUIM_Set, MUIA_String_Acknowledge, TRUE);
@@ -919,6 +919,9 @@ Object *CreatePrefsGroup(struct InstData_MCP *data)
 
     DoMethod(editor, MUIM_Notify, MUIA_TextEditor_UndoAvailable, MUIV_EveryTime, (Object *)DoMethod(data->editpopup,MUIM_FindUData, 5), 3, MUIM_Set, MUIA_Menuitem_Enabled, MUIV_TriggerValue);
     DoMethod(editor, MUIM_Notify, MUIA_TextEditor_RedoAvailable, MUIV_EveryTime, (Object *)DoMethod(data->editpopup,MUIM_FindUData, 6), 3, MUIM_Set, MUIA_Menuitem_Enabled, MUIV_TriggerValue);
+
+    // disable the pointer checkmark in case MUI already handles custom pointer types
+    set(data->o[MCP_SelectPointer], MUIA_Disabled, xget(editor, MUIA_PointerType) != MUIV_PointerType_Normal);
   }
 
   RETURN(group);

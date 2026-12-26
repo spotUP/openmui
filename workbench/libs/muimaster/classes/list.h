@@ -417,6 +417,26 @@ enum
 
 #define MUIV_NList_SelectChange_Flag_Multi (1 << 0)
 
+/* MUI 4/5's names: these belong to List there, with Listview's numbers */
+#define MUIA_List_ClickColumn    MUIA_Listview_ClickColumn
+#define MUIA_List_DefClickColumn MUIA_Listview_DefClickColumn
+#define MUIA_List_DoubleClick    MUIA_Listview_DoubleClick
+#define MUIA_List_DragType       MUIA_Listview_DragType
+#define MUIA_List_Input          MUIA_Listview_Input
+#define MUIA_List_MultiSelect    MUIA_Listview_MultiSelect
+#define MUIA_List_ScrollerPos    MUIA_Listview_ScrollerPos
+#define MUIA_List_SelectChange   MUIA_Listview_SelectChange
+#define MUIV_List_DragType_None         0
+#define MUIV_List_DragType_Immediate    1
+#define MUIV_List_MultiSelect_None      0
+#define MUIV_List_MultiSelect_Default   1
+#define MUIV_List_MultiSelect_Shifted   2
+#define MUIV_List_MultiSelect_Always    3
+#define MUIV_List_ScrollerPos_Default   0
+#define MUIV_List_ScrollerPos_Left      1
+#define MUIV_List_ScrollerPos_Right     2
+#define MUIV_List_ScrollerPos_None      3
+
 
 extern const struct __MUIBuiltinClass _MUI_List_desc;   /* PRIV */
 

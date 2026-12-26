@@ -305,10 +305,12 @@ IPTR Rectangle__OM_NEW(struct IClass *cl, Object *obj, struct opSet *msg)
             Rectangle_SetTitle(data, (STRPTR) tag->ti_Data);
             break;
         case MUIA_Rectangle_HBar:
-            data->title = (data->title & ~3) | RECTANGLE_TYPE_HBAR;
+            data->title = (data->title & ~3)
+                | (tag->ti_Data ? RECTANGLE_TYPE_HBAR : 0);
             break;
         case MUIA_Rectangle_VBar:
-            data->title = (data->title & ~3) | RECTANGLE_TYPE_VBAR;
+            data->title = (data->title & ~3)
+                | (tag->ti_Data ? RECTANGLE_TYPE_VBAR : 0);
             break;
         }
     }
@@ -350,14 +352,6 @@ IPTR Rectangle__OM_GET(struct IClass *cl, Object *obj, struct opGet *msg)
 
     switch (msg->opg_AttrID)
     {
-    case MUIA_Version:
-        STORE = ZUNE68_BUILTIN_VERSION;
-        return TRUE;
-
-    case MUIA_Revision:
-        STORE = ZUNE68_BUILTIN_REVISION;
-        return TRUE;
-
     case MUIA_Rectangle_BarTitle:
         STORE = RECT_TITLE(data) ? (IPTR) RECT_TITLE(data)->text : 0;
         return TRUE;

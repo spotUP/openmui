@@ -7,7 +7,9 @@ TextEditor.mcc/MUIA_TextEditor_AutoClip
 TextEditor.mcc/MUIA_TextEditor_ColorMap
 TextEditor.mcc/MUIA_TextEditor_Columns
 TextEditor.mcc/MUIA_TextEditor_Contents
+TextEditor.mcc/MUIA_TextEditor_ContentsChanged
 TextEditor.mcc/MUIA_TextEditor_ConvertTabs
+TextEditor.mcc/MUIA_TextEditor_CursorIndex
 TextEditor.mcc/MUIA_TextEditor_CursorPosition
 TextEditor.mcc/MUIA_TextEditor_CursorX
 TextEditor.mcc/MUIA_TextEditor_CursorY
@@ -16,14 +18,20 @@ TextEditor.mcc/MUIA_TextEditor_ExportHook
 TextEditor.mcc/MUIA_TextEditor_ExportWrap
 TextEditor.mcc/MUIA_TextEditor_FixedFont
 TextEditor.mcc/MUIA_TextEditor_Flow
+TextEditor.mcc/MUIA_TextEditor_FreeHoriz
+TextEditor.mcc/MUIA_TextEditor_FreeVert
+TextEditor.mcc/MUIA_TextEditor_GlobalFlow
 TextEditor.mcc/MUIA_TextEditor_HasChanged
+TextEditor.mcc/MUIA_TextEditor_HorizontalSlider
 TextEditor.mcc/MUIA_TextEditor_ImportHook
 TextEditor.mcc/MUIA_TextEditor_ImportWrap
+TextEditor.mcc/MUIA_TextEditor_InactiveContents
 TextEditor.mcc/MUIA_TextEditor_InsertMode         (not yet implemented...)
 TextEditor.mcc/MUIA_TextEditor_InVirtualGroup
 TextEditor.mcc/MUIA_TextEditor_KeyUpFocus
 TextEditor.mcc/MUIA_TextEditor_Keywords
 TextEditor.mcc/MUIA_TextEditor_MatchedKeyword
+TextEditor.mcc/MUIA_TextEditor_MetaDataChanged
 TextEditor.mcc/MUIA_TextEditor_PasteColors
 TextEditor.mcc/MUIA_TextEditor_PasteStyles
 TextEditor.mcc/MUIA_TextEditor_Pen
@@ -34,6 +42,7 @@ TextEditor.mcc/MUIA_TextEditor_Prop_Visible
 TextEditor.mcc/MUIA_TextEditor_Quiet
 TextEditor.mcc/MUIA_TextEditor_ReadOnly
 TextEditor.mcc/MUIA_TextEditor_RedoAvailable
+TextEditor.mcc/MUIA_TextEditor_RGBMode
 TextEditor.mcc/MUIA_TextEditor_Rows
 TextEditor.mcc/MUIA_TextEditor_Separator
 TextEditor.mcc/MUIA_TextEditor_Slider
@@ -50,10 +59,11 @@ TextEditor.mcc/MUIA_TextEditor_WrapWords
 TextEditor.mcc/MUIM_TextEditor_ARexxCmd
 TextEditor.mcc/MUIM_TextEditor_BlockInfo
 TextEditor.mcc/MUIM_TextEditor_ClearText
-TextEditor.mcc/MUIM_TextEditor_SetBlock
+TextEditor.mcc/MUIM_TextEditor_CursorXYToIndex
 TextEditor.mcc/MUIM_TextEditor_ExportBlock
 TextEditor.mcc/MUIM_TextEditor_ExportText
 TextEditor.mcc/MUIM_TextEditor_HandleError
+TextEditor.mcc/MUIM_TextEditor_IndexToCursorXY
 TextEditor.mcc/MUIM_TextEditor_InsertText
 TextEditor.mcc/MUIM_TextEditor_MacroBegin         (not yet implemented...)
 TextEditor.mcc/MUIM_TextEditor_MacroEnd           (not yet implemented...)
@@ -62,11 +72,13 @@ TextEditor.mcc/MUIM_TextEditor_MarkText
 TextEditor.mcc/MUIM_TextEditor_QueryKeyAction
 TextEditor.mcc/MUIM_TextEditor_Replace
 TextEditor.mcc/MUIM_TextEditor_Search
+TextEditor.mcc/MUIM_TextEditor_SetBlock
+TextEditor.mcc/MUIM_TextEditor_TestPos
 TextEditor.mcc/TextEditor.mcc
 
     *******************************************************************
-    Copyright (C) 2005-2014 TextEditor.mcc Open Source Team
-    $Id: MCC_TextEditor.doc 945 2014-01-26 09:03:06Z damato $
+    Copyright (C) 2005-2021 TextEditor.mcc Open Source Team
+    $Id$
 
     TextEditor.mcc is a multiline string gadget which holds most of the
     functions of a normal text editor including some special function-
@@ -234,6 +246,7 @@ TextEditor.mcc/MUIM_TextEditor_Search
         Set the desired width, in characters.
 
     SEE ALSO
+        MUIA_TextEditor_FreeHoriz, MUIA_TextEditor_FreeVert,
         MUIA_TextEditor_Rows
 
 TextEditor.mcc/MUIA_TextEditor_Contents
@@ -260,6 +273,31 @@ TextEditor.mcc/MUIM_TextEditor_Search
         MUIA_TextEditor_ConvertTabs, MUIA_TextEditor_ImportHook
         MUIM_TextEditor_InsertText
 
+TextEditor.mcc/MUIA_TextEditor_ContentsChanged
+
+    NAME
+        MUIA_TextEditor_ContentsChanged -- [ISG], BOOL
+
+    FUNCTION
+        This tag will show if the contents of the gadget have changed.
+        In contrast to MUIA_TextEditor_HasChanged it will reflect changes to
+        the textual contents only, but not changes to the metadata like
+        alignment, color or style.
+        You can take notify on this tag, so that you can connect it with
+        a checkmark or text object.
+
+        You should set this tag to FALSE whenever you reacted on a change and
+        want to be notified about new changes.
+
+        The tag is currently not affected by:
+         MUIA_TextEditor_Contents, MUIM_TextEditor_ClearText
+         MUIM_TextEditor_Export, MUIM_TextEditor_Import
+
+        ... but comments are welcome :)
+
+    SEE ALSO
+        MUIA_TextEditor_HasChanged, MUIA_TextEditor_MetaDataChanged
+
 TextEditor.mcc/MUIA_TextEditor_ConvertTabs
 
     NAME
@@ -277,6 +315,18 @@ TextEditor.mcc/MUIM_TextEditor_Search
 
     SEE ALSO
 
+
+TextEditor.mcc/MUIA_TextEditor_CursorIndex
+
+    NAME
+        MUIA_TextEditor_CursorIndex (v15.47) -- [ISG], ULONG
+
+    FUNCTION
+        You can get or set the cursor's X and Y position with this tag.
+        The first character of the full text has index 0.
+
+    SEE ALSO
+        MUIA_TextEditor_CursorX, MUIA_TextEditor_CursorY
 
 TextEditor.mcc/MUIA_TextEditor_CursorPosition
 
@@ -315,7 +365,7 @@ TextEditor.mcc/MUIM_TextEditor_Search
         it will be automatically truncated.
 
     SEE ALSO
-        MUIA_TextEditor_CursorY
+        MUIA_TextEditor_CursorIndex, MUIA_TextEditor_CursorY
 
 TextEditor.mcc/MUIA_TextEditor_CursorY
 
@@ -330,7 +380,7 @@ TextEditor.mcc/MUIM_TextEditor_Search
         be automatically truncated.
 
     SEE ALSO
-        MUIA_TextEditor_CursorX
+        MUIA_TextEditor_CursorIndex, MUIA_TextEditor_CursorX
 
 TextEditor.mcc/MUIA_TextEditor_DoubleClickHook
 
@@ -464,10 +514,63 @@ TextEditor.mcc/MUIM_TextEditor_Search
         MUIV_TextEditor_Flow_Justified (not yet implemented)
 
     FUNCTION
-        Set/get the current paragraph's alignment.
+        Set/get the current paragraph's alignment, unless
+        MUIA_TextEditor_GlobalFlow is set to TRUE. In the latter case this
+        attribute will affect the global alignment instead.
 
         If an area is marked while you set this attribute, then the new
         alignment will be set for the complete area.
+
+        If you want to set the global alignment MUIA_TextEditor_Global MUST
+        be set to TRUE ahead of MUIA_TextEditor_Flow, otherwise the previous
+        (and most probably line based) alignment will be set instead.
+
+    SEE ALSO
+        MUIA_TextEditor_GlobalFlow
+
+TextEditor.mcc/MUIA_TextEditor_FreeHoriz
+
+    NAME
+        MUIA_TextEditor_FreeHoriz -- [ISG], BOOL
+
+    FUNCTION
+        When MUIA_TextEditor_Columns is set to a non-zero value the object
+        cannot be resized larger than the set amount of columns. Settings this
+        attribute to TRUE will override that limitation.
+
+        Defaults to FALSE.
+
+    SEE ALSO
+        MUIA_TextEditor_Columns
+
+TextEditor.mcc/MUIA_TextEditor_FreeVert
+
+    NAME
+        MUIA_TextEditor_FreeVert -- [ISG], BOOL
+
+    FUNCTION
+        When MUIA_TextEditor_Rows is set to a non-zero value the object
+        cannot be resized larger than the set amount of rows. Settings this
+        attribute to TRUE will override that limitation.
+
+        Defaults to FALSE.
+
+    SEE ALSO
+        MUIA_TextEditor_Rows
+
+TextEditor.mcc/MUIA_TextEditor_GlobalFlow
+
+    NAME
+        MUIA_TextEditor_GlobalFlow -- [ISG], BOOL
+
+    FUNCTION
+        Enable/disable the global alignment setting. If set to TRUE then the
+        individual line based alignment will be disabled temporarily.
+
+        Defaults to FALSE.
+
+    SEE ALSO
+        MUIA_TextEditor_Flow
 
 TextEditor.mcc/MUIA_TextEditor_HasChanged
 
@@ -482,6 +585,11 @@ TextEditor.mcc/MUIM_TextEditor_Search
         You should set this tag to FALSE whenever you export the contents
         of the gadget or overwrite them with something new.
 
+        Setting this attribute will automatically apply the same value to
+        these attributes as well:
+          - MUIA_TextEditor_ContentsChanged
+          - MUIA_TextEditor_MetaDataChanged
+
         Even if you have set up notification on this tag, you should
         still get() it before you kill the text, because this makes it
         possible to do some advanced testing to see if the text has
@@ -494,6 +602,26 @@ TextEditor.mcc/MUIM_TextEditor_Search
          MUIM_TextEditor_Export, MUIM_TextEditor_Import
 
         ... but comments are welcome :)
+
+    SEE ALSO
+        MUIA_TextEditor_ContentsChanged, MUIA_TextEditor_MetaChanged
+
+TextEditor.mcc/MUIA_TextEditor_HorizontalSlider
+
+    NAME
+        MUIA_TextEditor_HorizontalSlider -- [IS.], Object *
+
+    FUNCTION
+        You should give a pointer to a prop object to allow connection
+        between the editor gadget and the prop object for horizontal scrolling.
+
+        Passing a NULL as pointer will turn horizontal scrolling facilities off.
+
+        Horizontal scrolling is only available in NoWrap mode.
+
+    SEE ALSO
+        MUIA_TextEditor_Slider
+        MUIA_TextEditor_WrapMode
 
 TextEditor.mcc/MUIA_TextEditor_ImportHook
 
@@ -518,8 +646,11 @@ TextEditor.mcc/MUIM_TextEditor_Search
          <ESC> + i      Set the soft style to italic.
          <ESC> + n      Set the soft style back to normal.
          <ESC> + h      Highlight the current line.
-         <ESC> + p[x]   Change to color x, where x is taken from the colormap.
-                        0 means normal.  The color is reset for each new line.
+         <ESC> + p[x]   Change the color to pen #x, where x is taken from the
+                        colormap. 0 means normal. The color is reset for each
+                        new line.
+         <ESC> + P[RRGGBB]   Change the color to RGB value RRGGBB (encoded in
+                        hexadecimal). The color is reset for each new line.
 
         The following sequences are only valid at the beginning of a line.
         If they are placed elsewhere, the result is undefined (they might
@@ -635,6 +766,19 @@ TextEditor.mcc/MUIM_TextEditor_Search
     FUNCTION
         Not yet implemented...
 
+TextEditor.mcc/MUIA_TextEditor_InactiveContents
+
+    NAME
+        MUIA_TextEditor_InactiveContents (v15.51) -- [ISG], STRPTR
+
+    FUNCTION
+        Set this to attribute to an alternative text, which will be displayed
+        when no other text has been entered by the user or been set by the
+        application and the editor object is not the active object.
+
+    SEE ALSO
+        MUIA_TextEditor_Contents
+
 TextEditor.mcc/MUIA_TextEditor_InVirtualGroup
 
     NAME
@@ -685,6 +829,31 @@ TextEditor.mcc/MUIM_TextEditor_Search
 
     SEE ALSO
         MUIA_TextEditor_Keywords
+
+TextEditor.mcc/MUIA_TextEditor_MetaDataChanged
+
+    NAME
+        MUIA_TextEditor_MetaDataChanged -- [ISG], BOOL
+
+    FUNCTION
+        This tag will show if the metadata of the gadget have changed.
+        In contrast to MUIA_TextEditor_HasChanged it will reflect changes to
+        the metadata only, like alignment, color or style, but not changes to
+        textual contents.
+        You can take notify on this tag, so that you can connect it with
+        a checkmark or text object.
+
+        You should set this tag to FALSE whenever you reacted on a change and
+        want to be notified about new changes.
+
+        The tag is currently not affected by:
+         MUIA_TextEditor_Contents, MUIM_TextEditor_ClearText
+         MUIM_TextEditor_Export, MUIM_TextEditor_Import
+
+        ... but comments are welcome :)
+
+    SEE ALSO
+        MUIA_TextEditor_ContentsChanged, MUIA_TextEditor_HasChanged
 
 TextEditor.mcc/MUIA_TextEditor_PasteColors
 
@@ -866,6 +1035,24 @@ TextEditor.mcc/MUIM_TextEditor_Search
     SEE ALSO
         MUIA_TextEditor_UndoAvailable
 
+TextEditor.mcc/MUIA_TextEditor_RGBMode
+
+    NAME
+        MUIA_TextEditor_RGBMode -- [ISG], BOOL
+
+    FUNCTION
+        Setting this attribute to TRUE will cause TextEditor.mcc to convert
+        all pen usages within the text to direct RGB values. The former pen
+        values will be completely forgotten then and only direct RGB values
+        will be used and exported from that time on. Note that such an object
+        will no longer produce the intended coloring on colormapped screens
+        as these cannot handle arbitrary direct RGB colors. Furthermore
+        already converted pens cannot be restored again when this attribute
+        is set to FALSE again.
+
+    SEE ALSO
+        MUIA_TextEditor_Contents
+
 TextEditor.mcc/MUIA_TextEditor_Rows
 
     NAME
@@ -875,7 +1062,8 @@ TextEditor.mcc/MUIM_TextEditor_Search
         Set the desired height, in lines.
 
     SEE ALSO
-        MUIA_TextEditor_Columns
+        MUIA_TextEditor_Columns, MUIA_TextEditor_FreeHoriz,
+        MUIA_TextEditor_FreeVert
 
 TextEditor.mcc/MUIA_TextEditor_Separator
 
@@ -918,6 +1106,7 @@ TextEditor.mcc/MUIM_TextEditor_Search
         the gadget needs to set two undocumented tags for the prop object.
 
     SEE ALSO
+        MUIA_TextEditor_HorizontalSlider,
         MUIA_TextEditor_Prop_DeltaFactor, MUIA_TextEditor_Prop_Entries
         MUIA_TextEditor_Prop_First, MUIA_TextEditor_Prop_Visible
 
@@ -1234,6 +1423,24 @@ TextEditor.mcc/MUIM_TextEditor_Search
     FUNCTION
         This will clear all the text in the gadget.
 
+TextEditor.mcc/MUIM_TextEditor_CursorXYToIndex
+
+    NAME
+        MUIM_TextEditor_CursorXYToIndex (v15.47)
+
+    SYNOPSIS
+        BOOL success = DoMethod(obj, MUIM_TextEditor_CursorXYToIndex,
+                                xpos, ypos, &index);
+
+    FUNCTION
+        Convert an X/Y cursor position pair into an index value.
+
+    RESULT
+        Boolean value indicating whether the passed coordinates lie withing the
+        available text or not (v15.49). The index will *ALWAYS* be updated, even
+        if the coordinates passed in are beyond the last character. Hence the
+        returned values might be inaccurate in case of failure.
+
 TextEditor.mcc/MUIM_TextEditor_ExportBlock
 
     NAME
@@ -1280,83 +1487,6 @@ TextEditor.mcc/MUIM_TextEditor_Search
         MUIA_TextEditor_ExportHook
         MUIM_TextEditor_InsertText
         MUIM_TextEditor_ExportText
-
- TextEditor.mcc/MUIM_TextEditor_SetBlock
-
-    NAME
-        MUIM_TextEditor_SetBlock (v15.29)
-
-    SYNOPSIS
-        DoMethod(obj, MUIM_TextEditor_SetBlock,
-                      ULONG startx, ULONG starty,
-                      ULONG stopx, ULONG stopy,
-                      ULONG operation, ULONG value);
-
-    FUNCTION
-        This method performs a specific operation on a text block that
-        is defined by four coordinates (startx,starty,stopx,stopy)
-        (see MUIM_TextEditor_BlockInfo). The types of operations that
-        can be performed are supplied via a flag variable 'operation'
-        and an optional value for all operations can be supplied via
-        'value'.
-
-        For the start/stop values these special values can be used
-        together with normal integer values:
-
-          MUIV_TextEditor_SetBlock_Min:
-            The value of the start/stop parameter where this special
-            value is used will be set to the minimum available (e.g.
-            start of line for startx).
-
-          MUIV_TextEditor_SetBlock_Max:
-            The value of the start/stop parameter where this special
-            value is used will be set to the maximum available (e.g.
-            end of line for stopx).
-
-        Possible flags for the 'operation' variable are:
-
-          MUIF_TextEditor_SetBlock_Color:
-            The text block will be assigned a text color in accordance
-            to the supplied color number in parameter 'value'.
-            (see MUIA_TextEditor_ColorMap and MUIA_TextEditor_Pen).
-
-          MUIF_TextEditor_SetBlock_StyleBold:
-            Depending on the content of the 'value' (TRUE/FALSE) the
-            selected text block will get the bold style added or
-            removed.
-
-          MUIF_TextEditor_SetBlock_StyleItalic:
-            Depending on the content of 'value' (TRUE/FALSE) the
-            selected text block will get the italic style added or
-            removed.
-
-          MUIF_TextEditor_SetBlock_StyleUnderline:
-            Depending on the content of 'value' (TRUE/FALSE) the
-            selected text block will get the underline style added or
-            removed.
-
-          MUIF_TextEditor_SetBlock_Flow:
-            Depending on the content of 'value' the selected text block
-            will change it's alignment.
-            (see MUIA_TextEditor_Flow for possible values)
-
-    RESULT
-        TRUE if operation succeeded, FALSE if it failed (e.g. invalid
-        start or stop values have been specified)
-
-    NOTE
-        When combining multiple operations via flags, care have to be
-        taken for the content of 'value'. E.g. it is not possible to
-        have bold style added and italic style removed because of the
-        global usage of the 'value' parameter. So for mutual exclusive
-        operations you will have to call this method multiple times.
-
-    SEE ALSO
-        MUIA_TextEditor_ExportBlock
-        MUIM_TextEditor_BlockInfo
-        MUIA_TextEditor_ColorMap
-        MUIA_TextEditor_Pen
-        MUIA_TextEditor_Flow
 
 TextEditor.mcc/MUIM_TextEditor_ExportText
 
@@ -1412,6 +1542,24 @@ TextEditor.mcc/MUIM_TextEditor_Search
 
     RESULT
         NONE
+
+TextEditor.mcc/MUIM_TextEditor_IndexToCursorXY
+
+    NAME
+        MUIM_TextEditor_IndexToCursorXY (v15.47)
+
+    SYNOPSIS
+        BOOL success = DoMethod(obj, MUIM_TextEditor_IndexToCursorXY,
+                                     index, &xpos, &ypos);
+
+    FUNCTION
+        Convert an index value into an X/Y cursor position pair.
+
+    RESULT
+        Boolean value indicating whether the passed index lies within the
+        available text or not (v15.49). The X/Y cursor positions will *ALWAYS*
+        be updated, even if the index passed in is beyond the last character.
+        Hence the returned values might be inaccurate in case of failure.
 
 TextEditor.mcc/MUIM_TextEditor_InsertText
 
@@ -1589,5 +1737,103 @@ TextEditor.mcc/MUIM_TextEditor_Search
         If the string is found, it will be automatically marked.  Thus,
         in case you want to replace it, simply clear the marked string and
         insert the new one.
+
+TextEditor.mcc/MUIM_TextEditor_SetBlock
+
+    NAME
+        MUIM_TextEditor_SetBlock (v15.29)
+
+    SYNOPSIS
+        DoMethod(obj, MUIM_TextEditor_SetBlock,
+                      ULONG startx, ULONG starty,
+                      ULONG stopx, ULONG stopy,
+                      ULONG operation, ULONG value);
+
+    FUNCTION
+        This method performs a specific operation on a text block that
+        is defined by four coordinates (startx,starty,stopx,stopy)
+        (see MUIM_TextEditor_BlockInfo). The types of operations that
+        can be performed are supplied via a flag variable 'operation'
+        and an optional value for all operations can be supplied via
+        'value'.
+
+        For the start/stop values these special values can be used
+        together with normal integer values:
+
+          MUIV_TextEditor_SetBlock_Min:
+            The value of the start/stop parameter where this special
+            value is used will be set to the minimum available (e.g.
+            start of line for startx).
+
+          MUIV_TextEditor_SetBlock_Max:
+            The value of the start/stop parameter where this special
+            value is used will be set to the maximum available (e.g.
+            end of line for stopx).
+
+        Possible flags for the 'operation' variable are:
+
+          MUIF_TextEditor_SetBlock_Color:
+            The text block will be assigned a text color in accordance
+            to the supplied color number in parameter 'value'.
+            (see MUIA_TextEditor_ColorMap and MUIA_TextEditor_Pen).
+
+          MUIF_TextEditor_SetBlock_StyleBold:
+            Depending on the content of the 'value' (TRUE/FALSE) the
+            selected text block will get the bold style added or
+            removed.
+
+          MUIF_TextEditor_SetBlock_StyleItalic:
+            Depending on the content of 'value' (TRUE/FALSE) the
+            selected text block will get the italic style added or
+            removed.
+
+          MUIF_TextEditor_SetBlock_StyleUnderline:
+            Depending on the content of 'value' (TRUE/FALSE) the
+            selected text block will get the underline style added or
+            removed.
+
+          MUIF_TextEditor_SetBlock_Flow:
+            Depending on the content of 'value' the selected text block
+            will change it's alignment.
+            (see MUIA_TextEditor_Flow for possible values)
+
+    RESULT
+        TRUE if operation succeeded, FALSE if it failed (e.g. invalid
+        start or stop values have been specified)
+
+    NOTE
+        When combining multiple operations via flags, care have to be
+        taken for the content of 'value'. E.g. it is not possible to
+        have bold style added and italic style removed because of the
+        global usage of the 'value' parameter. So for mutual exclusive
+        operations you will have to call this method multiple times.
+
+    SEE ALSO
+        MUIA_TextEditor_ExportBlock
+        MUIM_TextEditor_BlockInfo
+        MUIA_TextEditor_ColorMap
+        MUIA_TextEditor_Pen
+        MUIA_TextEditor_Flow
+
+TextEditor.mcc/MUIM_TextEditor_TestPos
+
+    NAME
+        MUIM_TextEditor_TestPos
+
+    SYNOPSIS
+        DoMethod(obj, MUIM_TextEditor_TestPos, LONG mx,
+                                               LONG my,
+                                               LONG *index,
+                                               LONG *cursorx,
+                                               LONG *cursory);
+
+    FUNCTION
+        Calculate the index within the text and the corresponding cursor
+        position from the given mouse coordinates.
+
+    RESULT
+        TRUE if the object is visible and the mouse coordinates were inside the
+        object's area. In this case the calculated index and cursor position
+        will be valid. Otherwise the calculated values will be -1.
 
 

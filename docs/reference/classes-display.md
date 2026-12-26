@@ -221,7 +221,7 @@ Display a color selected by a copied pen specification or by a borrowed referenc
 |---|---|---|---|---|
 | `MUIM_Pendisplay_SetColormap` | V13 | LONG colormap | yes | Select a color-map entry by setting a temporary pen specification. |
 | `MUIM_Pendisplay_SetMUIPen` | V13 | LONG muipen | yes | Select a MUI pen by setting a temporary pen specification. |
-| `MUIM_Pendisplay_SetRGB` | V13 | ULONG r; ULONG g; ULONG b | yes | Select an explicit RGB color by setting a temporary pen specification. |
+| `MUIM_Pendisplay_SetRGB` | V13 | ULONG red; ULONG green; ULONG blue | yes | Select an explicit RGB color by setting a temporary pen specification. |
 
 Also handled by the dispatcher: `OM_NEW`, `OM_DISPOSE`, `OM_SET`, `OM_GET`, `MUIM_Setup`, `MUIM_Cleanup`, `MUIM_AskMinMax`, `MUIM_Draw`, `MUIM_DragQuery`, `MUIM_DragDrop`.
 
@@ -239,7 +239,7 @@ Display a filled progress bar with optional formatted text.
 
 | Attribute | Since | ISG | Type | Meaning, default |
 |---|---|---|---|---|
-| `MUIA_Gauge_Current` | V4 | isg | LONG | Set or retrieve the stored progress value. Default zero. |
+| `MUIA_Gauge_Current` | V4 | isg | LONG | Set or retrieve the stored progress value. Default zero. *MUI 3.8 and MUI 5 behave the same.* |
 | `MUIA_Gauge_Divide` | V4 | isg | LONG | Set or retrieve the divisor applied to Current. Default 1. *A changed divisor requests reformatting and redraw; an unchanged tag is ignored for superclass notification processing.* |
 | `MUIA_Gauge_DupInfoText` | Zune | i.. | BOOL | Choose whether Gauge owns a copy of InfoText. |
 | `MUIA_Gauge_Horiz` | V4 | i.. | BOOL | Select the bar orientation during construction. Default FALSE for vertical; TRUE selects horizontal. |

@@ -2,7 +2,7 @@
 
  TextEditor.mcc - Textediting MUI Custom Class
  Copyright (C) 1997-2000 Allan Odgaard
- Copyright (C) 2005-2014 TextEditor.mcc Open Source Team
+ Copyright (C) 2005-2021 TextEditor.mcc Open Source Team
 
  This library is free software; you can redistribute it and/or
  modify it under the terms of the GNU Lesser General Public
@@ -35,15 +35,25 @@ LONG FlowSpace(struct InstData *data, UWORD flow, STRPTR text)
 {
   LONG flowspace = 0;
 
+  /* With these changes here, a line which is longer than the gadget width will have
+     zero flowspace (means will be alligned left) even if it is centered or right alligned.
+     So that we can horizontally scroll it right to see the rest of it. */
+
   ENTER();
+
+  if(isFlagSet(data->flags, FLG_GlobalFlow))
+    flow = data->GlobalFlow;
 
   if(flow != MUIV_TextEditor_Flow_Left)
   {
-    flowspace  = (_mwidth(data->object)-TextLengthNew(&data->tmprp, text, LineCharsWidth(data, text)-1, data->TabSizePixels));
-    flowspace -= (data->CursorWidth == 6) ? TextLength(&data->tmprp, " ", 1) : data->CursorWidth;
-    if(flow == MUIV_TextEditor_Flow_Center)
+    LONG textlength = TextLengthNew(&data->tmprp, text, LineCharsWidth(data, text)-1, data->TabSizePixels);
+
+    if(textlength < _mwidth(data->object))
     {
-      flowspace /= 2;
+      flowspace  = (_mwidth(data->object) - textlength);
+      flowspace -= (data->CursorWidth == 6) ? TextLength(&data->tmprp, " ", 1) : data->CursorWidth;
+      if(flow == MUIV_TextEditor_Flow_Center)
+        flowspace /= 2;
     }
   }
 
@@ -65,7 +75,7 @@ static LONG CursorOffset(struct InstData *data)
   // call TextFitNew() to find out how many chars would fit.
   if((lineCharsWidth = LineCharsWidth(data, text)) > 0)
   {
-    struct TextExtent tExtend;
+    struct TextExtentNew tExtend;
     LONG offset = data->pixel_x-FlowSpace(data, line->line.Flow, text);
 
     if(offset < 1)
@@ -609,7 +619,8 @@ BOOL CheckSep(struct InstData *data, char character)
 
   ENTER();
 
-  if(!IsAlNum(data->mylocale, (long)character))
+  // make sure to strip any possibly implicitly extended sign
+  if(!IsAlNum(data->mylocale, character & 0x000000ff))
   	isSep = TRUE;
 
   RETURN(isSep);
@@ -672,7 +683,7 @@ void PosFromCursor(struct InstData *data, LONG MouseX, LONG MouseY)
   ENTER();
 
   if(data->maxlines < data->totallines-data->visual_y+1)
-    limit += (data->maxlines * data->fontheight);
+    limit += ((data->maxlines+1) * data->fontheight);
   else
     limit += (data->totallines-data->visual_y+1)*data->fontheight;
 
@@ -683,7 +694,7 @@ void PosFromCursor(struct InstData *data, LONG MouseX, LONG MouseY)
 
   data->actualline = pos.line;
 
-  data->pixel_x = MouseX-_mleft(data->object)+1;
+  data->pixel_x = MouseX - _mleft(data->object)+1 + data->xpos;
 
   if(data->pixel_x < 1)
     data->pixel_x = 1;

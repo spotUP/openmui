@@ -5,7 +5,7 @@
                                            0x9d5100C0 to 0x9d5100FF
 
  Copyright (C) 1996-2001 by Gilles Masson
- Copyright (C) 2001-2014 NList Open Source Team
+ Copyright (C) 2001-2021 NList Open Source Team
 
  This library is free software; you can redistribute it and/or
  modify it under the terms of the GNU Lesser General Public
@@ -945,6 +945,9 @@ IPTR mNL_Set(struct IClass *cl,Object *obj,Msg msg)
       case MUIA_NList_ListBackground :
         SET_BG(data->NList_ListBackGround,data->BG_List_init);
         break;
+      case MUIA_NList_ListAltBackground :
+        SET_BG(data->NList_ListAltBackGround,data->BG_ListAlt_init);
+        break;
       case MUIA_NList_SelectBackground :
         SET_BG(data->NList_SelectBackground,data->BG_Select_init);
         break;
@@ -1262,6 +1265,7 @@ IPTR mNL_Get(struct IClass *cl,Object *obj,struct opGet *msg)
     case MUIA_NList_InactivePen:            *msg->opg_Storage = (ULONG) data->NList_InactivePen;        return( TRUE );
     case MUIA_NList_TitleBackground:        *msg->opg_Storage = (ULONG) data->NList_TitleBackGround;    return( TRUE );
     case MUIA_NList_ListBackground:         *msg->opg_Storage = (ULONG) data->NList_ListBackGround;    return( TRUE );
+    case MUIA_NList_ListAltBackground:      *msg->opg_Storage = (ULONG) data->NList_ListAltBackGround;    return( TRUE );
     case MUIA_NList_SelectBackground:       *msg->opg_Storage = (ULONG) data->NList_SelectBackground;    return( TRUE );
     case MUIA_NList_CursorBackground:       *msg->opg_Storage = (ULONG) data->NList_CursorBackground;    return( TRUE );
     case MUIA_NList_UnselCurBackground:     *msg->opg_Storage = (ULONG) data->NList_UnselCurBackground;    return( TRUE );

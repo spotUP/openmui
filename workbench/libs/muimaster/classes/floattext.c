@@ -565,7 +565,10 @@ static void SetTextLines(struct IClass *cl, Object *obj,
                     p[count] = '\0';
                     while (*p != '\0')
                     {
-                        if (*p == ' ' && justify)
+                        /* (not a leading space that skipchars drops: it
+                         * was not counted in the line's length) */
+                        if (*p == ' ' && justify
+                            && !(data->skipchars != NULL && is_empty))
                         {
                             /* Widen this run of spaces to justify the text */
 

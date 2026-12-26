@@ -134,7 +134,7 @@ This is a synchronous GUI call. Application methods and input handlers may run b
 
 **Bugs**
 
-The 32-button array has no bounds check. More labels can overwrite memory. A button-construction failure can leave a partial requester. Application return IDs are neither saved nor replayed. IDs from 1 through the number of constructed buttons plus 1 can terminate the requester even if they came from another application action; other return IDs are consumed without being returned to the caller.
+A button-construction failure can leave a partial requester. Application return IDs are neither saved nor replayed. IDs from 1 through the number of constructed buttons plus 1 can terminate the requester even if they came from another application action; other return IDs are consumed without being returned to the caller.
 
 ## MUI_AllocAslRequest
 
@@ -628,7 +628,7 @@ Offset -192, registers a0,d0.
 
 **Function**
 
-Begin a refresh pass for a damaged simple-refresh window. Set the rendering context's refresh flag, lock the screen's LayerInfo, and call intuition.library/BeginRefresh().
+Begin a refresh pass for a damaged window. Set the rendering context's refresh flag, lock the screen's LayerInfo, and call intuition.library/BeginRefresh().
 
 **Inputs**
 
@@ -638,7 +638,7 @@ Begin a refresh pass for a damaged simple-refresh window. Set the rendering cont
 
 **Result**
 
-TRUE if a refresh pass was begun. FALSE if there is no window, the window is not simple-refresh, its layer does not need refreshing, or this rendering context is already in refresh mode.
+TRUE if a refresh pass was begun. FALSE if there is no window, its layer does not need refreshing, or this rendering context is already in refresh mode.
 
 **Notes**
 

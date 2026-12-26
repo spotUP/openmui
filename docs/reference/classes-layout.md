@@ -49,7 +49,7 @@ Own an ordered set of Area-compatible children in a list of its own, as MUI does
 | `MUIM_Group_DoMethodNoForward` |  | ULONG DoMethodID | inherited or in a module | Set the private no-forward flag, dispatch the embedded method on this object and clear the flag before returning. |
 | `MUIM_Group_ExitChange` | V11 | (none) | inherited or in a module | Clear changing/changed flags and request Window recalculation when set up, unless an ancestor group is still changing. |
 | `MUIM_Group_ExitChange2` |  |  | inherited or in a module |  |
-| `MUIM_Group_InitChange` | V11 | (none) | inherited or in a module | Clear the changed marker and set the changing flag. |
+| `MUIM_Group_InitChange` | V11 | (none) | inherited or in a module | Clear the changed marker and set the changing flag. *Nested calls count, as in MUI 3.8: only the ExitChange that matches the first InitChange lays out again (up to 255 levels inside the first).* |
 | `MUIM_Group_MoveMember` |  | Object *o; LONG pos | inherited or in a module |  |
 | `MUIM_Group_Remove` | V8 | Object *obj | inherited or in a module | Hide the child when the Group is drawable, clean it when the Group is set up, disconnect it, decrement the stored count and remove it from the child list. |
 | `MUIM_Group_Reorder` |  | Object *after; Object *array[1] | inherited or in a module |  |
@@ -127,7 +127,7 @@ Display labeled tabs for a Group page set.
 | `MUIA_Register_Frame` |  | ig* |  | Store the requested frame flag and return it through the getter. *This attribute differs from Area Frame and Group register-frame title-child handling.* |
 | `MUIA_Register_Titles` |  | ig* |  | Provide the labels for the content pages, in child order. |
 
-Also handled by the dispatcher: `OM_NEW`, `OM_GET`, `OM_DISPOSE`, `MUIM_Setup`, `MUIM_Cleanup`, `MUIM_AskMinMax`, `MUIM_Zune_Layout`, `MUIM_Show`, `MUIM_Draw`, `MUIM_HandleEvent`.
+Also handled by the dispatcher: `OM_NEW`, `OM_GET`, `OM_DISPOSE`, `MUIM_Setup`, `MUIM_Cleanup`, `MUIM_AskMinMax`, `MUIM_Zune_Layout`, `MUIM_Show`, `MUIM_Draw`, `MUIM_HandleEvent`, `MUIM_CustomBackfill`.
 
 ## Balance
 

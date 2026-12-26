@@ -31,6 +31,17 @@ struct MUI_StringExt
     LONG MlLeftCol;             /* Multiline: first visible column */
     UWORD TiWordWrap;           /* 70 */
     UBYTE TiStyles;
+    UBYTE MlFree;               /* Multiline: scrolled by TopLine or
+                                 * LeftOffset, the cursor may be out of
+                                 * view */
+    /* Multiline: what the last draw showed, so that the next key draws
+     * only the rows it changes (mui45.c) */
+    LONG MlDrawnLine;           /* the cursor's line, from 1; 0: unknown */
+    LONG MlDrawnStart;          /* where that line starts */
+    LONG MlDrawnPos;            /* BufferPos */
+    LONG MlDrawnChars;          /* NumChars */
+    LONG MlDrawnTop;            /* MlTopLine */
+    LONG MlDrawnLeft;           /* MlLeftCol */
 };
 
 /* The pens of the settings' string colours (MUIM_Setup) */
@@ -107,6 +118,13 @@ struct MUI_StringData
 #define MULTICLICK_IS(data, bit) \
     (((UBYTE *)&(data)->msd_Flags)[0] & (UBYTE)((bit) >> 24))
 
+/* The character under the cursor: in the marked text's colour when the
+ * cursor has the mark's (MUIM_Setup gives it that where its own would be
+ * the background's) */
+#define STRING_CURSORTEXT(data) \
+    ((data)->pens[(data)->pens[SP_CURSOR] == (data)->pens[SP_MARKBG] \
+        ? SP_MARKTEXT : SP_ACTIVE])
+
 /* What the String shows: the stars of a secret, else the text */
 #define STRING_VISUAL(data) (((data)->msd_Flags & MSDF_SECRET) \
     ? (data)->ext->SecBuffer : (data)->Buffer)
@@ -154,6 +172,12 @@ enum
     MOVE_CURSOR,
     DO_UNKNOWN,
 };
+/* A key's: one character more or less, or the cursor moved, and nothing
+ * else in the text changed. (An attribute that sets the cursor gives
+ * NEW_CONTENTS: the program may have changed the buffer before.) */
+#define STRING_KEY_REASON(reason) ((reason) >= DO_CURSOR_LEFT \
+    && (reason) != DO_DELETE && (reason) != NEW_CONTENTS \
+    && (reason) != DO_UNKNOWN)
 
 /* The editing operations of String_Edit (classes/string.c), what a key
  * does: MUIKEY_UP .. MUIKEY_LINEEND (2 .. 13) move the cursor, then */

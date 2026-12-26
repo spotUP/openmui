@@ -94,6 +94,13 @@ struct MUI_ApplicationData
     BOOL                    app_SpareBusy;
     struct AppMenuItem      *app_AppMenu;  /* Tools menu item while iconified */
     ULONG                   app_MenuHelp;   /* the Help key's last item */
+    struct AppIHCursor     *app_IHCursors;  /* walks of app_IHList */
+    /* the request of the timer handler removed last, for the next one: a
+     * pressed button's repeat timer is added at the press and removed at
+     * the release, an AllocVec and a FreeVec per click, each a walk of
+     * the free memory list (last: the fields before keep their places) */
+    struct timerequest_ext  *app_SpareTimer;
+    STRPTR                  app_IconifyTitle;
 };
 
 #define WINPOS(data) ((struct windowpos *)((data)->app_WinPos + 1))

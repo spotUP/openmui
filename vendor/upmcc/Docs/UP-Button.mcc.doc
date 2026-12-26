@@ -1,6 +1,7 @@
 TABLE OF CONTENTS
 
 UP-Button.mcc/UPA_Button_Caption
+UP-Button.mcc/UPA_Button_Alt
 UP-Button.mcc/UPA_Button_Widest
 UP-Button.mcc/UPA_Button_Icon
 UP-Button.mcc/UPA_Button_AltIcon
@@ -10,6 +11,8 @@ UP-Button.mcc/UPA_Button_FixedWidth
 UP-Button.mcc/UPA_Button_FixedHeight
 UP-Button.mcc/UPA_Button_Align
 UP-Button.mcc/UPA_Button_IconData
+UP-Button.mcc/UPA_Button_On
+UP-Button.mcc/UPA_Button_Flat
 
 /****** UP-Button.mcc/UPA_Button_Caption ******
 *
@@ -20,10 +23,30 @@ UP-Button.mcc/UPA_Button_IconData
 *       STRPTR shown text
 *
 *   INPUTS
-*       UPA_Button_Caption - access I. Tag value from <mcc/up.h>.
+*       UPA_Button_Caption - access ISG. Tag value from <mcc/up.h>. A set copies the text (up to 47 bytes), updates the tooltip,
+*       and asks the parent group to lay out again so a fit button grows or shrinks. A get returns the button's own copy.
 *
 *   RESULT
 *       Read with GetAttr/get(), set with SetAttrs/set() or in the MUI_NewObject tag list, as the access letters allow (I = initial, S = set, G = get).
+*
+*   SEE ALSO
+*       <mcc/up.h>, UP-Button.mcc
+*
+******/
+
+/****** UP-Button.mcc/UPA_Button_Alt ******
+*
+*   NAME
+*       UPA_Button_Alt -- attribute of UP-Button.mcc
+*
+*   FUNCTION
+*       BOOL: show UPA_Button_AltIcon instead of UPA_Button_Icon (play/pause). Redraws and lays out again when live.
+*
+*   INPUTS
+*       UPA_Button_Alt - access IS. Tag value from <mcc/up.h>.
+*
+*   RESULT
+*       Set with SetAttrs/set() or in the MUI_NewObject tag list.
 *
 *   SEE ALSO
 *       <mcc/up.h>, UP-Button.mcc
@@ -192,6 +215,44 @@ UP-Button.mcc/UPA_Button_IconData
 *
 *   INPUTS
 *       UPA_Button_IconData - access I. Tag value from <mcc/up.h>.
+*
+*   RESULT
+*       Read with GetAttr/get(), set with SetAttrs/set() or in the MUI_NewObject tag list, as the access letters allow (I = initial, S = set, G = get).
+*
+*   SEE ALSO
+*       <mcc/up.h>, UP-Button.mcc
+*
+******/
+
+/****** UP-Button.mcc/UPA_Button_On ******
+*
+*   NAME
+*       UPA_Button_On -- attribute of UP-Button.mcc
+*
+*   FUNCTION
+*       BOOL: the lit state; a tab strip lights its active tab with it. Redraws when the button is on screen.
+*
+*   INPUTS
+*       UPA_Button_On - access IS. Tag value from <mcc/up.h>.
+*
+*   RESULT
+*       Read with GetAttr/get(), set with SetAttrs/set() or in the MUI_NewObject tag list, as the access letters allow (I = initial, S = set, G = get).
+*
+*   SEE ALSO
+*       <mcc/up.h>, UP-Button.mcc
+*
+******/
+
+/****** UP-Button.mcc/UPA_Button_Flat ******
+*
+*   NAME
+*       UPA_Button_Flat -- attribute of UP-Button.mcc
+*
+*   FUNCTION
+*       BOOL: no face in the normal state, so the parent shows through; hover and press draw it. A square fixed size draws a circle. Read once when the object is created
+*
+*   INPUTS
+*       UPA_Button_Flat - access I. Tag value from <mcc/up.h>.
 *
 *   RESULT
 *       Read with GetAttr/get(), set with SetAttrs/set() or in the MUI_NewObject tag list, as the access letters allow (I = initial, S = set, G = get).

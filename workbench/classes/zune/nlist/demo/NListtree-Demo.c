@@ -2,7 +2,7 @@
 
  NListtree.mcc - New Listtree MUI Custom Class
  Copyright (C) 1999-2001 by Carsten Scholling
- Copyright (C) 2001-2014 NList Open Source Team
+ Copyright (C) 2001-2021 NList Open Source Team
 
  This library is free software; you can redistribute it and/or
  modify it under the terms of the GNU Lesser General Public
@@ -46,6 +46,12 @@
 #include <string.h>
 #include <stdio.h>
 #include <time.h>
+
+#if defined(__amigaos4__)
+#define AllocVecShared(size, flags)  AllocVecTags((size), AVT_Type, MEMF_SHARED, AVT_Lock, FALSE, ((flags)&MEMF_CLEAR) ? AVT_ClearWithValue : TAG_IGNORE, 0, TAG_DONE)
+#else
+#define AllocVecShared(size, flags)  AllocVec((size), (flags))
+#endif
 
 #ifdef MYDEBUG
  #define bug kprintf
@@ -299,7 +305,7 @@ HOOKPROTONHNO(confunc, SIPTR, struct MUIP_NListtree_ConstructMessage *msg)
 	/*
 	**	Allocate needed piece of memory for the new entry.
 	*/
-	if((sa = (struct SampleArray *)AllocVec( sizeof( struct SampleArray) + strlen( msg->Name ) + 1, MEMF_CLEAR)))
+	if((sa = (struct SampleArray *)AllocVecShared( sizeof( struct SampleArray) + strlen( msg->Name ) + 1, MEMF_CLEAR)))
 	{
 		/*
 		**	Save the user data field right after the
@@ -895,7 +901,7 @@ MakeStaticHook(testhook, testfunc);
 int main(UNUSED int argc, UNUSED char *argv[])
 {
 	ULONG signals;
-	static const char *const UsedClasses[] = { 
+	static const char *const UsedClasses[] = {
 		"NList.mcc",
 		"NListtree.mcc",
 		"NListviews.mcc",
@@ -916,7 +922,7 @@ int main(UNUSED int argc, UNUSED char *argv[])
 		app = ApplicationObject,
 			MUIA_Application_Title,       "NListtree-Demo",
 			MUIA_Application_Version,     "$VER: NListtree-Demo 1.0 (" __DATE__ ")",
-			MUIA_Application_Copyright,   "(C) 2001-2014 NList Open Source Team",
+			MUIA_Application_Copyright,   "Copyright (C) 2001-2021 NList Open Source Team",
 			MUIA_Application_Author,      "NList Open Source Team",
 			MUIA_Application_Description, "Demonstration program for MUI class NListtree.mcc",
 			MUIA_Application_Base,        "NLISTTREEDEMO",

@@ -8,6 +8,9 @@
 
 #include "pngremap.h"
 
+/* a 16-bit multiplication on the 68000 */
+#define UWORD_(x) (unsigned long)(unsigned short)(x)
+
 /* c's alpha blended onto bg (0xRRGGBB): an opaque 0x00RRGGBB */
 unsigned long png_blend(unsigned long c, unsigned long bg)
 {
@@ -17,7 +20,10 @@ unsigned long png_blend(unsigned long c, unsigned long bg)
     for (s = 16; s >= 0; s -= 8)
     {
         unsigned long f = (c >> s) & 255, b = (bg >> s) & 255;
-        out |= ((f * a + b * (255 - a) + 127) / 255) << s;
+        
+        /* (t + 127) / 255 without a division: exact below 65535 */
+        f = (UWORD_(f) * UWORD_(a) + UWORD_(b) * UWORD_(255 - a)) + 128;
+        out |= ((f + (f >> 8)) >> 8) << s;
     }
     return out;
 }
@@ -130,26 +136,30 @@ void png_remap_cell(const unsigned long *argb, unsigned long s,
 int png_bg_classes(const unsigned long *argb, unsigned long w, unsigned long h,
     unsigned char *cls)
 {
-    unsigned long x, y, i, a;
-    int changed = 1, soft = 0;
+    unsigned long x, y, i, k, n = w * h, a;
+    int changed = 1, soft = 0, sweeps = 64;
 
-    for (y = 0; y < h; y++)
-        for (x = 0; x < w; x++)
-            cls[y * w + x] = (argb[y * w + x] >> 24) < 255
+    for (y = 0, k = 0; y < h; y++)
+        for (x = 0; x < w; x++, k++)
+            cls[k] = (argb[k] >> 24) < 255
                 && x && y && x < w - 1 && y < h - 1;
-    /* shortcut: sweeps until nothing changes, fine for theme-sized pictures */
-    while (changed)
-        for (changed = 0, i = 0; i < 2 * w * h; i++)
-        {
-            unsigned long k = i < w * h ? i : 2 * w * h - 1 - i;
-            x = k % w, y = k / w;
-            if (cls[k] && ((x && !cls[k - 1] && argb[k - 1] >> 24 < 255)
-                || (x < w - 1 && !cls[k + 1] && argb[k + 1] >> 24 < 255)
-                || (y && !cls[k - w] && argb[k - w] >> 24 < 255)
-                || (y < h - 1 && !cls[k + w] && argb[k + w] >> 24 < 255)))
-                cls[k] = 0, changed = 1;
-        }
-    for (i = 0; i < w * h; i++)
+    /* shortcut: sweeps until nothing changes, fine for theme-sized pictures
+     * (a file made to need more keeps what 64 found). A pixel of the
+     * border is 0 from the start, so a set one has all four neighbours. */
+#define PNG_OUTSIDE(j) (!cls[j] && argb[j] >> 24 < 255)
+#define PNG_SWEEP(k) \
+    if (cls[k] && (PNG_OUTSIDE(k - 1) || PNG_OUTSIDE(k + 1) \
+        || PNG_OUTSIDE(k - w) || PNG_OUTSIDE(k + w))) \
+        cls[k] = 0, changed = 1
+    while (changed && sweeps--)
+    {
+        changed = 0;
+        for (k = 0; k < n; k++)
+            PNG_SWEEP(k);
+        for (k = n; k--; )
+            PNG_SWEEP(k);
+    }
+    for (i = 0; i < n; i++)
         if (cls[i] && (a = argb[i] >> 24) >= PNG_ALPHA_MIN && a < 255)
             soft = 1;
     return soft;

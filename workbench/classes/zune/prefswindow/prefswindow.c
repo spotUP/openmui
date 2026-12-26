@@ -121,6 +121,13 @@ Object *PrefsWindow__OM_NEW
         data->pwd_SaveButton   = saveButton;
         data->pwd_UseButton    = useButton;
         data->pwd_CancelButton = cancelButton;
+
+        /* SimpleButton sets no CycleChain (as MUI 3.8's): Tab reaches them */
+        set(testButton, MUIA_CycleChain, 1);
+        set(revertButton, MUIA_CycleChain, 1);
+        set(saveButton, MUIA_CycleChain, 1);
+        set(useButton, MUIA_CycleChain, 1);
+        set(cancelButton, MUIA_CycleChain, 1);
         
         /*-- Handle initial attribute values -------------------------------*/
         SetAttrsA(self, message->ops_AttrList);

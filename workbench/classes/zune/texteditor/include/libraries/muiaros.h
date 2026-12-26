@@ -4633,6 +4633,8 @@ struct MUIP_Pendisplay_SetRGB
 
 #define MUIC_Mccprefs "Mccprefs.mui"
 
+struct  MUIP_Mccprefs_ConfigToGadgets  { STACKED ULONG MethodID; STACKED Object *configdata; };
+struct  MUIP_Mccprefs_GadgetsToConfig  { STACKED ULONG MethodID; STACKED Object *configdata; STACKED Object *originator; };
 
 #endif
 #endif

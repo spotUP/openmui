@@ -188,7 +188,7 @@ static ULONG hl_about(Object *obj, CONST_STRPTR what)
         }
         else
         {
-            strcpy(body, "Hyperlink.mcc 21.1\nZune68");
+            strcpy(body, "Hyperlink.mcc 21.1\nOpenMUI");
         }
     }
     else

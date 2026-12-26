@@ -137,10 +137,10 @@ struct Scrollbar_DATA
 /*
  * Create Prop while temporarily suppressing the first ShowMe tag, restore
  * it, then construct Group and create/attach arrows unless using a window
- * border. Requires writable tags and supported Type. Return object or zero
- * on Group failure, but do not explicitly free the earlier Prop on that
- * path. Child allocation failures are unchecked before attachment;
- * unsupported Type can leave children unattached.
+ * border. Requires writable tags and supported Type. Return object, or zero
+ * when the Group or the Prop cannot be made. Arrow allocation failures are
+ * unchecked before attachment; unsupported Type can leave children
+ * unattached.
  */
 IPTR Scrollbar__OM_NEW(struct IClass *cl, Object *obj, struct opSet *msg)
 {
@@ -176,7 +176,16 @@ IPTR Scrollbar__OM_NEW(struct IClass *cl, Object *obj, struct opSet *msg)
         MUIA_Background, MUII_GroupBack,
         TAG_MORE, (IPTR) msg->ops_AttrList);
     if (!obj)
+    {
+        if (prop)
+            MUI_DisposeObject(prop);
         return FALSE;
+    }
+    if (!prop)
+    {
+        CoerceMethod(cl, obj, OM_DISPOSE);
+        return FALSE;
+    }
 
     data = INST_DATA(cl, obj);
     data->prop = prop;
@@ -360,7 +369,9 @@ IPTR Scrollbar__MUIM_Setup(struct IClass *cl, Object *obj, Msg msg)
     if (!DoSuperMethodA(cl, obj, msg))
         return FALSE;
 
-    if (!(_flags(obj) & MADF_BORDERGADGET) && !data->sb_pos)
+    /* (a NULL arrow would end the sort's list) */
+    if (!(_flags(obj) & MADF_BORDERGADGET) && !data->sb_pos
+        && data->up_arrow && data->down_arrow)
     {
         switch (muiGlobalInfo(obj)->mgi_Prefs->scrollbar_arrangement)
         {

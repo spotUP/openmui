@@ -5,7 +5,7 @@
                                            0x9d5100C0 to 0x9d5100FF
 
  Copyright (C) 1996-2001 by Gilles Masson
- Copyright (C) 2001-2014 NList Open Source Team
+ Copyright (C) 2001-2021 NList Open Source Team
 
  This library is free software; you can redistribute it and/or
  modify it under the terms of the GNU Lesser General Public
@@ -39,20 +39,11 @@
 
 #include "NList_func.h"
 #include "NListview_mcc.h"
+// the menu's texts, with their numbers in the catalog
+#define MENUTEXTS_CATALOG "NListviews_mcp.catalog"
+#include "menutexts.h"
 
 /*#define DO_CLIPBLIT    TRUE*/
-
-static struct NewMenu MenuData[] =
-{
-  { NM_TITLE, (STRPTR)"Column", 0 ,0 ,0 ,(APTR) MUIV_NList_ContextMenu_Never },
-  { NM_ITEM,  (STRPTR)"Default Width: this", 0 ,0 ,0 ,(APTR) MUIV_NList_Menu_DefWidth_This },
-  { NM_ITEM,  (STRPTR)"Default Width: all",  0 ,0 ,0 ,(APTR) MUIV_NList_Menu_DefWidth_All },
-  { NM_ITEM,  (STRPTR)"Default Order: this", 0 ,0 ,0 ,(APTR) MUIV_NList_Menu_DefOrder_This },
-  { NM_ITEM,  (STRPTR)"Default Order: all",  0 ,0 ,0 ,(APTR) MUIV_NList_Menu_DefOrder_All },
-
-  { NM_END,NULL,0,0,0,(APTR)0 },
-};
-
 
 void NL_SetCols(struct NLData *data)
 {
@@ -1336,9 +1327,19 @@ IPTR mNL_ContextMenuBuild(struct IClass *cl,Object *obj,struct MUIP_ContextMenuB
       if ((IPTR)MenuObj == (IPTR)-1)
         return (0);
 
-      if (!MenuObj)
-      { if (!data->MenuObj)
-          data->MenuObj = MUI_MakeObject(MUIO_MenustripNM,MenuData,0);
+      if(MenuObj == NULL)
+      {
+        if(data->MenuObj == NULL)
+        {
+          data->MenuObj = MenustripObject,
+            Child, MenuObjectT(tr(142, "Column")),
+              Child, MenuitemObject, MUIA_Menuitem_Title, tr(143, "Default width: this"), MUIA_UserData, MUIV_NList_Menu_DefWidth_This, End,
+              Child, MenuitemObject, MUIA_Menuitem_Title, tr(144, "Default width: all"),  MUIA_UserData, MUIV_NList_Menu_DefWidth_All,  End,
+              Child, MenuitemObject, MUIA_Menuitem_Title, tr(145, "Default order: this"), MUIA_UserData, MUIV_NList_Menu_DefOrder_This, End,
+              Child, MenuitemObject, MUIA_Menuitem_Title, tr(146, "Default order: all"),  MUIA_UserData, MUIV_NList_Menu_DefOrder_All,  End,
+            End,
+          End;
+        }
         MenuObj = data->MenuObj;
       }
 

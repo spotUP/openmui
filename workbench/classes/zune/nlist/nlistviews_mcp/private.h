@@ -1,5 +1,5 @@
-#ifndef MUI_NLISTVIEWS_priv_MCP_H
-#define MUI_NLISTVIEWS_priv_MCP_H
+#ifndef MUI_NLISTVIEWS_PRIV_MCP_H
+#define MUI_NLISTVIEWS_PRIV_MCP_H
 
 /***************************************************************************
 
@@ -8,7 +8,7 @@
                                             and 0x9d510101 to 0x9d51013F)
 
  Copyright (C) 1996-2001 by Gilles Masson
- Copyright (C) 2001-2014 NList Open Source Team
+ Copyright (C) 2001-2021 NList Open Source Team
 
  This library is free software; you can redistribute it and/or
  modify it under the terms of the GNU Lesser General Public
@@ -51,6 +51,7 @@ struct NListviews_MCP_Data
   Object *mcp_PenInactive;
   Object *mcp_BG_Title;
   Object *mcp_BG_List;
+  Object *mcp_BG_ListAlt;
   Object *mcp_BG_Select;
   Object *mcp_BG_Cursor;
   Object *mcp_BG_UnselCur;
@@ -68,6 +69,7 @@ struct NListviews_MCP_Data
   Object *mcp_Font_Little;
   Object *mcp_Font_Fixed;
   Object *mcp_ForcePen;
+  Object *mcp_RowStriping;
 
   Object *mcp_ColWidthDrag;
   Object *mcp_PartialCol;
@@ -116,4 +118,4 @@ struct NListviews_MCP_Data
 #define AllocVecShared(size, flags)  AllocVec((size), (flags))
 #endif
 
-#endif /* MUI_NLISTVIEWS_priv_MCP_H */
+#endif /* MUI_NLISTVIEWS_PRIV_MCP_H */

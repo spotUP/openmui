@@ -149,13 +149,18 @@ IPTR zune_menustrip_popup(Object *obj, struct MUIP_Menustrip_Popup *msg)
                     state.choice = (Object *)GTMENUITEM_USERDATA(selected);
                 }
             }
-            if (SetSignal(0, SIGBREAKF_CTRL_C) & SIGBREAKF_CTRL_C) break;
+            /* Ctrl-C ends the menu and stays for the program */
+            if (SetSignal(0, 0) & SIGBREAKF_CTRL_C) break;
+            if (!signals) continue;     /* NewInput has more at once */
             /* asleep until the application, a menu window or Ctrl-C has
              * something (it polled 50 times a second before) */
             if (!state.done
                 && ((signals = popup_wait(state.menu, signals))
                     & SIGBREAKF_CTRL_C))
+            {
+                SetSignal(SIGBREAKF_CTRL_C, SIGBREAKF_CTRL_C);
                 break;
+            }
         }
     }
     if (!guard.closed)

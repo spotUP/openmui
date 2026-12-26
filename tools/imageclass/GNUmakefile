@@ -82,7 +82,7 @@ $(OBJ)/textinput.o: textinput_library.c
 $(OBJ)/textinputscroll.o: textinput_library.c
 	@mkdir -p $(@D)
 	$(CC) $(FLAGS) -I. -DTEXTINPUTSCROLL -MMD -MP -c $< -o $@
-$(BUILD)/Libs/MUI/Textinput.mcc: $(OBJ)/textinput.o
+$(BUILD)/Libs/MUI/Textinput.mcc: $(OBJ)/textinput.o $(OBJ)/superattrs.o $(OBJ)/format.o
 	@mkdir -p $(@D)
 	$(CC) $(CPUFLAGS) -noixemul -nostdlib -o $@ $^ -Wl,--start-group -lmui -lgcc -lnix20 -lnix -lamiga -ldebug -Wl,--end-group
 $(BUILD)/Libs/MUI/Textinputscroll.mcc: $(OBJ)/textinputscroll.o
@@ -94,21 +94,20 @@ $(OBJ)/format.o: ../plugin/format.c
 $(BUILD)/Libs/MUI/Listtree.mcc: $(OBJ)/listtree.o $(OBJ)/format.o
 	@mkdir -p $(@D)
 	$(CC) $(CPUFLAGS) -noixemul -nostdlib -o $@ $^ -Wl,--start-group -lmui -lgcc -lnix20 -lnix -lamiga -ldebug -Wl,--end-group
-# AROS classes whose library envelope is generated from their .conf file.
+# AROS classes whose library envelope is generated from their .conf file. Not
+# built: Graph, LoginWindow, PrefsEditor and SystemPrefsWindow,
+# AROS's own, which no MUI program uses.
 ZUNE := $(ROOT)/workbench/classes/zune
-CLASS_NAMES := Aboutbox AboutWindow Calendar Clock Flexgroup Graph Hyperlink IconImage \
- Lamp LoginWindow PrefsEditor PrefsWindow QRCode SystemPrefsWindow
+CLASS_NAMES := Aboutbox AboutWindow Calendar Clock Flexgroup Hyperlink IconImage \
+ Lamp PrefsWindow QRCode
 CLASS_BINS := $(CLASS_NAMES:%=$(BUILD)/Libs/MUI/%.mcc)
-CLASS_HEADERS := iconimage prefseditor prefswindow qrcode
+CLASS_HEADERS := iconimage prefswindow qrcode
 CLASS_SUPPORT := $(OBJ)/class_support.o $(OBJ)/superattrs.o $(OBJ)/strings.o $(OBJ)/format.o
 GEN := $(OBJ)/generated
 FLEXCAT ?= flexcat
 PYTHON ?= python3
 all: $(CLASS_BINS)
 $(GEN)/include/zune/%.h: $(ZUNE)/iconimage/%.h
-	@mkdir -p $(@D)
-	cp $< $@
-$(GEN)/include/zune/%.h: $(ZUNE)/prefseditor/%.h
 	@mkdir -p $(@D)
 	cp $< $@
 $(GEN)/include/zune/%.h: $(ZUNE)/prefswindow/%.h
@@ -118,9 +117,6 @@ $(GEN)/include/zune/%.h: $(ZUNE)/qrcode/%.h
 	@mkdir -p $(@D)
 	cp $< $@
 $(GEN)/aboutwindow/strings.h: $(ZUNE)/aboutwindow/catalogs/aboutwindow.cd
-	@mkdir -p $(@D)
-	$(FLEXCAT) $< $@=$(ROOT)/tools/flexcat/CatComp_h.sd
-$(GEN)/systemprefswindow/strings.h: $(ZUNE)/systemprefswindow/catalogs/systemprefswindow.cd
 	@mkdir -p $(@D)
 	$(FLEXCAT) $< $@=$(ROOT)/tools/flexcat/CatComp_h.sd
 $(GEN)/prefswindow/prefswindow_strings.h: $(ZUNE)/prefswindow/catalogs/prefswindow.cd
@@ -149,15 +145,11 @@ $(eval $(call CLASS_RULE,AboutWindow,aboutwindow,$(GEN)/aboutwindow/strings.h,-D
 $(eval $(call CLASS_RULE,Calendar,calendar))
 $(eval $(call CLASS_RULE,Clock,clock))
 $(eval $(call CLASS_RULE,Flexgroup,flexgroup))
-$(eval $(call CLASS_RULE,Graph,graph))
 $(eval $(call CLASS_RULE,Hyperlink,hyperlink))
 $(eval $(call CLASS_RULE,IconImage,iconimage))
 $(eval $(call CLASS_RULE,Lamp,lamp))
-$(eval $(call CLASS_RULE,LoginWindow,loginwindow,,-Wno-int-conversion))
-$(eval $(call CLASS_RULE,PrefsEditor,prefseditor))
 $(eval $(call CLASS_RULE,PrefsWindow,prefswindow,$(GEN)/prefswindow/prefswindow_strings.h))
 $(eval $(call CLASS_RULE,QRCode,qrcode))
-$(eval $(call CLASS_RULE,SystemPrefsWindow,systemprefswindow,$(GEN)/systemprefswindow/strings.h,-Dsystemprefswindow_ARRAY -DCatCompArray=systemprefswindow_Array))
 OBJECTS := $(addprefix $(OBJ)/,rawimage.o pixmap.o listtree.o busy.o busy_mcp.o listtree_mcp.o calltips.o \
  textinput.o textinputscroll.o $(CLASS_NAMES:=.o)) $(BZOBJS) $(CLASS_SUPPORT)
 include $(ROOT)/tools/flags.mk

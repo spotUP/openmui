@@ -59,7 +59,7 @@ Place a caller-supplied object in a reusable popup window.
 | `MUIA_Popobject_Volatile` | V7 | isg | BOOL | Hide a popped window when this object is hidden. |
 | `MUIA_Popobject_WindowHook` | V9 | isg | struct Hook | Configure the popup window before an open attempt. *Return value is ignored.* |
 
-Also handled by the dispatcher: `OM_NEW`, `OM_DISPOSE`, `OM_SET`, `OM_GET`, `MUIM_Show`, `MUIM_Hide`, `MUIM_Draw`.
+Also handled by the dispatcher: `OM_NEW`, `OM_DISPOSE`, `OM_SET`, `OM_GET`, `MUIM_Show`, `MUIM_Hide`, `MUIM_Draw`, `MUIM_DisconnectParent`.
 
 ## Poplist
 
@@ -93,7 +93,7 @@ Run an ASL requester in a separate process and transfer accepted results to the 
 
 | Attribute | Since | ISG | Type | Meaning, default |
 |---|---|---|---|---|
-| `MUIA_Popasl_Active` | V7 | ..g | BOOL | Report whether the stored requester-process pointer is non-NULL. |
+| `MUIA_Popasl_Active` | V7 | ..g | BOOL | Report whether the stored requester-process pointer is non-NULL. *No notification either way, as on MUI 3.8 (get only).* |
 | `MUIA_Popasl_StartHook` | V7 | isg | struct Hook | Customize per-open requester tags or reject an opening attempt. |
 | `MUIA_Popasl_StopHook` | V7 | isg | struct Hook | Handle an accepted requester result. *Called as CallHookPkt(hook, popaslObject, aslRequester) only for a nonzero deferred Close result.* |
 | `MUIA_Popasl_Type` | V7 | i.g | ULONG | Choose the ASL requester type at construction. *Built-in string conversion exists only for file and font requesters.* |

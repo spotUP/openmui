@@ -83,6 +83,7 @@ class ClipHarness(NotifyHarness):
     def parent(self, child, x, y, w, h, inset=0):
         parent = self.blob(bytes(128))
         self.parents[child] = parent
+        self.mem.w32(child + 16, parent)    # mnd_ParentObject
         self.mem.w32(parent + 64, 1 << 30)
         self.mem.w_block(parent + 52, struct.pack('>4h', x, y, w, h))
         # Area margins are four UBYTE fields: left, top, subwidth, subheight.

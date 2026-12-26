@@ -5,7 +5,7 @@
                                            0x9d5100C0 to 0x9d5100FF
 
  Copyright (C) 1996-2001 by Gilles Masson
- Copyright (C) 2001-2014 NList Open Source Team
+ Copyright (C) 2001-2021 NList Open Source Team
 
  This library is free software; you can redistribute it and/or
  modify it under the terms of the GNU Lesser General Public
@@ -774,6 +774,9 @@ IPTR mNL_HandleEvent(struct IClass *cl, Object *obj, struct MUIP_HandleInput *ms
             BOOL do_else = FALSE;
             BOOL mclick = FALSE;
 
+            // lyl is the visible entry number
+            // lyl2 is the absolute entry number
+
             if (lx < 0)
             {
               NL_List_Horiz_First(data,MUIV_NList_Horiz_First_Left,NULL);
@@ -794,7 +797,8 @@ IPTR mNL_HandleEvent(struct IClass *cl, Object *obj, struct MUIP_HandleInput *ms
             {
               data->selectmode = data->NList_List_Select;
               if (data->NList_Input && !data->NList_TypeSelect)
-              { if (data->NList_Active > data->NList_First)
+              {
+                if (data->NList_Active > data->NList_First)
                   NL_List_Active(data,MUIV_NList_Active_PageUp,NULL,data->selectmode,FALSE,0);
                 else
                   NL_List_Active(data,MUIV_NList_Active_Up,NULL,data->selectmode,FALSE,0);
@@ -805,11 +809,12 @@ IPTR mNL_HandleEvent(struct IClass *cl, Object *obj, struct MUIP_HandleInput *ms
               data->moves = TRUE;
               NL_RequestIDCMP(data,IDCMP_MOUSEMOVE);
             }
-            else if ((lyl >= data->NList_Visible) || (lyl2 >= data->NList_Entries))
+            else if (lyl >= data->NList_Visible && lyl2 < data->NList_Entries)
             {
               data->selectmode = data->NList_List_Select;
               if (data->NList_Input && !data->NList_TypeSelect)
-              { if (data->NList_Active < data->NList_First - 1 + data->NList_Visible)
+              {
+                if (data->NList_Active < data->NList_First - 1 + data->NList_Visible)
                   NL_List_Active(data,MUIV_NList_Active_PageDown,NULL,data->selectmode,FALSE,0);
                 else
                   NL_List_Active(data,MUIV_NList_Active_Down,NULL,data->selectmode,FALSE,0);
@@ -821,9 +826,11 @@ IPTR mNL_HandleEvent(struct IClass *cl, Object *obj, struct MUIP_HandleInput *ms
               NL_RequestIDCMP(data,IDCMP_MOUSEMOVE);
             }
             else
+            {
               do_else = TRUE;
+            }
 
-            if ((lx < 0) || (lx >= data->NList_Horiz_Visible) || (ly2 < 0) || (lyl >= data->NList_Visible) || (lyl2 >= data->NList_Entries))
+            if ((lx < 0) || (lx >= data->NList_Horiz_Visible) || (ly2 < 0) || (lyl >= data->NList_Visible && lyl2 < data->NList_Entries))
               lyl2 = -2;
             else if ((ly2 >= 0) && (ly < 0))
               lyl2 = -1;
@@ -1767,7 +1774,7 @@ IPTR mNL_HandleEvent(struct IClass *cl, Object *obj, struct MUIP_HandleInput *ms
               data->last_sel_click_y = sel_y +1;
             }
           }
-          else if ((lyl >= data->NList_Visible) || (lyl2 >= data->NList_Entries))
+          else if (lyl >= data->NList_Visible && lyl2 < data->NList_Entries)
           {
             long lactive = data->NList_First + data->NList_Visible;
             if (lactive >= data->NList_Entries)

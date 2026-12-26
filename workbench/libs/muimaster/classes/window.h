@@ -386,6 +386,9 @@ struct MUI_RenderInfoTail
      * the nearest palette pen may be the dark colour that was lifted */
     ULONG WindowBackRGB;
     ULONG ButtonBackRGB;
+    ULONG FontMissing;  /* a checksum of the settings' font that could not
+                         * be opened, not looked for again while the window
+                         * is set up (font.c), or 0 */
     /* MUI 4 settings only (mui4draw.c): the tail has FontPen[0..6] when
      * mri_Flags has MRIF_FONTPENS (a MUI 3 program's tail keeps its size).
      * FontPen[i], i 1 Normal .. 6 Big: the MUI 4 text colour of that font

@@ -52,7 +52,6 @@ class ReleaseTests(unittest.TestCase):
         for name in ('System/Libs/muimaster.catalog', 'System/Prefs/OpenMUI.catalog',
                      'System/Classes/OpenMUI/PrefsWindow.catalog',
                      'System/Classes/OpenMUI/AboutWindow.catalog',
-                     'System/Classes/OpenMUI/SystemPrefsWindow.catalog',
                      'System/Tools/OpenMUISwitch.catalog'):
             self.assertIn('Locale/Catalogs/swedish/' + name, names)
         # the installer gets a line for it (into Catalogs/svenska/System/Tools)
@@ -251,21 +250,21 @@ class ReleaseTests(unittest.TestCase):
         self.assertEqual((destination / 'OpenMUI-Extras.lha').read_bytes(),
                          b'OpenMUI-Extras-1.1b3')
 
-    def test_extras_names_and_installer(self):
-        self.assertEqual(release.extras_archive_name('OpenMUI-1.1b3-2026.12.03-amigaos3-m68k.lha'),
-                         'OpenMUI-Extras-1.1b3-2026.12.03-amigaos3-m68k.lha')
-        script = release.extras_install_script(['Libs/up-mcc.library'], '1.1b3')
-        # dist/Install's procedures and look at LIBS: are in it, the
-        # markers and placeholders are not
-        for text in ('(procedure P_Class #name', '(procedure P_Pages',
-                     '(set #other1 "")', 'Libs/up-mcc.library'):
+    def test_one_installer_with_options(self):
+        # 1.1 (2026-12-23): one archive; UP-MCC and the themes are options of
+        # the one installer, from the package's Extras drawer, in their own
+        # record (SYS:OpenMUI/Extras)
+        self.assertFalse(hasattr(release, 'extras_archive_name'))
+        script = release.install_script([], extras=['68000/Libs/up-mcc.library',
+                                                     '68020/Libs/up-mcc.library'])
+        for text in ('(askoptions', '(set #upmcc (bitand #opts 4))',
+                     '(set #xhome (tackon #home "Extras"))',
+                     '(tackon #upbuild "Libs/up-mcc.library")',
+                     '(getversion (tackon #package "Extras/68000/Libs/up-mcc.library"))',
+                     '(getversion (tackon #package "Extras/68020/Libs/up-mcc.library"))'):
             self.assertIn(text, script)
-        for text in ('; COMPONENT_', '; ====', '[EDITION]'):
+        for text in ('; COMPONENT_', '; ====', '[EDITION]', 'Install-Extras'):
             self.assertNotIn(text, script)
-        main = release.install_script([])
-        self.assertNotIn('UP-MCC/', main)
-        self.assertNotIn('Themes/OpenMUI', main)
-
 
 if __name__ == '__main__':
     unittest.main()

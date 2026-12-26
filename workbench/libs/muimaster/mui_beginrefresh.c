@@ -23,7 +23,7 @@
         struct Library *, MUIMasterBase, 32, MUIMaster)
 
 /*  FUNCTION
-        Begin a refresh pass for a damaged simple-refresh window. Set the
+        Begin a refresh pass for a damaged window. Set the
         rendering context's refresh flag, lock the screen's LayerInfo, and
         call intuition.library/BeginRefresh().
 
@@ -33,9 +33,9 @@
         flags - Ignored by this implementation; pass zero.
 
     RESULT
-        TRUE if a refresh pass was begun. FALSE if there is no window, the
-        window is not simple-refresh, its layer does not need refreshing,
-        or this rendering context is already in refresh mode.
+        TRUE if a refresh pass was begun. FALSE if there is no window, its
+        layer does not need refreshing, or this rendering context is
+        already in refresh mode.
 
     NOTES
         Only after TRUE, complete the pass with MUI_EndRefresh() on the
@@ -52,7 +52,9 @@
     struct Window *w = mri->mri_Window;
     struct Layer  *l;
 
-    if ((w == NULL) || !(w->Flags & WFLG_SIMPLE_REFRESH))
+    /* a smart refresh window too: what it grows by is damage like any
+     * other (tests/lean/probe/twosize.c) */
+    if (w == NULL)
         return 0;
 
     l = w->WLayer;

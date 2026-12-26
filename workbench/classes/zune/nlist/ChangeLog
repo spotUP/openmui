@@ -2,8 +2,186 @@
 MUI NList MCC classes - ChangeLog
 ---------------------------------
 
-$Id$
-$URL: svn://svn.code.sf.net/p/nlist-classes/code/releases/0.119/ChangeLog $
+#### v0.128 RELEASE ###########################################################
+
+2021-01-03 Thore Böckelmann <tboeckel@gmx.de>
+
+  * dist: added italian translation to Installer script kindly provided by Samir
+    Hawamdeh.
+
+#### v0.127 RELEASE ###########################################################
+
+2020-09-09 Thore Böckelmann <tboeckel@gmx.de>
+
+  * nlist_mcc/ClipboardServer.c, nlisttree_mcc/ClipboardServer.c: changed the
+    default path for "CURRDIR:" and "PROGDIR:" to "T:", because the "MUI:"
+    assign does not exist on all systems, i.e. AROS.
+
+#### v0.126 RELEASE ###########################################################
+
+2020-06-10 Thore Böckelmann <tboeckel@gmx.de>
+
+  * nlist_mcc/ClipboardServer.c, nlisttree_mcc/ClipboardServer.c: set "MUI:" as
+    default "CURRDIR:" and "PROGDIR:" for the global clipboard server process to
+    avoid locking the directory of the first started MUI application using this
+    class until it is eventually flushed from memory.
+
+2019-01-10 Thore Böckelmann <tboeckel@gmx.de>
+
+  * nlistviews_mcp/locale/italian.po: completed italian translation with strings
+    kindly provided my Samir Hawamdeh.
+
+#### v0.125 RELEASE ###########################################################
+
+2018-11-19 Thore Böckelmann <tboeckel@gmx.de>
+
+  * nlist_mcc, nlistviews_mcp: implemented row striping similar to List class of
+    MUI5. This allows to have different colors/patterns for even and odd lines.
+    This refs #3.
+
+#### v0.124 RELEASE ###########################################################
+
+2018-01-15 Thore Böckelmann <tboeckel@gmx.de>
+
+  * misc: add the unique names for private custom classes for MUI4 and up only.
+    With MUI 3.8 this causes crashes. This closes #2.
+
+#### v0.123 RELEASE ###########################################################
+
+2018-01-11 Thore Böckelmann <tboeckel@gmx.de>
+
+  * nlist_mcc/NList_mcc.c, nlist_mcc/NList_func4.c: implemented a special "end
+    of list" marker. This makes it possible to continue to omit the artificial
+    dummy image object while fixing the invisible list images described in MUI
+    ticket #367.
+
+2017-11-07 Thore Böckelmann <tboeckel@gmx.de>
+
+  * nfloattext_mcc/NFloattext.c, nlisttree_mcc/NListtree.c: removed the
+    superflous parameter of all MUIM_NList_Clear calls.
+
+#### v0.122 RELEASE (special MUI 5.0-2017R3 release) ##########################
+
+2017-07-25 Thore Böckelmann <tboeckel@gmx.de>
+
+  * nlisttree/NListtree.c: don't use the same pointer as destination buffer and
+    argument in snprintf() calls.
+  * nlisttree/NListtree.c: the node image's dimensions must be obtained in
+    MUIM_AskMinMax instead of MUIM_Show. First of all, the former is the method
+    where these values are really set up initially. Second, MUIM_Show is not
+    guaranteed to be called at all for an object (i.e. when being contained in
+    a virtual group). This finally solves the broken listtree display in virtual
+    groups, like the prefs pages of MUI prefs.
+
+2017-07-18 Thore Böckelmann <tboeckel@gmx.de>
+
+  * nlist_mcc/NList_mcc.c, nlist_mcc/NList_func4.c: don't add dummy images which
+    are neither used nor displayed at all. This avoids the MUI warnings about
+    failed layout operations (MUI debug build).
+
+2017-04-26 Thore Böckelmann <tboeckel@gmx.de>
+
+  * nlist_mcc/NList_mcc2.c: clicks below the last entry are ignored now instead
+    of activating the last entry. This refs #1.
+  * nlist_mcc/NList_mcc2.c: fixed yet another wrong check for clicks below the
+    last entry. This code is really far too convoluted to be maintainable :(
+    This refs #1.
+
+2017-01-25 Thore Böckelmann <tboeckel@gmx.de>
+
+  * misc: added unique names for the private custom classes.
+
+2016-09-07 Thore Böckelmann <tboeckel@gmx.de>
+
+  * library.c: moved the system and CPU description behind the copyright part.
+
+2016-08-15 Thore Böckelmann <tboeckel@gmx.de>
+
+  * all/Debug.c: declare inlined _INDENT() function as static to avoid warnings
+    of GCC5.
+
+2016-08-12 Thore Böckelmann <tboeckel@gmx.de>
+
+  * mcp/Makefile: generate ISO8859-1 encoded catalogs instead of UTF8 encoded
+    ones.
+
+#### v0.121 RELEASE ###########################################################
+
+2016-08-06 Jens Maus <mail@jens-maus.de>
+
+  * misc: final v0.121 release preparations
+  * include: updated SDI headers and replaced all VARARGS68K uses for the
+    MorphOS compiles with inline macro calls.
+
+2015-07-27 Thore Böckelmann <tboeckel@gmx.de>
+
+  * nlisttree/NListtree.c: applied patch kindly provided by Krzysztof 'deadwood'
+    Smiechowicz. It fixes certain issues when inserting items into the tree
+    using the MUIV_NListtree_Insert_PrevNode_Sorted flag.
+
+2015-07-10 Thore Böckelmann <tboeckel@gmx.de>
+
+  * nlistview_mcc/NListview.c: unpush any still pending pushed and yet unhandled
+    MUIM_NListview_SetScrollers method. This refs YAM ticket #590.
+
+2015-02-09 Thore Böckelmann <tboeckel@gmx.de>
+
+  * nlist_mcc/private.h: increased the image name buffer size from 68 to 256
+    characters. This avoids very long file names to be truncated too early.
+    This closes MUI ticket #201.
+
+#### v0.120 RELEASE ###########################################################
+
+2015-03-21 Jens Maus <mail@jens-maus.de>
+
+  * misc: final v0.120 release preparations
+
+2015-02-09 Thore Böckelmann <tboeckel@gmx.de>
+
+  * nbitmap_mcc/DitherImage.c: use a default colormap consisting of 216 colors
+    only instead of 256 colors. This makes dithering LOTS faster, because there
+    is no need to iterate over all colors to calculate the best matching pen.
+    Furthermore it saves some pens on the destination screen. Finally it matches
+    how MUI4 does its own internal dithering.
+
+2014-10-05 Thore Böckelmann <tboeckel@gmx.de>
+
+  * nbitmap_mcc/NBitmap.c: define BltMaskRPort() for non-AmigaOS4 systems only
+    as it is not required on AmigaOS4.
+  * nlist_mcc/NList_mcc5.c, nlistviews_mcp: the NListviews_mcp.catalog is now
+    used for the NList.mcc class as well to provide translated context menu
+    entries.
+
+2014-10-02 Thore Böckelmann <tboeckel@gmx.de>
+
+  * nlisttree_mcc/NListtree.c: the context menu is now created like a normal
+    menu instead of from a static NewMenu structure.
+  * nlisttree_mcc, nlisttree_mcp: the NListtree_mcp.catalog is now used for the
+    normal NListtree.mcc class as well to provide translated context menu
+    entries. This closes #63.
+
+2014-08-27 Thore Böckelmann <tboeckel@gmx.de>
+
+  * mcp/locale: added dutch and turkish translations and updated all other
+    translations.
+
+2014-07-23 Thore Böckelmann <tboeckel@gmx.de>
+
+  * nbitmap_mcc/NBitmap.c: fixed the broken display of dithered images on
+    colormapped and interleaved screens.
+
+2014-07-14 Thore Böckelmann <tboeckel@gmx.de>
+
+  * nbitmap_mcc/NBitmap.c, nbitmap_mcc/DitherBitmap.c: fixed the broken display
+    of dithered images on colormapped screens with AmigaOS4.
+  * nlist_mcc/NList_mcc.c: evaluate the return code of MUIM_GetConfigItem to
+    avoid dereferencing of invalid pointers.
+
+2014-06-11 Thore Böckelmann <tboeckel@gmx.de>
+
+  * nlist_mcc/NList_mcc.c: ensure that a custom fixed font is really a
+    monospaced font. Otherwise the class will fall back to MUI's internal fixed
+    font settings.
 
 #### v0.119 RELEASE ###########################################################
 

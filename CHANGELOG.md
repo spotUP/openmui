@@ -2,27 +2,368 @@
 
 Changes to OpenMUI, newest first. Betas are numbered `X.YbN`. All figures come
 from cycle-exact emulation (FS-UAE; Amiberry for compatibility runs), not from a
-real Amiga. A1200 = 68EC020 14 MHz, A600 = 68000 7 MHz, OS 3.1, 4 MB fast RAM.
+real Amiga, unless an entry says so. A1200 = 68EC020 14 MHz, A600 = 68000 7 MHz, OS 3.1, 4 MB fast RAM.
 
 OpenMUI is not MUI and is not affiliated with MUI's authors.
 
-## 1.1b7 (not released yet)
+## 1.2b9 (not finished, test build)
+
+### Faster
+
+- Typing in a text of several lines (Textinput.mcc): a key draws only the rows
+  it changes and no longer reads the whole text several times. In the middle of
+  2,100 characters a letter takes 18 ms instead of 50 (the original 29.5: 16
+  ms), 40 letters that scroll their line 860 ms instead of 1,940 (1,080)
+  (A1200, `tests/lean/probe/tikeys.c`).
+
+### Changed
+
+- UP-MCC 5.3.0 by Spot (5.1.6 before), an installer option: pictures with a
+  transparent colour are drawn whole at 256 colours on AGA; windows and panels
+  have a 1-pixel edge at 16 to 256 colours and at 15 bits or more; the accent
+  colour shows on screens of 8 colours or fewer; a square frame paints only its
+  border; a window with a list no longer closes and reopens in a loop on a
+  256-line screen; the line under a list's header lies below the letters.
 
 ### Fixed
 
-- Extras: UP-MCC was 68020 code, but the installer put it on any Amiga
-  and the readme said 68000, so a program opening a UP- class crashed a
-  68000 or 68010. Extras now holds UP-MCC 5.2.0 in two builds, one for
-  the 68000 and one for the 68020, and the installer picks the one for
-  the processor (reported by creep).
+- UP-MCC runs on a 68000 and 68010. It was 68020 code, but the installer put it
+  on any Amiga, so a program opening a UP- class crashed there (reported by
+  creep). The archive now has a 68000 and a 68020 build and the installer picks
+  the one for the processor.
+- Textinput: the upper part of a last line that does not fit is shown, as in
+  the original, and the cursor on a wide letter at the right edge leaves
+  nothing behind (`tests/lean/probe/tipart.c`: 1,200 rounds of random editing
+  against a full redraw).
+- Lists: the drop mark of a sortable list goes when the drag ends outside it
+  (it stayed on the screen), no longer wipes the top line of the rows it passed,
+  and is drawn with the drag image out of the way
+  (`tests/lean/probe/listdrop.c`; MUI 3.8 leaves nothing either).
+- Lists: an entry inserted above the active one draws the rows once, with the
+  cursor in its new place; it was drawn in the wrong row first.
+- A window that grows because its contents changed is drawn whole. The part it
+  grew by could stay empty: in the settings program the row with Save, Use and
+  Cancel, after a click that changed page twice. Such a window also kept its
+  "needs refresh" mark, with which lists do not use their fast scrolling
+  (`tests/lean/probe/twosize.c`; MUI 3.8 draws it all).
+
+## 1.2b8 (2026-12-25, test build)
+
+### Added
+
+- Textinput.mcc and Textinputscroll.mcc do what the original's do for a text of
+  several lines: it scrolls, with scrollbars beside it, grows as needed, wraps
+  while one types and can be edited in the editor of `ENV:EDITOR`. A field is as
+  wide as the original's (AmiGG's status window was too narrow to read). Sizes
+  and behaviour measured against the original 29.5
+  (`tests/lean/probe/tisize.c`, `tibeh.c`, `tikeys.c`).
+
+### Fixed
+
+- Text fields show their cursor on a screen of four colours: white on blue, as
+  in MUI 3.8. It had the background's grey.
+- The cursor appears when a text field gets the keyboard by Tab or from the
+  program, and goes when it loses it; it came with the first key.
+- `MUIA_Textinput_Multiline` and `MUIA_Textinput_NoInput` work when a text field
+  is made with them; both were ignored since 1.0, so a read-only field could be
+  edited.
+
+## 1.2b7 (2026-12-24, test build)
+
+### Added
+
+- The latest NList classes (0.128) and TextEditor (15.56) and BetterString
+  (11.36), merged with OpenMUI's own fixes: striped rows in NList (Settings,
+  NListviews, Miscellaneous; the second colour is on the Colors page), a
+  horizontal scrollbar, and placeholder text in
+  TextEditor, NList's and NListtree's context menus in the user's language, and
+  five more languages for the settings pages. They take 17 to 60 KB less memory
+  than the official builds of the same versions in their three demos and draw
+  the same pixels.
+
+### Fixed
+
+- NBitmap: pictures with a mask on interleaved screens.
+- NList: a click below the last row no longer selects it.
+
+## 1.2b6 (2026-12-24, test build)
+
+### Faster
+
+- Rounded buttons with an RGB background on truecolour screens are filled
+  directly, without a clip region, as they are on other screens since 1.1.
+- Objects in a scrolling group are laid out without asking the group for its
+  position twice each.
+
+### Fixed
+
+- After new settings a program starts from their fonts and spacing again. One
+  that had needed smaller fonts or scrollbars to fit the screen kept them until
+  it was started again (`tests/lean/probe/rewrap.c`).
+- A window follows a changed screen mode setting without a restart.
+- Settings program: starting it while it is already running lost about 40 KB of
+  memory each time.
+- Settings program: text fields hold 255 characters instead of 79 (a longer
+  path in a settings file was cut by Save).
+- A picture (Dtpic) replaced by a smaller one while it is shown no longer
+  shows garbage beside it.
+- String's Insert with nothing to insert leaves the cursor where it is;
+  Floattext with SkipChars and justified text keeps within its line buffer;
+  Dirlist does not end a quiet the program started.
+- A public screen that could not be closed keeps its close gadget, and its
+  background picture loads with 16 KB of stack.
+- A window made without contents frees its menus; a program that cannot be
+  iconified does not load its default icon again and again.
+- The installer's switch program reads records of up to 1,200 files and does
+  nothing with a larger one, which it read in part.
+
+## 1.2b5 (2026-12-24, test build)
+
+### Faster
+
+- Objects and notifications come from one memory pool of the library. On an
+  emulated A1200 whose free memory is in 1,000 pieces, as after a long time
+  running, an application with windows is made in 368 ms instead of 809 (MUI
+  3.8: 536); on a freshly started one in 168 instead of 173. It costs 5 KB for
+  the first program and 0.7 KB for each further MUI-Demo.
+- Logos and other pictures of a program's own (Bodychunk, Bitmap): a window with
+  a 316 x 100 logo of 32 colours opens on an A1200 in 692 ms instead of 1,892,
+  as in MUI 3.8 (692). `tests/lean/probe/logospeed.c`.
+- Clock draws itself 14 to 16 times as fast, without the maths libraries: 106 ms
+  instead of 1.7 seconds on a 68000, where it draws once a second.
+
+### Added
+
+- `MUIA_Window_NeedsMouseObject` and `MUIA_Window_MouseObject`: the object under
+  the pointer (AmIRC, AmiNetChess, AnimMaker, RO and Voyager use them). A window
+  that does not ask for it does no work for it.
+- `MUIA_Window_Menu` with a NewMenu, MUI 3's way to give a window its own menu
+  (Annotate 3), for programs that get MUI 3.8.
+- `MUIA_Application_IconifyTitle` (AmFTP, AmIRC, WookieChat): the name under the
+  icon of an iconified program.
+- The inner spacings can be set after the object is made, MUI 5 programs can
+  set `MUIA_FrameTitle`, and Prop answers `MUIA_Prop_Horiz`,
+  `MUIA_Prop_DeltaFactor` and `MUIA_Gadget_Gadget`.
+
+### Fixed
+
+- Built-in objects answer `MUIA_Version` and `MUIA_Revision` with the MUI the
+  program gets (19.35 for a MUI 3.8 program; it was 21.227 for all).
+- IconImage is back: AboutWindow shows the program's icon with it (an empty
+  space in 1.2b4).
+- Settings program: when ENVARC: is full or write-protected, Save says so and
+  the old settings file stays; it was cut to nothing without a word.
+- NList 20.139, NListview 19.94, NListtree 18.46, TextEditor 15.46 and
+  BetterString 11.34: new version numbers, so that the installer puts 1.2b4's
+  fixes in them over the same classes without those.
+
+## 1.2b4 (2026-12-24, test build)
+
+A review of the whole project (code, MUI 3/4/5 compatibility against real MUI
+3.8 and MUI 5, leaks and crashes under test, speed and memory), and what it
+found. The library is about 400 bytes larger than 1.2b3.
+
+### Faster
+
+- With pictures from MUI in the settings (`3:` and `4:` images) on an A1200:
+  window open and close 584 -> 411 ms, uniconify 534 -> 345 ms, a program's
+  first window 1,590 -> 850 ms. The pictures (24 at most) stay in memory until
+  the last MUI program ends, and are found with one look at the disk each.
+- A window's menus are made from their objects directly instead of with 438
+  attribute calls. Default look on an A1200: window open and close 404 -> 375
+  ms, uniconify 342 -> 311 ms.
+- A button click allocates no memory any more. On a machine that has run for a
+  while (memory in many pieces) that search made each click slower.
+- A click in a list that allows several selected rows redraws the rows that
+  changed, not the whole list.
+- Balance needs no maths library: it works without
+  mathieeedoubbas.library, and programs with one start without loading it.
+- PNG pictures on planar screens are prepared without divisions per pixel.
+- TextEditor makes its spelling window when it is first used, not for every
+  object at every window opening. A Listtree takes 1 KB of memory at first, not
+  16. The text of an Aboutbox is no longer built in quadratic time.
+
+### Fixed: crashes and hangs
+
+- MUI 4/5 programs: a notification to `MUIV_Notify_ParentParent` or
+  `ParentParentParent`, and the fonts Gauge, Menu, Tab, Bubble and Huge.
+- Opening a popup (`MUIM_Popstring_Open`) of a closed window or an iconified
+  program hung it.
+- Without memory: a window that scrolls because it does not fit the screen, a
+  Scrollgroup, a grid's sizes, the file and font panels, a Boopsi gadget.
+- Esc in a window that its program disposes on `MUIA_Window_CloseRequest`; a
+  signal input handler that removes itself; a button that closes its window when
+  pressed.
+- Listtree: an entry whose text has "O[" in it ("VIDEO[1]").
+- Settings program: an image of a kind dropped on a popup for another kind; a
+  damaged theme file hung it at every start.
+- Aboutbox on OS 3.1 (it called functions of OS 3.5's icon.library); NListview
+  disposed right after it was filled; Busy with a size or number of 0; very
+  narrow Register tabs; a font name of 200 or more characters in a damaged
+  settings file; a picture file without planes.
+
+### Fixed: installer and settings
+
+- An update no longer stops, for good, when another program has replaced a
+  file OpenMUI installed. Such a file is left alone, and the older file it once
+  replaced is kept as `SYS:OpenMUI/Data/Backup/Kept-...`.
+- The installer asks what to install before it removes the earlier version:
+  Abort there changes nothing.
+- "Use real MUI" is offered again after an update when the real library was in
+  the first LIBS: drawer. Settings of Zune68 itself are left where they are.
+- Cancel after Test kept only 15 characters of the list of programs with a MUI
+  version of their own.
+- `BehaveAs` written by hand as `3.8`, `4` or `5` is understood by the
+  settings program too. Revert forgets an opened file. A program's own settings
+  are not overwritten when there was no memory to read them.
+- Windows stay where they are when the settings change (they went back to where
+  they were when the program last quit).
+
+### Compatibility
+
+- MUI 3 programs: a String without `MUIA_String_MaxLen` holds 126 characters,
+  as in MUI 3.8 (79 before).
+- MUI 4/5 programs: `MUIA_Textinput_AcceptChars`, `RejectChars`,
+  `AttachedList`, `AdvanceOnCR` and `RemainActive` work on a String.
+  A program keeps the MUI version it asked for when memory runs short.
+- List: `MUIA_List_AdjustHeight` gives MUI 3.8's height (it was four rows too
+  much); `MUIA_List_Active` of an empty new list makes the first entry active;
+  the columns are measured again after `MUIM_List_Clear`, and the rows in view
+  when a window with a display hook opens again.
+- Radio does not notify a value that is out of range or already set. Popstring
+  toggles by default. `MUIA_Rectangle_HBar`/`VBar` FALSE makes no bar.
+- Going back to a window does not activate an object that was left before.
+- `MUIA_Background`, `MUIA_Application_DoubleStart`, `MUIA_Group_Horiz` and
+  three List attributes answer as in MUI; `MUIM_Application_Save` returns TRUE.
+- Dtpic loads a new name written into the same buffer; Bitmap takes a new
+  bitmap while it shows a remapped one; Lamp has MUI 5's sizes.
+- A picture that a program names with its device is looked for again each time;
+  only the settings' missing pictures are remembered.
+- The SDK has MUI 4/5's names of List's attributes and of Mccprefs' methods.
+
+### Removed
+
+- LoginWindow, PrefsEditor, SystemPrefsWindow and Graph (and, in this build
+  only, IconImage): classes of AROS that no MUI program uses (46 KB).
+
+## 1.2b3 (2026-12-24, test build)
+
+### Fixed
+
+- Installer: no page runs behind the buttons any more. The last pages (what was
+  installed, and the details) counted lines, not the rows they wrap to; now
+  every list is divided into pages by its rows. The page after installing says
+  first what to do next; the counts follow with the details, one row for each
+  class.
+
+## 1.2b1 (2026-12-24, test build)
+
+### Faster
+
+- Rounded frames, and with them the Up Rough themes, are drawn up to four times
+  as fast, with the same pixels: a plain background is filled directly instead
+  of through a clip region, and the corners no longer draw pixels twice. With
+  Up Rough Dark on an A1200: full redraw 646 -> 153 ms, button click 69 -> 21 ms,
+  window open and close 1,086 -> 456 ms (default look: 134, 16 and 403 ms).
+- A font of the settings that is not installed is looked for on disk once per
+  window, not once for every font setting that names it (the Up Rough themes
+  name Inter in seven).
+- A window with a filled list opens faster the first time: the rows' widths
+  were measured on a drawing area made anew for each row, now on one for all.
+  With 200 rows on an A1200: 520 -> 460 ms (MUI 3.8: 542). Later opens are as
+  before.
+- Big list inserts: a row that cannot be the widest is no longer measured
+  (fixed-width fonts), and each text is read with one compare per character.
+  1,000 rows on an A1200: 250 -> 210 ms (MUI 3.8: 6,647).
+- Pictures the settings name that are not there (settings imported from an
+  uninstalled MUI name `default_OS3/...`) are looked for once, not in up to
+  eight places again for every image of every window opened. New ones are found
+  once a program starts or the settings change. With such settings on an A1200:
+  window open and close 1,006 -> 482 ms, popup 290 -> 145 ms. In
+  `Zpicture.mui` (384 bytes larger); programs without pictures do not load it.
+- MUI's picture files for arrows, check marks and the like (`3:` and `4:`
+  images, for example `default_OS3/ArrowUp_framed.mf0`) are read by OpenMUI
+  itself instead of through datatypes, which took a tenth of a second or more
+  for each, at every window opening. With imported settings that use nine of
+  them on an A1200: window open and close 2,747 -> 587 ms, uniconify 2,649 ->
+  527 ms; on a real A1200 with Emu68: 414 -> 163 and 388 -> 140 ms.
+  `Zpicture.mui` is 2.3 KB larger; programs without pictures do not
+  load it.
+- On a real A1200 with Emu68 (OS 3.2, Up Rough Dark): button click 4.6 -> 3.6
+  ms, window open and close 161 -> 144 ms, full redraw 75 -> 66 ms.
+
+### Pictures as MUI draws them
+
+- The colour numbers in those picture files mean MUI's pens (shine, shadow,
+  text, fill...), as in MUI 3.8 and 5: arrows and check marks now follow your
+  pen settings. OpenMUI drew the file's own colours, on a 4-colour screen as a
+  checkerboard, and on OS 3.1 without transparency. All 234 such files that
+  come with MUI 5 now give MUI 3.8's pixels when its pens are the same.
+
+### Windows larger than the screen
+
+- A window of a MUI 3 program that does not fit the screen even with the
+  smallest fonts and spacing now opens with scrollbars in its border, with the
+  fonts of the settings, as MUI 4/5 programs' windows do. Before, like in MUI
+  3.8, it did not open, and many programs then quit: Ultimate64 Control and
+  NFS-GUI did with Up Rough Dark on a 640x256 screen, AmiPG with the default look. A window that does fit in
+  one of the smaller stages opens as before.
+
+## 1.1 (2026-12-23)
+
+1.1b6 with the fixes of a last review, UP-MCC 5.1.6, and one archive again.
+For everything new since 1.0, read 1.1b1 to 1.1b6 below.
+
+### One archive, with options
+
+- OpenMUI comes as one archive again: OpenMUI Extras (UP-MCC and the Up
+  Rough themes, its own archive since 03.12.2026) is in its Extras drawer,
+  and the one installer offers it. One question after the look at the
+  system: bundled MUI classes (without them only Rawimage.mcc, which the
+  preferences program uses), translations, UP-MCC classes, Up Rough themes;
+  all chosen unless ticked off (Novice takes them all). UP-MCC and the themes keep their own
+  record, SYS:OpenMUI/Extras/Data, as OpenMUI Extras did: "Use real MUI"
+  leaves them in place (UP-MCC works with a real MUI), and Uninstall
+  (OpenMUISwitch 1.5) now removes them with OpenMUI. An installed OpenMUI
+  Extras is removed first, like an earlier OpenMUI. Tested on FS-UAE: OS
+  3.2 + MUI 5 with Installer 47.19 (all options; without UP-MCC; an update
+  over 1.1 and OpenMUI Extras of 2026-12-22) and OS 3.1 + MUI 3.8 with
+  Installer 43.3; "Use real MUI", a reboot and UP-MCC's classes made on
+  MUI 3.8; Uninstall leaves the system as before, file for file.
+
+### Fixed
+
+- OpenMUISwitch took MUI 5's own muimaster.library for OpenMUI's (its
+  symbols `_OpenMUILibrary` and `_OpenMUICatalog` have the name in them):
+  on a system with MUI 5, "Use real MUI" said there was no real MUI. It now
+  looks for "OpenMUI" as a word of its own.
+- Uninstall from a Shell said "Kept SYS:OpenMUI: other files are in it."
+  just before it removed that drawer (its record says SYS:, the drawer it
+  runs from Workbench:); drawers are now compared by their full names.
+
+- Numeric, Slider: a set that gives a Value and then a Min or Max that
+  moves it again (`MUIA_Numeric_Value, 50, MUIA_Numeric_Max, 40`) now
+  notifies the moved value too: 50, then 40; it notified only 50, while
+  `get` said 40. MUI 3.8 sends both, 40 first (emulated, OS 3.1).
+- muiscreen.library: `MUIS_ClosePubScreen` with a name longer than its
+  screens' names can be (31 characters) returns FALSE. It closed the
+  screen whose name was the same in its first 31 characters.
+- The Test, Revert, Save, Use and Cancel buttons of the PrefsWindow class
+  and the Ok button of Aboutbox are in the Tab chain again (they lost it
+  when the buttons of `MUI_MakeObject` stopped being in it, as on MUI 3.8).
+- The archive's `Source.tar.gz` builds: it has `VERSION`, `README.md`,
+  `CHANGELOG.md` and `docs/` now, which the build reads.
+- The installer's icon says OpenMUI (it named its log `Install-Zune68.log`),
+  and the installer says 22 languages, the number of catalogs it has.
+- The readmes: the Up Rough themes are installed over older copies (kept
+  in the backup), not only where there is none, and removing OpenMUI's
+  settings removes them too; OpenMUISwitch goes to SYS:OpenMUI/Data.
 
 ### Changed
 
 - Extras: the eleven UP-MCC classes, UP-MCC.mcp and up-mcc.library are
-  from the UP-MCC 5.2.0 release. A window or panel has a 1-pixel edge on
-  screens of 16 to 256 colours, and a window with a list no longer
-  closes and reopens in a loop on a 256-line screen. UP-Field hides the
-  password in secret mode; 1.0 showed it. UP-Text without MUIA_Text_SetMax is no longer 0
+  from the UP-MCC 5.1.6 release. UP-Field hides the password in secret
+  mode; 1.0 showed it. UP-Text without MUIA_Text_SetMax is no longer 0
   pixels wide when its text is set before the window opens (spotUP).
   UP-MCC.mcp is version 11 now, so its "UP-MCC" page shows in OpenMUI's
   settings (and real MUI's); the 1.0 page hung, this one opens. Its

@@ -22,8 +22,8 @@
 #define MAXSAMPLES 8000
 /* struct MUIMasterBase_intern (muimaster_intern.h): seglist, ClassFiles[] */
 #define OFF_SEGLIST 38
-#define OFF_CLASSFILES 334
-#define NCLASSFILES 48
+#define OFF_CLASSFILES 462
+#define NCLASSFILES 63
 
 struct sample { ULONG state; ULONG pc; ULONG stack[STACKLONGS]; };
 

@@ -1009,15 +1009,15 @@ extern struct Library *MUIMasterBase;
 *       MUIA_Window_MouseObject
 *
 *   FUNCTION
-*       Declared in window.h, but not implemented by Window.
+*       The object under the pointer: the innermost one, the group in its
+*       gaps, NULL outside the contents or while the window is not active.
 *
 *   INPUTS
-*       Object pointer; declared get only.
+*       Object pointer; get, and notified when it changes.
 *
 *   NOTES
-*       There is no matching constructor, setter or getter behavior. Setter tags
-*       can still reach Notify. The declaration alone does not provide the named
-*       capability.
+*       Notifications come only with MUIA_Window_NeedsMouseObject. The get
+*       works without it, as in MUI 3.8.
 *
 */
 /****** Window.mui/MUIA_Window_NeedsMouseObject ************
@@ -1026,15 +1026,14 @@ extern struct Library *MUIMasterBase;
 *       MUIA_Window_NeedsMouseObject
 *
 *   FUNCTION
-*       Declared in window.h, but not implemented by Window.
+*       Notify MUIA_Window_MouseObject when the pointer moves to another
+*       object. Default FALSE.
 *
 *   INPUTS
-*       BOOL; declared initialize only.
+*       BOOL; initialize only.
 *
 *   NOTES
-*       There is no matching constructor, setter or getter behavior. Setter tags
-*       can still reach Notify. The declaration alone does not provide the named
-*       capability.
+*       A window without it does no work for it.
 *
 */
 /****** Window.mui/MUIA_Window_UseLeftBorderScroller ************
@@ -1060,15 +1059,16 @@ extern struct Library *MUIMasterBase;
 *       MUIA_Window_Menu
 *
 *   FUNCTION
-*       Declared in window.h, but not implemented by Window.
+*       MUI 3's way to give a window menus: a NewMenu array, made into the
+*       window's own menustrip. Only for a program that gets MUI 3.8; MUI 4
+*       and 5 ignore the tag, and so does OpenMUI for their programs.
 *
 *   INPUTS
-*       NewMenu pointer; declared initialize only under MUI_OBSOLETE.
+*       NewMenu pointer; initialize only, under MUI_OBSOLETE.
 *
 *   NOTES
-*       There is no matching constructor, setter or getter behavior. Setter tags
-*       can still reach Notify. Use Menustrip for the implemented menu-object
-*       interface; this legacy tag is not an alias.
+*       MUIV_Window_Menu_NoMenu does nothing, as in MUI 3.8: use
+*       MUIA_Window_NoMenus. MUIA_Window_Menustrip takes precedence.
 *
 */
 
@@ -1144,7 +1144,8 @@ struct MUI_WindowData
     ULONG wd_Flags;             /* various status flags */
     struct MUI_ImageSpec_intern *wd_Background;
     ULONG wd_DisabledKeys;
-    BOOL wd_NoMenus;            /* MUIA_Window_NoMenus */
+    UBYTE wd_NoMenus;           /* MUIA_Window_NoMenus */
+    UBYTE wd_Opacity;           /* 0 to 255 */
 
     struct ZuneDrag wd_Drag;    /* drag and drop (dragwin.h) */
     struct AppWindow *wd_AppWindow;
@@ -1188,7 +1189,7 @@ struct MUI_WindowData
     struct ZuneWindowGuard *wd_Guards;
     struct ZunePointer *wd_Pointer;
     IPTR wd_PointerType;
-    LONG wd_Opacity;
+    Object *wd_MouseObject;     /* with MUIWF_NEEDSMOUSE: the last one told */
 };
 
 #ifndef WFLG_SIZEGADGET
@@ -1239,6 +1240,7 @@ struct MUI_WindowData
 #define MUIWF_FRAMEDYN          (1<<23) /* an object with MUIA_FrameDynamic
                                          * was set up (Area tells): the
                                          * hover module looks at moves */
+#define MUIWF_NEEDSMOUSE        (1<<24) /* MUIA_Window_NeedsMouseObject */
 
 /* Bubble help delays in IntuiTicks (1/10 s), from the settings as on
  * MUI 3.8 (2.0 s and 0.3 s by default); Zune used fixed 1.0 and 0.3 s */
@@ -1503,16 +1505,18 @@ static __attribute__((noinline)) BOOL SetupRenderInfo(Object *obj, struct MUI_Wi
      * settings screen that is not open is not opened: muiscreen.library
      * was never opened on AmigaOS 3, the AROS code is gone, trim1). A locked public
      * screen is unlocked at cleanup (MUIWF_SCREENLOCKED). */
-    if (!data->wd_UserScreen && prefs->screenmodeid != ~0)
+    scr = data->wd_UserScreen;
+    if (!scr && prefs->screenmodeid != ~0)
     {
         if (!mgi->mgi_CustomScreen)
             /* It's fine if this fails as there is a fallback case below */
             mgi->mgi_CustomScreen = OpenScreenTags(NULL,
                 SA_DisplayID, prefs->screenmodeid, SA_SharePens, TRUE,
                 SA_FullPalette, TRUE, SA_LikeWorkbench, TRUE, TAG_DONE);
-        data->wd_UserScreen = mgi->mgi_CustomScreen;
+        /* (not kept in the window: the next opening asks again) */
+        scr = mgi->mgi_CustomScreen;
     }
-    if (!(scr = data->wd_UserScreen))
+    if (!scr)
     {
         CONST_STRPTR name = prefs->publicscreen_name;
 
@@ -1631,6 +1635,8 @@ static void CloseRenderInfoFonts(struct MUI_RenderInfo *mri)
             mri->mri_Fonts[i] = NULL;
         }
     }
+    if (mri->mri_Tail)
+        mri->mri_Tail->FontMissing = 0;
 }
 
 /* Dispose acquired frame references and system images, close cached fonts,
@@ -2601,6 +2607,8 @@ Object *ZuneWindowForget(Object *win, Object *obj)
     data = muiWindowData(win);
     if (data->wd_HelpObject == obj)
         KillHelpBubble(data, win, FALSE);
+    if (data->wd_MouseObject == obj)
+        data->wd_MouseObject = NULL;
     return data->wd_ActiveObject;
 }
 
@@ -2683,6 +2691,23 @@ static __attribute__((noinline)) void WindowHover(Object *win __asm("a0"),
         zune_window_hover(win, x, y);
 }
 
+/* MUIA_Window_MouseObject, for a window that asked for it with
+ * MUIA_Window_NeedsMouseObject: tell which object the pointer is on now,
+ * the innermost one, the group in its gaps, NULL outside the contents and
+ * once the window is not active (MUI 3.8, probe mouseobj.c) */
+static __attribute__((noinline)) void WindowMouseObject(Object *win,
+    struct MUI_WindowData *data, LONG x, LONG y)
+{
+    Object *under = ObjectUnderPointer(data, data->wd_RootObject, x, y,
+        PointerUnderCheck);
+
+    if (under != data->wd_MouseObject)
+    {
+        data->wd_MouseObject = under;
+        set(win, MUIA_Window_MouseObject, under);
+    }
+}
+
 /* The pointer's shape from the object under it (MUI 4/5's
  * MUIM_WhichPointerType, MUIA_PointerType): MUI 3.8 has none, so a MUI 3
  * program's mouse moves do not walk the tree for it. FALSE if the window
@@ -2697,6 +2722,12 @@ static __attribute__((noinline)) BOOL UpdatePointer(Object *oWin,
 
     /* every mouse move comes here: the hover background too */
     WindowHover(oWin, x, y);
+    if (data->wd_Flags & MUIWF_NEEDSMOUSE)
+    {
+        WindowMouseObject(oWin, data, x, y);
+        if (!cursor->next)
+            return FALSE;
+    }
     if (!data->wd_RenderInfo.mri_Window || data->wd_SleepCount ||
         data->wd_DragObject || !ZUNE_APP_MUI45(oWin))
         return TRUE;
@@ -2925,7 +2956,10 @@ BOOL HandleWindowEvent(Object *oWin, struct MUI_WindowData *data,
     case IDCMP_ACTIVEWINDOW:
         data->wd_Flags |= MUIWF_ACTIVE | MUIWF_ACTIVEEVENT;
         if (data->wd_OldActive)
+        {
             set(oWin, MUIA_Window_ActiveObject, data->wd_OldActive);
+            data->wd_OldActive = NULL;
+        }
         set(oWin, MUIA_Window_Activate, TRUE);
         data->wd_Flags &= ~MUIWF_ACTIVEEVENT;
         is_handled = FALSE;     /* forwardable to area event handlers */
@@ -2941,6 +2975,8 @@ BOOL HandleWindowEvent(Object *oWin, struct MUI_WindowData *data,
                 MUIV_Window_ActiveObject_None);
         }
         data->wd_Flags &= ~MUIWF_ACTIVE;
+        if (data->wd_Flags & MUIWF_NEEDSMOUSE)
+            WindowMouseObject(oWin, data, -1, -1);
         set(oWin, MUIA_Window_Activate, FALSE);
         is_handled = FALSE;     /* forwardable to area event handlers */
         break;
@@ -3392,6 +3428,7 @@ static __attribute__((noinline)) void HandleRawkey(Object *win, struct MUI_Windo
 
     /* the predefined keystroke the message is: muikey, above */
 
+    BeginEventDispatch(data, &cursor);
     if ((muikey != MUIKEY_NONE) && !(data->wd_DisabledKeys & (1 << muikey)))
     {
         D(bug("HandleRawkey: try MUIKEY %ld on window %0x08lx\n", muikey,
@@ -3454,6 +3491,10 @@ static __attribute__((noinline)) void HandleRawkey(Object *win, struct MUI_Windo
         }
     }
 
+    /* a notification may have disposed the window (Esc) */
+    if (!cursor.next)
+        return;
+
     active_object = NULL;
     if ((data->wd_ActiveObject != NULL) && ActiveInTree(data))
     {
@@ -3464,8 +3505,6 @@ static __attribute__((noinline)) void HandleRawkey(Object *win, struct MUI_Windo
     }
     else
         data->wd_ActiveObject = NULL;
-
-    BeginEventDispatch(data, &cursor);
 
     /* try ActiveObject */
     if ((active_object != NULL) && !disabled)
@@ -3584,8 +3623,9 @@ static __attribute__((noinline)) void HandleRawkey(Object *win, struct MUI_Windo
                     && (_flags(ehn->ehn_Object) & MADF_SHOWME))
                 {
                     res = CoerceMethod
-                        (ehn->ehn_Class, ehn->ehn_Object, MUIM_HandleEvent,
-                        (IPTR) NULL, muikey2);
+                        (ehn->ehn_Class ? ehn->ehn_Class
+                            : OCLASS(ehn->ehn_Object), ehn->ehn_Object,
+                        MUIM_HandleEvent, (IPTR) NULL, muikey2);
                     if (!cursor.next || (res & MUI_EventHandlerRC_Eat))
                         goto finished;
                 }
@@ -3823,6 +3863,19 @@ static __attribute__((noinline)) void ChangeRootObject(struct MUI_WindowData *da
                 DoMethod(newRoot, MUIM_ConnectParent, (IPTR) obj);
         }
     }
+}
+
+/* New settings (Application's SetConfigdata, the windows closed): a window
+ * whose contents scroll because it was larger than the screen gets the
+ * program's own root back, and its next opening decides again */
+void zune_window_unwrap(Object *win)
+{
+    struct MUI_WindowData *data = muiWindowData(win);
+
+    if ((data->wd_Flags & (MUIWF_SCROLLWRAP | MUIWF_OPENED))
+        == MUIWF_SCROLLWRAP)
+        ChangeRootObject(data, win,
+            zune_window_scrollwrap(data->wd_RootObject, ZUNE_SW_PEEK));
 }
 
 static LONG ChainIndex(struct MUI_WindowData *data, Object *obj)
@@ -4130,6 +4183,7 @@ static const struct WindowBoolTag { ULONG tag; ULONG bit; UWORD crt; } window_bo
     { MUIA_Window_EraseArea, MUIWF_ERASEAREA, 0 },
     { MUIA_Window_ToolBox, MUIWF_TOOLBOX, 0 },
     { MUIA_Window_AppWindow, MUIWF_ISAPPWINDOW, 0 },
+    { MUIA_Window_NeedsMouseObject, MUIWF_NEEDSMOUSE, 0 },
     { MUIA_Window_IsSubWindow, MUIWF_ISSUBWINDOW, 0 },
     { MUIA_Window_UseBottomBorderScroller, MUIWF_USEBOTTOMSCROLLER, 0 },
     { MUIA_Window_UseRightBorderScroller, MUIWF_USERIGHTSCROLLER, 0 },
@@ -4140,7 +4194,7 @@ static const struct WindowBoolTag { ULONG tag; ULONG bit; UWORD crt; } window_bo
  * OM_SET from IsSubWindow on: the others are for the creation only). At
  * OM_NEW the instance data is zero, so the size's "forget the current
  * one" changes nothing. */
-#define WINDOW_SET_FLAGS 10     /* window_bool_tags' IsSubWindow */
+#define WINDOW_SET_FLAGS 11     /* window_bool_tags' IsSubWindow */
 static __attribute__((noinline)) void Window_SetPlain(
     struct MUI_WindowData *data, struct TagItem *tag, int first)
 {
@@ -4277,6 +4331,10 @@ IPTR Window__OM_NEW(struct IClass *cl, Object *obj, struct opSet *msg)
         case MUIA_Window_RootObject:
             if (!tag->ti_Data)
             {
+                /* the menus may come after the contents in the list */
+                data->wd_ChildMenustrip = (Object *)GetTagData(
+                    MUIA_Window_Menustrip,
+                    (IPTR)data->wd_ChildMenustrip, msg->ops_AttrList);
                 CoerceMethod(cl, obj, OM_DISPOSE);
                 return 0;
             }
@@ -4298,7 +4356,17 @@ IPTR Window__OM_NEW(struct IClass *cl, Object *obj, struct opSet *msg)
             break;
 
         case MUIA_Window_NoMenus:
-            data->wd_NoMenus = (BOOL) tag->ti_Data;
+            data->wd_NoMenus = tag->ti_Data != 0;
+            break;
+
+        /* MUI 3's NewMenu array (MUI 4 and 5 ignore it, as they do here;
+         * MUIV_Window_Menu_NoMenu, -1, changes nothing on MUI 3.8
+         * either: the application's menu is shown, probe mouseobj.c) */
+        case MUIA_Window_Menu:
+            if (tag->ti_Data && ~tag->ti_Data && !data->wd_ChildMenustrip
+                && ZUNE_MUI38())
+                data->wd_ChildMenustrip = MUI_MakeObject(MUIO_MenustripNM,
+                    tag->ti_Data, 0);
             break;
 
         /* the zoomed box (WORDs) */
@@ -4531,7 +4599,7 @@ IPTR Window__OM_SET(struct IClass *cl, Object *obj, struct opSet *msg)
             break;
 
         case MUIA_Window_NoMenus:
-            data->wd_NoMenus = (BOOL) tag->ti_Data;
+            data->wd_NoMenus = tag->ti_Data != 0;
             if (data->wd_RenderInfo.mri_Window)
             {
                 if (data->wd_NoMenus || !data->wd_Menu)
@@ -4642,6 +4710,13 @@ IPTR Window__OM_GET(struct IClass *cl, Object *obj, struct opGet *msg)
                 MUIM_FindAreaObject, (IPTR)data->wd_ActiveObject))
             v = (IPTR)data->wd_ActiveObject;
         break;
+    case MUIA_Window_MouseObject:
+        v = 0;
+        if (data->wd_Flags & MUIWF_ACTIVE)
+            v = (IPTR)ObjectUnderPointer(data, data->wd_RootObject,
+                data->wd_RenderInfo.mri_Window->MouseX,
+                data->wd_RenderInfo.mri_Window->MouseY, PointerUnderCheck);
+        break;
     case MUIA_Window_CloseRequest:
     case MUIA_Window_MenuAction: /* notified only; MUI 3.8 answers 0 */
         v = FALSE;
@@ -4677,12 +4752,6 @@ IPTR Window__OM_GET(struct IClass *cl, Object *obj, struct opGet *msg)
         break;
     case MUIA_Window_Sleep:
         v = data->wd_SleepCount != 0;
-        break;
-    case MUIA_Version:
-        v = ZUNE68_BUILTIN_VERSION;
-        break;
-    case MUIA_Revision:
-        v = ZUNE68_BUILTIN_REVISION;
         break;
 
     /* The native window's box, 0 while closed: the whole window, borders
@@ -5182,8 +5251,8 @@ static __attribute__((noinline)) ULONG WindowOpen(struct IClass *cl, Object *obj
     /* Like MUI 3.8, set a window larger than the screen up again with
      * smaller fonts and spacing, stage by stage (helvetica 11; helvetica
      * 9; less spacing; no inner frame spacing; topaz 8: FALLBACK_ in
-     * muimaster_intern.h), and
-     * do not open it if it still does not fit */
+     * muimaster_intern.h);
+     * if it still does not fit, its contents scroll */
     while (!WindowFits(data))
     {
         struct MUI_RenderInfo *mri = &data->wd_RenderInfo;
@@ -5196,10 +5265,15 @@ static __attribute__((noinline)) ULONG WindowOpen(struct IClass *cl, Object *obj
          * the fallback; for a program that gets MUI 4 or 5 (MUI 5 is what a
          * program asking for version 20 meets today: its own EmbeddedImages
          * and Pointers demos open scrollable on real MUI 5, 2026-11-11),
-         * never for MUI 3.8; the code in the title gadget module */
-        if (MGI_IDENTITY(muiGlobalInfo(obj)) >= ZUNE_ID_MUI4
-            && !(data->wd_Flags & MUIWF_SCROLLWRAP))
-            sg = WindowScrollWrap(obj, data);
+         * the code in the title gadget module. A program that gets MUI 3.8
+         * has MUI 3.8's stages first; where MUI 3.8 does not open the
+         * window at all (nor did OpenMUI before 1.2), it scrolls too, with the
+         * fonts and spacing the stages began with. */
+        if (!(data->wd_Flags & MUIWF_SCROLLWRAP)
+            && (MGI_IDENTITY(muiGlobalInfo(obj)) >= ZUNE_ID_MUI4
+                || mri->mri_Fallback >= FALLBACK_TOPAZ)
+            && (sg = WindowScrollWrap(obj, data)) != NULL)
+            mri->mri_Fallback = MGI_FALLBACK(muiGlobalInfo(obj));
         if ((!sg && (mri->mri_Fallback >= FALLBACK_TOPAZ
                 || (++mri->mri_Fallback, FALSE)))
             || !DoSetupMethod(data->wd_RootObject, mri))
@@ -5261,6 +5335,7 @@ static __attribute__((noinline)) ULONG WindowOpen(struct IClass *cl, Object *obj
     if (data->wd_OldActive != NULL)
     {
         set(obj, MUIA_Window_ActiveObject, data->wd_OldActive);
+        data->wd_OldActive = NULL;
     }
 
     return TRUE;

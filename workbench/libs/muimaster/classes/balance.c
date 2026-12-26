@@ -125,9 +125,6 @@ IPTR Balance__OM_NEW(struct IClass *cl, Object *obj, struct opSet *msg)
     struct TagItem *tags;
     struct TagItem *tag;
 
-    /* Dragging computes the weights in double precision. */
-    if (!ZUNE_MATH())
-        return 0;
     obj = (Object *) DoSuperMethodA(cl, obj, (Msg) msg);
 
     if (!obj)
@@ -630,6 +627,15 @@ static void set_interpolated_weight(struct Balance_DATA *data, Object *obj,
 }
 #endif
 
+/* delta pixels of a side of size pixels and weight sum, as weight * 256
+ * (whole numbers: a Balance needs no maths library) */
+static LONG drag_weight(LONG delta, LONG sum, LONG size)
+{
+    LONG w = delta * sum;
+
+    return ((w / size) << 8) + ((w % size) << 8) / size;
+}
+
 /*
  * Compute side totals from drag displacement and initial weight/size
  * density, then distribute deltas among cached eligible counts. Use random
@@ -651,9 +657,10 @@ static void set_weight_all(struct Balance_DATA *data, Object *obj,
         if (data->lsize && data->rsize)
         {
             weightA = data->lsum
-                + ((current - data->clickpos)
-                * ((data->lsum / (double)data->lsize) +
-                    (data->rsum / (double)data->rsize)) / 2.0);
+                + ((drag_weight(current - data->clickpos, data->lsum,
+                        data->lsize)
+                    + drag_weight(current - data->clickpos, data->rsum,
+                        data->rsize)) >> 9);
         }
         else
             weightA = data->lsum;
@@ -682,8 +689,8 @@ static void set_weight_all(struct Balance_DATA *data, Object *obj,
     rbonus = rdelta % data->rsiblings;
     if (rbonus < 0)
         rbonus = -rbonus;
-    lfirst = (int)((double)data->lsiblings * rand() / (RAND_MAX + 1.0));
-    rfirst = (int)((double)data->rsiblings * rand() / (RAND_MAX + 1.0));
+    lfirst = rand() % data->lsiblings;
+    rfirst = rand() % data->rsiblings;
 
     count = 0;
     do

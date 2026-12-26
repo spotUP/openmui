@@ -20,7 +20,7 @@ static void setRectangle(struct IClass *cl, Object *obj)
     struct Data *data = INST_DATA(cl, obj);
     struct Window *parentWin = _window(data->source);
     LONG left = parentWin->LeftEdge + data->rectangle.MinX - ((data->marginLeft == TRUE) ? _mleft(data->rootGroup) : 0);
-    LONG top = parentWin->TopEdge + data->rectangle.MinY - ((data->marginLeft == TRUE) ? _mtop(data->rootGroup) : 0);
+    LONG top = parentWin->TopEdge + data->rectangle.MinY - ((data->marginTop == TRUE) ? _mtop(data->rootGroup) : 0);
     LONG width = data->rectangle.MaxX - data->rectangle.MinX + 1;
     LONG height = data->rectangle.MaxY - data->rectangle.MinY + 1;
 

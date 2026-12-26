@@ -271,7 +271,7 @@ check-core: $(BUILD)/list-repaint-probe $(BUILD)/config-init-probe $(MUI5_PROBE_
 	  $(BUILD)/muimaster.library
 	$(PYTHON) ../../../tests/check_ztext_compact.py \
 	  $(BUILD)/muimaster.library
-	ZUNE68_TEST_MUI5=$(MUI5_TEST) $(PYTHON) ../../../tests/check_notifications.py \
+	$(PYTHON) ../../../tests/check_notifications.py \
 	  $(BUILD)/muimaster.library
 	$(PYTHON) ../../../tests/check_config_items.py \
 	  $(BUILD)/muimaster.library

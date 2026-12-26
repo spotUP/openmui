@@ -2,7 +2,7 @@
 
  TextEditor.mcc - Textediting MUI Custom Class
  Copyright (C) 1997-2000 Allan Odgaard
- Copyright (C) 2005-2014 TextEditor.mcc Open Source Team
+ Copyright (C) 2005-2021 TextEditor.mcc Open Source Team
 
  This library is free software; you can redistribute it and/or
  modify it under the terms of the GNU Lesser General Public
@@ -536,7 +536,8 @@ IPTR mHandleARexx(struct IClass *cl, Object *obj, struct MUIP_TextEditor_ARexxCm
 
             snprintf(buffer, length+2, "%s\n", txtargs);
 
-            myrdargs->RDA_Source.CS_Buffer = buffer;
+            // the artificial type cast to APTR is necessary to avoid warnings for certain systems
+            myrdargs->RDA_Source.CS_Buffer = (APTR)buffer;
             myrdargs->RDA_Source.CS_Length = length+1;
             myrdargs->RDA_Source.CS_CurChr = 0;
             myrdargs->RDA_Flags |= RDAF_NOPROMPT;
@@ -547,13 +548,17 @@ IPTR mHandleARexx(struct IClass *cl, Object *obj, struct MUIP_TextEditor_ARexxCm
 
               FreeArgs(ra_result);
             }
+
             FreeVecPooled(data->mypool, buffer);
           }
+
           FreeDosObject(DOS_RDARGS, myrdargs);
         }
       }
       else
+      {
         result = CallFunction(data, function, Args, (char *)txtargs);
+      }
     }
   }
 

@@ -2,7 +2,7 @@
 
  TextEditor.mcc - Textediting MUI Custom Class
  Copyright (C) 1997-2000 Allan Odgaard
- Copyright (C) 2005-2014 TextEditor.mcc Open Source Team
+ Copyright (C) 2005-2021 TextEditor.mcc Open Source Team
 
  This library is free software; you can redistribute it and/or
  modify it under the terms of the GNU Lesser General Public
@@ -270,9 +270,13 @@ IPTR mInputTrigger(struct IClass *cl, Object *obj, UNUSED Msg msg)
       LONG limit = data->ypos;
 
       if(data->maxlines < (data->totallines-data->visual_y+1))
-        limit += (data->maxlines * data->fontheight);
+        limit += ((data->maxlines+1) * data->fontheight);
       else
         limit += (data->totallines-data->visual_y+1)*data->fontheight;
+
+      // if the user clicked the partially displayed line at the bottom (to prevent a non-stop scroll down)
+      if(MouseY < data->ypos+_mheight(data->object) && MouseY > data->ypos+(data->maxlines * data->fontheight))
+        MouseY -= data->fontheight;
 
       if(MouseY >= limit)
       {
@@ -387,7 +391,11 @@ IPTR mInputTrigger(struct IClass *cl, Object *obj, UNUSED Msg msg)
       data->NoNotify = TRUE;
 
       if(data->CPos_X != oldCPos_X)
+      {
         set(obj, MUIA_TextEditor_CursorX, data->CPos_X);
+        if(data->WrapMode == MUIV_TextEditor_WrapMode_NoWrap)
+          ScrollIntoView(data);
+      }
 
       if(data->actualline != oldactualline)
         set(obj, MUIA_TextEditor_CursorY, LineNr(data, data->actualline)-1);
@@ -487,3 +495,137 @@ ULONG InsertText(struct InstData *data, STRPTR text, BOOL moveCursor)
 }
 
 ///
+/// mCursorXYToIndex
+IPTR mCursorXYToIndex(struct InstData *data, struct MUIP_TextEditor_CursorXYToIndex *msg)
+{
+  LONG idx = 0;
+  LONG lineNumber = 0;
+  struct line_node *line;
+  BOOL rc = TRUE;
+
+  ENTER();
+
+  // count the length of all lines up to the requested one
+  line = GetFirstLine(&data->linelist);
+  while(line != NULL && lineNumber < msg->y)
+  {
+    idx += line->line.Length;
+    line = GetNextLine(line);
+    lineNumber++;
+  }
+
+  // add the X position
+  idx += msg->x;
+
+  // signal failure if the requested position is beyond the last character
+  if(line == NULL || msg->x > line->line.Length-1)
+    rc = FALSE;
+
+  *msg->index = idx;
+
+  RETURN(rc);
+  return rc;
+}
+
+///
+/// mIndexToCursorXY
+IPTR mIndexToCursorXY(struct InstData *data, struct MUIP_TextEditor_IndexToCursorXY *msg)
+{
+  LONG idx;
+  LONG lineNumber = 0;
+  struct line_node *line;
+  BOOL rc = TRUE;
+
+  ENTER();
+
+  idx = msg->index;
+
+  // substract the length of all lines until the remaining value is less than
+  // the line length. This is then considered to be the new cursor position
+  // within that line.
+  line = GetFirstLine(&data->linelist);
+  while(line != NULL && idx >= 0)
+  {
+    if(idx > line->line.Length-1)
+    {
+      idx -= line->line.Length;
+      line = GetNextLine(line);
+      lineNumber++;
+    }
+    else
+    {
+      break;
+	}
+  }
+
+  // signal failure in case the requested index is beyond the last character
+  if(line == NULL && idx != 0)
+    rc = FALSE;
+
+  *msg->x = idx;
+  *msg->y = lineNumber;
+
+  RETURN(rc);
+  return rc;
+}
+
+///
+///
+void kprintf(const char *,...);
+IPTR mTestPos(struct InstData *data, struct MUIP_TextEditor_TestPos *msg)
+{
+  BOOL rc = FALSE;
+  LONG mx = msg->mx;
+  LONG my = msg->my;
+
+  ENTER();
+
+  *msg->index = -1;
+  *msg->cursorx = -1;
+  *msg->cursory = -1;
+
+  if(isFlagSet(data->flags, FLG_SetupDone) && mx >= _left(data->object) && mx <= _right(data->object) && my >= data->ypos && my < _bottom(data->object))
+  {
+    LONG old_CPos_X = data->CPos_X;
+    LONG old_pixel_x = data->pixel_x;
+    struct line_node *old_actualline = data->actualline;
+    struct line_node *line;
+    LONG lineNumber;
+    LONG idx;
+
+    PosFromCursor(data, mx, my);
+
+    // count the length of all lines up to the requested one
+    line = GetFirstLine(&data->linelist);
+    lineNumber = 0;
+    idx = 0;
+    while(line != NULL && line != data->actualline)
+    {
+      idx += line->line.Length;
+      line = GetNextLine(line);
+      lineNumber++;
+    }
+
+    if(line != NULL)
+      idx += data->CPos_X;
+
+//kprintf("found line %08lx cposx %ld %ld\n", line, data->CPos_X, line->line.Length-1);
+
+    *msg->index = idx;
+    *msg->cursorx = data->CPos_X;
+    *msg->cursory = lineNumber;
+
+    // restore all modified values to their former contents
+    data->CPos_X = old_CPos_X;
+    data->pixel_x = old_pixel_x;
+    data->actualline = old_actualline;
+
+    rc = TRUE;
+  }
+
+  RETURN(rc);
+  return rc;
+}
+
+///
+

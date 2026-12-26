@@ -310,6 +310,112 @@ static void release_remap(struct MUI_BitmapData *data, Object *obj)
  * failures fall back to FindColor. Frees temporary line and raster
  * resources on completed paths.
  */
+/* Are its planes to be read and written directly? A program's own bitmap
+ * (InitBitMap) may not have the flag, but without a graphics card there
+ * is no other kind. */
+static BOOL bitmap_planar(struct BitMap *bm)
+{
+    return bm->Depth <= 8
+        && (!CyberGfxBase || (GetBitMapAttr(bm, BMA_FLAGS) & BMF_STANDARD));
+}
+
+/* Row y's first width pixels (rounded up to 8) as pen numbers in line (on
+ * a longword), four pixels, a byte each, to the longword. The 68000 has no
+ * long multiplication; the shifts and the table need none. */
+static __attribute__((noinline)) void planes_read(struct BitMap *bm, LONG y,
+    LONG width, UBYTE *line)
+{
+    static const ULONG spread[16] =
+    {
+        0x00000000, 0x00000001, 0x00000100, 0x00000101,
+        0x00010000, 0x00010001, 0x00010100, 0x00010101,
+        0x01000000, 0x01000001, 0x01000100, 0x01000101,
+        0x01010000, 0x01010001, 0x01010100, 0x01010101
+    };
+    LONG at = y * bm->BytesPerRow;
+    WORD n = (width + 7) >> 3, i, p;
+
+    memset(line, 0, n << 3);
+    /* the highest plane first, what is there doubled for each */
+    for (p = bm->Depth; p--; )
+    {
+        const UBYTE *src = bm->Planes[p];
+        ULONG *d = (ULONG *)line;
+        UBYTE all = src ? 0xff : 0;     /* graphics' NULL and -1 planes */
+
+        src = src && src != (const UBYTE *)-1 ? src + at : NULL;
+        for (i = n; i--; d += 2)
+        {
+            UBYTE b = src ? *src++ : all;
+            ULONG v = d[0];
+
+            d[0] = v + v + spread[b >> 4];
+            v = d[1];
+            d[1] = v + v + spread[b & 15];
+        }
+    }
+}
+
+/* The other way: line's pen numbers to row y; line is spent */
+static __attribute__((noinline)) void planes_write(struct BitMap *bm, LONG y,
+    LONG width, UBYTE *line)
+{
+    LONG at = y * bm->BytesPerRow;
+    WORD n = (width + 7) >> 3, i, p;
+
+    for (p = 0; p < bm->Depth; p++)
+    {
+        UBYTE *dest = bm->Planes[p] + at;
+        ULONG *l = (ULONG *)line;
+
+        for (i = n; i--; )
+        {
+            ULONG a = l[0], b = l[1], t;
+
+            t = a & 0x01010101;
+            t |= t >> 7;
+            t |= t >> 14;
+            *l++ = a >> 1;
+            a = t << 4;
+            t = b & 0x01010101;
+            t |= t >> 7;
+            t |= t >> 14;
+            *l++ = b >> 1;
+            *dest++ = (a & 0xf0) | (t & 15);
+        }
+    }
+}
+
+/* The pen for colour pixel of the source, obtained the first time it is
+ * seen: with 0x100 (to be released) or 0x200 (none free, the nearest) */
+static __attribute__((noinline)) WORD remap_pen(Object *obj,
+    struct MUI_BitmapData *data, LONG pixel)
+{
+    const ULONG *rgb = &data->sourcecolors[pixel * 3];
+    struct TagItem tags[3];
+    WORD remappixel;
+    LONG pen;
+
+    tags[0].ti_Tag = OBP_Precision;
+    tags[0].ti_Data = data->precision;
+    tags[1].ti_Tag = OBP_FailIfBad;
+    tags[1].ti_Data = FALSE;
+    tags[2].ti_Tag = 0;
+
+    pen = ObtainBestPenA(_screen(obj)->ViewPort.ColorMap, rgb[0], rgb[1],
+        rgb[2], tags);
+    if (pen < 0)
+    {
+        pen = FindColor(_screen(obj)->ViewPort.ColorMap, rgb[0], rgb[1],
+            rgb[2], -1);
+        remappixel = (pen < 0 ? 0 : pen) | 0x200;
+    }
+    else
+        remappixel = pen | 0x100;
+    data->remaptable[pixel] = remappixel;
+    return remappixel;
+}
+
 static void remap_bitmap(struct IClass *cl, Object *obj)
 {
     struct MUI_BitmapData *data = INST_DATA(cl, obj);
@@ -320,6 +426,7 @@ static void remap_bitmap(struct IClass *cl, Object *obj)
     LONG bmflags = 0;
     LONG bmdepth, bmwidth, bmheight, x, y;
     LONG width, height;
+    BOOL planar_in, planar_out;
 
     if (!data->mappingtable && !data->sourcecolors)
         return;
@@ -401,6 +508,11 @@ static void remap_bitmap(struct IClass *cl, Object *obj)
 
     }
 
+    /* Bitmaps in plain planes are read and written here: graphics'
+     * pixel line calls take 6 ms a row of 316 pixels on a 68020 */
+    planar_in = bitmap_planar(data->bm);
+    planar_out = !cgfxcoltab && bitmap_planar(data->remapped_bm);
+
     /* Read/WritePixelLine8's temporary rastport is "a copy of rp": one
      * row with a plane for each of rp's (graphics autodoc). With one
      * plane, OS 3.1 read a 5-plane logo as pen 0 and 1 only (AmIRC's
@@ -416,7 +528,9 @@ static void remap_bitmap(struct IClass *cl, Object *obj)
         /* Read a line from source bitmap */
 
         bmrp.BitMap = data->bm;
-        if (temprp.BitMap)
+        if (planar_in)
+            planes_read(data->bm, y, width, linebuffer);
+        else if (temprp.BitMap)
         {
             ReadPixelLine8(&bmrp, 0, y, width, linebuffer, &temprp);
         }
@@ -428,73 +542,55 @@ static void remap_bitmap(struct IClass *cl, Object *obj)
             }
         }
 
-        /* Build the mask, totaly slow but works */
+        /* The mask, 1 where a pixel is seen: 8 pixels at a time */
         if (data->mask)
         {
             UBYTE *mask = data->mask + y * bmwidth / 8;
-            UBYTE xmask = 0x80;
+            const UBYTE *l = linebuffer;
+            UBYTE trans = data->transparent;
 
-            for (x = 0; x < width; x++)
+            for (x = width >> 3; x--; l += 8)
             {
-                if (linebuffer[x] == data->transparent)
-                {
-                    *mask &= ~xmask;
-                }
+                UBYTE m = 0xff;
 
-                xmask >>= 1;
-                if (!xmask)
-                {
-                    xmask = 0x80;
-                    mask++;
-                }
+                if (l[0] == trans) m &= ~0x80;
+                if (l[1] == trans) m &= ~0x40;
+                if (l[2] == trans) m &= ~0x20;
+                if (l[3] == trans) m &= ~0x10;
+                if (l[4] == trans) m &= ~0x08;
+                if (l[5] == trans) m &= ~0x04;
+                if (l[6] == trans) m &= ~0x02;
+                if (l[7] == trans) m &= ~0x01;
+                *mask++ = m;
             }
+            for (x = 0; x < (width & 7); x++)
+                if (*l++ == trans)
+                    *mask &= ~(0x80 >> x);
         }
 
         /* Remap the line */
         if (data->mappingtable)
         {
-            for (x = 0; x < width; x++)
-            {
-                linebuffer[x] = data->mappingtable[linebuffer[x]];
-            }
+            const UBYTE *map = data->mappingtable;
+            UBYTE *l = linebuffer;
+
+            for (x = width; x--; l++)
+                *l = map[*l];
         }
         else if (!cgfxcoltab)
         {
-            for (x = 0; x < width; x++)
+            const WORD *map = data->remaptable;
+            UBYTE *l = linebuffer;
+            WORD n;
+
+            for (n = width; n--; l++)
             {
-                UBYTE pixel = linebuffer[x];
-                WORD remappixel = data->remaptable[pixel];
+                WORD pen = map[*l];
 
-                if (!remappixel)
-                {
-                    LONG pen;
-                    struct TagItem tags[3];
-                    tags[0].ti_Tag = OBP_Precision;
-                    tags[0].ti_Data = data->precision;
-                    tags[1].ti_Tag = OBP_FailIfBad;
-                    tags[1].ti_Data = FALSE;
-                    tags[2].ti_Tag = 0;
-
-                    pen = ObtainBestPenA(_screen(obj)->ViewPort.ColorMap,
-                        data->sourcecolors[pixel * 3],
-                        data->sourcecolors[pixel * 3 + 1],
-                        data->sourcecolors[pixel * 3 + 2], tags);
-                    if (pen < 0)
-                    {
-                        pen = FindColor(_screen(obj)->ViewPort.ColorMap,
-                            data->sourcecolors[pixel * 3],
-                            data->sourcecolors[pixel * 3 + 1],
-                            data->sourcecolors[pixel * 3 + 2], -1);
-                        remappixel = (pen < 0 ? 0 : pen) | 0x200;
-                    }
-                    else
-                        remappixel = pen | 0x100;
-                    data->remaptable[pixel] = remappixel;
-                }
-
-                linebuffer[x] = (remappixel & 0xFF);
+                if (!pen)
+                    pen = remap_pen(obj, data, *l);
+                *l = pen;
             }
-
         }
 
         /* Write line into destination bitmap */
@@ -512,7 +608,9 @@ static void remap_bitmap(struct IClass *cl, Object *obj)
         else
         {
             bmrp.BitMap = data->remapped_bm;
-            if (temprp.BitMap)
+            if (planar_out)
+                planes_write(data->remapped_bm, y, width, linebuffer);
+            else if (temprp.BitMap)
             {
                 WritePixelLine8(&bmrp, 0, y, width, linebuffer,
                     &temprp);
@@ -658,10 +756,9 @@ IPTR Bitmap__OM_SET(struct IClass *cl, Object *obj, struct opSet *msg)
             break;
 
         case MUIA_Bitmap_Bitmap:
-            if (!data->remapped_bm)
-            {
-                data->bm = (struct BitMap *)tag->ti_Data;
-            }
+            /* a remapped copy is shown until the next Setup, which must
+             * not read the old bitmap: the program may have freed it */
+            data->bm = (struct BitMap *)tag->ti_Data;
             break;
 
         case MUIA_Bitmap_Height:

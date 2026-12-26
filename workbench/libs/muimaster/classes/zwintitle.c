@@ -223,11 +223,7 @@ static Object *zmod_window_scrollwrap(Object *obj, ULONG op)
             MUIA_Scrollgroup_UseWinBorder, op == ZUNE_SW_WRAPBORDER,
             MUIA_Scrollgroup_Contents, (IPTR)virt, TAG_DONE) : NULL;
         if (!sg)
-        {
-            if (virt)
-                MUI_DisposeObject(virt);
-            return NULL;
-        }
+            return NULL;    /* its virt went with it (MUI's rule) */
         DoMethod(root, MUIM_DisconnectParent);
         DoMethod(virt, OM_ADDMEMBER, (IPTR)root);
         DoMethod(sg, MUIM_ConnectParent, (IPTR)obj);

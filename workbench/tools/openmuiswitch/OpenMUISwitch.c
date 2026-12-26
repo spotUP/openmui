@@ -21,7 +21,9 @@
  *          put back: after a reboot programs get the real MUI.
  * OPENMUI (or ZUNE): the other way round.
  * UNINSTALL: OpenMUI's files are deleted, the user's own put back, the
- *          drawers the installer made removed when empty; with SETTINGS
+ *          drawers the installer made removed when empty (first the
+ *          optional parts' own record in <home>/Extras, when there is one:
+ *          UP-MCC and the themes, which MUI leaves in place); with SETTINGS
  *          also ENV:OpenMUI and ENVARC:OpenMUI (and an earlier edition's
  *          ENV:Zune and ENVARC:Zune).
  * MIGRATE [FILE]: for the installer, updating an earlier edition. The
@@ -94,7 +96,7 @@ static int Strnicmp(const char *a, const char *b, int n)
 
 #define Stricmp(a, b) Strnicmp((const char *)(a), (const char *)(b), 0x7fff)
 
-static const char version[] __attribute__((used)) ="$VER: OpenMUISwitch 1.4 (27.11.2026) OpenMUI " ZUNE68_EDITION_NUMBER;
+static const char version[] __attribute__((used)) ="$VER: OpenMUISwitch 1.5 (23.12.2026) OpenMUI " ZUNE68_EDITION_NUMBER;
 
 struct IntuitionBase *IntuitionBase;
 struct Library *IconBase;
@@ -130,7 +132,7 @@ static void close_catalog(void)
 }
 extern struct WBStartup *_WBenchMsg;
 
-#define MAXENT 600
+#define MAXENT 1200
 #define PATHLEN 256
 
 enum { E_NEW, E_REPLACED, E_DIR };
@@ -145,6 +147,7 @@ struct Ent
 
 static struct Ent ents[MAXENT];
 static int nents;
+static BOOL lost;       /* an entry of the record did not fit */
 static char *libsdir;
 static char *manifest;
 static char home[PATHLEN];
@@ -317,6 +320,12 @@ static BOOL move(const char *from, const char *to)
  * editions, Zune68k lean) or "AROS native AmigaOS port" (the version
  * string of the classes built from AROS sources)? 1 yes, 0 no,
  * -1 unreadable */
+static int word_char(UBYTE c)
+{
+    return (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z')
+        || (c >= '0' && c <= '9') || c == '_';
+}
+
 static int file_is_zune(const char *path)
 {
     static const char key[] = "Zune68";
@@ -337,7 +346,10 @@ static int file_is_zune(const char *path)
         n += keep;
         for (i = 0; i + 6 <= n; i++)
             if ((buf[i] == 'Z' && !memcmp(buf + i, key, 6))
-                || (buf[i] == 'O' && i + 7 <= n && !memcmp(buf + i, "OpenMUI", 7))
+                /* a word of its own: MUI 5's library has the symbols
+                 * _OpenMUILibrary and _OpenMUICatalog */
+                || (buf[i] == 'O' && i + 8 <= n && !memcmp(buf + i, "OpenMUI", 7)
+                    && !word_char(buf[i + 7]) && (i == 0 || !word_char(buf[i - 1])))
                 || (buf[i] == 'A' && i + 24 <= n
                     && !memcmp(buf + i, "AROS native AmigaOS port", 24)))
             {
@@ -441,6 +453,8 @@ static void add_ent(UBYTE kind, const char *s, int len)
         ents[nents].backup = NULL;
         ents[nents++].size = -1;
     }
+    else
+        lost = TRUE;
 }
 
 struct Op { char *from, *to; };
@@ -459,6 +473,7 @@ static void free_all(void)
         FreeVec(ents[i].backup);
     }
     nents = 0;
+    lost = FALSE;
     for (i = 0; i < nops; i++)
     {
         FreeVec(ops[i].from);
@@ -524,7 +539,9 @@ static BOOL read_manifest(void)
         else if (len > 4 && !strncmp(line, "DIR ", 4))
             add_ent(E_DIR, line + 4, len - 4);
     }
-    return libsdir != NULL;
+    /* a record that is not read whole is not acted on: the next line's
+     * SIZE or BACKUP would go to another file's entry */
+    return libsdir != NULL && !lost;
 }
 
 /* Is the entry's file in the LIBS directory (so that it is switched)? */
@@ -872,11 +889,56 @@ static BOOL changed_since(struct Ent *e, const char *path)
     return changed;
 }
 
-static int do_uninstall(BOOL settings, BOOL askfirst)
+static int do_uninstall(BOOL settings, BOOL askfirst, BOOL nested);
+
+/* Is path the home drawer or in it? The record says SYS:OpenMUI, home
+ * may be Workbench:OpenMUI (the drawer we were started from): compared by
+ * the full names of their locks. The home drawer itself is removed at the
+ * end (or by the script afterwards), so it is not reported as kept. */
+static BOOL in_home(const char *path)
+{
+    char full[PATHLEN];
+    BPTR lock = Lock((STRPTR)path, ACCESS_READ);
+    const char *p = path;
+
+    if (lock)
+    {
+        if (NameFromLock(lock, (STRPTR)full, PATHLEN))
+            p = full;
+        UnLock(lock);
+    }
+    return !Strnicmp(p, home, strlen(home));
+}
+
+/* OpenMUI's optional parts (UP-MCC and the Up Rough themes, chosen in the
+ * installer) keep a record of their own in <home>/Extras, so that "Use
+ * real MUI" leaves them (UP-MCC works with a real MUI too); Uninstall
+ * removes them with OpenMUI. Their record is read in place of ours, then
+ * ours again. */
+static int uninstall_extras(void)
+{
+    char saved[PATHLEN], p[PATHLEN];
+    int rc = 0;
+
+    join(p, home, "Extras/Data/Manifest");
+    if (!exists(p, NULL))
+        return 0;
+    strcpy(saved, home);
+    free_all();
+    join(home, saved, "Extras");
+    if (read_manifest())
+        rc = do_uninstall(FALSE, FALSE, TRUE);
+    free_all();
+    strcpy(home, saved);
+    read_manifest();
+    return rc;
+}
+
+static int do_uninstall(BOOL settings, BOOL askfirst, BOOL nested)
 {
     char p[PATHLEN], b[PATHLEN];
     int i, kept = 0, restored = 0, removed = 0;
-    BOOL wasparked = parked();
+    BOOL wasparked = parked(), oldkept = FALSE;
 
     if (askfirst)
     {
@@ -887,6 +949,8 @@ static int do_uninstall(BOOL settings, BOOL askfirst)
         if (r == 2)
             settings = TRUE;
     }
+    if (!nested)
+        uninstall_extras();
     for (i = nents - 1; i >= 0; i--)
     {
         struct Ent *e = &ents[i];
@@ -897,14 +961,43 @@ static int do_uninstall(BOOL settings, BOOL askfirst)
         {
             /* Zune's file is parked, the user's is already in place */
             parked_name(p, i);
-            if (DeleteFile((STRPTR)p))
+            if (changed_since(e, p))
+            {
+                /* a file the user had put over OpenMUI's */
+                if (!exists(e->path, NULL) && move(p, e->path))
+                    say1(MSG_CHANGED_KEPT, e->path);
+                else
+                {
+                    say1(MSG_CHANGED_KEPT, p);
+                    oldkept = TRUE;
+                }
+            }
+            else if (DeleteFile((STRPTR)p))
                 removed++;
             continue;
         }
+        if (e->kind == E_REPLACED && e->backup)
+        {
+            /* a run that stopped half way has put the user's file back
+             * already: it is not OpenMUI's to delete */
+            backup_name(b, e);
+            if (!exists(b, NULL) && file_is_zune(e->path) != 1)
+                continue;
+        }
         if (changed_since(e, e->path))
         {
+            /* the user's now, and no failure: the record goes. The file it
+             * once replaced is kept too, under a name that the next
+             * installation's backups do not use. */
             say1(MSG_CHANGED_KEPT, e->path);
-            kept++;
+            if (e->kind == E_REPLACED && e->backup)
+            {
+                join(p, home, "Data/Backup/Kept-");
+                strncat(p, e->backup, PATHLEN - 1 - strlen(p));
+                DeleteFile((STRPTR)p);
+                move(b, p);
+                oldkept = TRUE;
+            }
             continue;
         }
         if (DeleteFile((STRPTR)e->path))
@@ -939,14 +1032,19 @@ static int do_uninstall(BOOL settings, BOOL askfirst)
     for (i = nents - 1; i >= 0; i--)
         if (ents[i].kind == E_DIR && !DeleteFile((STRPTR)ents[i].path)
             && IoErr() == ERROR_DIRECTORY_NOT_EMPTY
-            && Strnicmp(ents[i].path, home, strlen(home)))
+            && !in_home(ents[i].path))
             say1(MSG_KEPT_DRAWER, ents[i].path);
+    if (nested)
+    {
+        /* its drawers went with its DIR lines; the messages are OpenMUI's */
+        if (kept)
+            say(MSG_RECORD_KEPT);
+        return kept ? 10 : 0;
+    }
     if (settings)
     {
         delete_tree("ENVARC:OpenMUI");
         delete_tree("ENV:OpenMUI");
-        delete_tree("ENVARC:Zune");     /* an earlier edition's */
-        delete_tree("ENV:Zune");
     }
     if (exists(home, NULL))
     {
@@ -956,7 +1054,9 @@ static int do_uninstall(BOOL settings, BOOL askfirst)
          * the drawers again at once. */
         if (!kept && !DeleteFile((STRPTR)home))
         {
-            if (!quiet)
+            if (oldkept)
+                ;   /* Data/Backup holds a file of the user's */
+            else if (!quiet)
                 home_later = TRUE;
             else
                 say1(MSG_DRAWER_DELETABLE, home);
@@ -1282,8 +1382,13 @@ int main(void)
     if (!Stricmp((STRPTR)action, (STRPTR)"MIGRATE"))
     {
         migrate_images();
-        migrate_settings("ENVARC:Zune", "ENVARC:OpenMUI");
-        migrate_settings("ENV:Zune", "ENV:OpenMUI");
+        /* SETTINGS: an earlier edition of OpenMUI made them. Without it
+         * they are Zune68's: copied by OpenMUI's preferences, left there. */
+        if (args[3])
+        {
+            migrate_settings("ENVARC:Zune", "ENVARC:OpenMUI");
+            migrate_settings("ENV:Zune", "ENV:OpenMUI");
+        }
         if (args[1])
             rc = retire_drawer((char *)args[1]);
         goto end;
@@ -1310,7 +1415,7 @@ int main(void)
              || !Stricmp((STRPTR)action, (STRPTR)"OPENMUI"))
         rc = do_unpark();
     else if (!Stricmp((STRPTR)action, (STRPTR)"UNINSTALL"))
-        rc = do_uninstall(args[3] != 0, fromwb);
+        rc = do_uninstall(args[3] != 0, fromwb, FALSE);
     else
     {
         say1(MSG_UNKNOWN_ACTION, action);

@@ -697,6 +697,7 @@ IPTR Scrollgroup__OM_NEW(struct IClass *cl, Object *obj,
 {
     struct Scrollgroup_DATA *data;
     //struct TagItem *tags,*tag;
+    struct TagItem *ctag;
     Object *contents;
     Object *vert = NULL, *horiz = NULL, *button = NULL, *group;
     BOOL usewinborder;
@@ -735,6 +736,10 @@ IPTR Scrollgroup__OM_NEW(struct IClass *cl, Object *obj,
         vbordertag = MUIA_Prop_UseWinBorder;
     }
 
+    /* the contents are the inner group's child: hidden from the
+     * superclasses, which would dispose them again when they fail */
+    if ((ctag = FindTagItem(MUIA_Scrollgroup_Contents, msg->ops_AttrList)))
+        ctag->ti_Tag = TAG_IGNORE;
     obj = (Object *) DoSuperNewTags
         (cl, obj, NULL,
         MUIA_Group_Horiz, FALSE,
@@ -755,6 +760,8 @@ IPTR Scrollgroup__OM_NEW(struct IClass *cl, Object *obj,
                 End : NULL),
             End),
         TAG_MORE, msg->ops_AttrList);
+    if (ctag)
+        ctag->ti_Tag = MUIA_Scrollgroup_Contents;
 
     if (!obj)
     {

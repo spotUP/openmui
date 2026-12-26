@@ -439,6 +439,8 @@ IPTR Dtpic__MUIM_Cleanup(struct IClass *cl, Object *obj,
     if (data->eh_active)
     {
         DoMethod(_win(obj), MUIM_Window_RemEventHandler, &data->ehn);
+        data->eh_active = FALSE;
+        data->ehn.ehn_Events = 0;   /* added again by the next Show */
     }
 
     killdto(data);
@@ -526,8 +528,8 @@ static void dtpic_apply_state(ULONG *pixels, ULONG count, LONG offset)
 static BOOL Dtpic_alpha_draw(Object *obj, struct Dtpic_DATA *data,
     ULONG flags)
 {
-    ULONG w = _mwidth(obj);
-    ULONG h = _mheight(obj);
+    ULONG w = MIN(_mwidth(obj), data->bmhd->bmh_Width);
+    ULONG h = MIN(_mheight(obj), data->bmhd->bmh_Height);
     ULONG *img;
     ULONG i;
 
@@ -626,6 +628,10 @@ IPTR Dtpic__MUIM_Draw(struct IClass *cl, Object *obj,
     if ((msg->flags & (MADF_DRAWOBJECT | MADF_DRAWUPDATE)) && data->bm)
     {
         /* Note: codes taken from picture.datatype GM_RENDER routine */
+        /* no more than the picture has: a smaller one may have been set
+         * since the layout */
+        LONG w = MIN(_mwidth(obj), data->bmhd->bmh_Width);
+        LONG h = MIN(_mheight(obj), data->bmhd->bmh_Height);
         ULONG depth = (ULONG) GetBitMapAttr(_rp(obj)->BitMap, BMA_DEPTH);
 
         if ((depth >= 15) && (data->bmhd->bmh_Masking == mskHasAlpha))
@@ -642,30 +648,30 @@ IPTR Dtpic__MUIM_Draw(struct IClass *cl, Object *obj,
                     !(msg->flags & MADF_DRAWOBJECT))
                 {
                     DoMethod(obj, MUIM_DrawBackground, _mleft(obj),
-                        _mtop(obj), _mwidth(obj), _mheight(obj),
+                        _mtop(obj), w, h,
                         _mleft(obj), _mtop(obj), 0);
                 }
 
                 ULONG *img =
-                    AllocVec(_mwidth(obj) * _mheight(obj) * 4, MEMF_ANY);
+                    AllocVec(w * h * 4, MEMF_ANY);
                 if (img)
                 {
                     struct pdtBlitPixelArray pa;
                     pa.MethodID = PDTM_READPIXELARRAY;
                     pa.pbpa_PixelData = (UBYTE *) img;
                     pa.pbpa_PixelFormat = PBPAFMT_ARGB;
-                    pa.pbpa_PixelArrayMod = _mwidth(obj) * 4;
+                    pa.pbpa_PixelArrayMod = w * 4;
                     pa.pbpa_Left = 0;
                     pa.pbpa_Top = 0;
-                    pa.pbpa_Width = _mwidth(obj);
-                    pa.pbpa_Height = _mheight(obj);
+                    pa.pbpa_Width = w;
+                    pa.pbpa_Height = h;
                     if (DoMethodA(data->dto, (Msg) & pa))
                     {
-                        dtpic_apply_state(img, _mwidth(obj) * _mheight(obj),
+                        dtpic_apply_state(img, w * h,
                             data->state_offset);
-                        WritePixelArrayAlpha(img, 0, 0, _mwidth(obj) * 4,
+                        WritePixelArrayAlpha(img, 0, 0, w * 4,
                             _rp(obj), _mleft(obj), _mtop(obj),
-                            _mwidth(obj), _mheight(obj), 0xffffffff);
+                            w, h, 0xffffffff);
                     }
                     FreeVec((APTR) img);
                 }
@@ -682,8 +688,8 @@ IPTR Dtpic__MUIM_Draw(struct IClass *cl, Object *obj,
 
                 if (mask)
                     ZuneBltMaskBitMapRastPort(data->bm, 0, 0, _rp(obj),
-                        _mleft(obj), _mtop(obj), _mwidth(obj),
-                        _mheight(obj), 0xE0, (PLANEPTR) mask);
+                        _mleft(obj), _mtop(obj), w,
+                        h, 0xE0, (PLANEPTR) mask);
             }
             else
             {
@@ -708,7 +714,7 @@ IPTR Dtpic__MUIM_Draw(struct IClass *cl, Object *obj,
                 }
                 
                 BltBitMapRastPort(bm, 0, 0, _rp(obj), _mleft(obj),
-                    _mtop(obj), _mwidth(obj), _mheight(obj), 0xC0);
+                    _mtop(obj), w, h, 0xC0);
             }
         }
     }
@@ -735,8 +741,11 @@ IPTR Dtpic__OM_SET(struct IClass *cl, Object *obj, struct opSet *msg)
         switch (tag->ti_Tag)
         {
         case MUIA_Dtpic_Name:
-            /* If no filename or different filenames */
-            if (!data->name || strcmp(data->name, (char *)tag->ti_Data))
+            /* The name is the program's, not copied: the same buffer may
+             * hold another name now. NULL: no picture. */
+            if (!data->name || !tag->ti_Data
+                || data->name == (STRPTR)tag->ti_Data
+                || strcmp(data->name, (char *)tag->ti_Data))
             {
                 data->name = (STRPTR)tag->ti_Data;
 
@@ -756,7 +765,7 @@ IPTR Dtpic__OM_SET(struct IClass *cl, Object *obj, struct opSet *msg)
     }
 
     update_alpha(data);
-    if (_flags(obj) & MADF_SETUP)
+    if (_flags(obj) & MADF_CANDRAW)    /* else Show does it */
         change_event_handler(obj, data);
 
     if (needs_redraw)

@@ -13,6 +13,7 @@ src = open(os.path.join(here, 'pcsample.py')).read().replace('\nmain()', '\npass
 pcs = types.ModuleType('pcs')
 exec(compile(src, 'pcsample.py', 'exec'), pcs.__dict__)
 NM = 'm68k-amigaos-nm'
+SRC = os.path.join(here, '../../../workbench/libs/muimaster')
 orig = pcs.syms
 
 def full(path):
@@ -22,10 +23,14 @@ def full(path):
     s = []
     for line in open(mp):
         m = re.match(r'\s*\.text\s+0x([0-9a-f]+)\s+0x([0-9a-f]+)\s+(\S+\.o)$', line)
-        if not m or not os.path.exists(m.group(3)):
+        if not m:
+            continue
+        # the map's paths are relative to the library's source folder
+        obj = next((o for o in (m.group(3), os.path.join(SRC, m.group(3))) if os.path.exists(o)), None)
+        if not obj:
             continue
         base = int(m.group(1), 16)
-        out = subprocess.run([NM, '-n', m.group(3)], capture_output=True, text=True).stdout
+        out = subprocess.run([NM, '-n', obj], capture_output=True, text=True).stdout
         for l in out.splitlines():
             p = l.split()
             if len(p) == 3 and p[1] in 'tT':

@@ -280,6 +280,9 @@ IPTR Popimage__MUIM_Popimage_CloseWindow(struct IClass *cl, Object *obj,
         set(obj, MUIA_Imagedisplay_Spec, (IPTR) spec);
     }
 
+    /* its previews are pushed methods: none for a disposed object */
+    DoMethod(_app(obj), MUIM_Application_UnpushMethod,
+        (IPTR) data->imageadjust, 0, 0);
     DoMethod(_app(obj), OM_REMMEMBER, (IPTR) data->wnd);
     MUI_DisposeObject(data->wnd);
     data->wnd = NULL;
