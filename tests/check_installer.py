@@ -23,7 +23,7 @@ BUILTINS = {
     'set', 'if', 'while', 'foreach', 'procedure', 'cat', 'tackon', 'exists',
     'getversion', 'getsize', 'getassign', 'getenv', 'expandpath', 'pathonly', 'fileonly',
     'substr', 'strlen', 'abort', 'exit', 'message', 'welcome', 'working',
-    'complete', 'askbool', 'copyfiles', 'makedir', 'textfile', 'run',
+    'complete', 'askbool', 'database', 'copyfiles', 'makedir', 'textfile', 'run',
     'onerror', 'and', 'or', 'not', 'bitand', '=', '<>', '<', '>', '<=', '>=',
     '+', '-', '*', '/',
     # parameters
@@ -156,15 +156,27 @@ def main():
     efiles = extras_files(build)
     extras = extras_install_script(efiles)
     eproblems = check(extras)
-    eknown = set(efiles) | {'Tools/OpenMUISwitch', 'Libs/MUI', 'Libs/up-mcc.library'}
+    # 68000 and 68020: the drawers of UP-MCC's two builds; Libs/... is read
+    # inside the one #package is set to
+    eknown = set(efiles) | {'Tools/OpenMUISwitch', '68000', '68020', 'Libs/MUI', 'Libs/up-mcc.library'}
     for name in set(re.findall(r'\(tackon #package "([^"]+)"\)', extras)):
         if name not in eknown:
             eproblems.append(f'the script names {name}, which the package does not have')
     # what is installed by name (Libs/MUI's classes by the foreach)
     for name in efiles:
-        if name.startswith(('Themes/', 'Fonts/')) or name == 'Libs/up-mcc.library':
+        if name.startswith(('Themes/', 'Fonts/')) or name.endswith('/up-mcc.library'):
             if f'"{name.rsplit("/", 1)[1]}")' not in extras:
                 eproblems.append(f'{name} is in the package but never installed')
+    # UP-MCC's 68020 build crashes a 68000 (vendor/upmcc/020, bfextu and
+    # friends): the build is picked by the processor, 68000 unless a 68020
+    # or better is named, and #package is put back for the other files
+    if ('(database "cpu")' not in extras
+            or '(set #package (if #up020 (tackon #package "68020") (tackon #package "68000")))' not in extras
+            or '(set #package #wholepackage)' not in extras):
+        eproblems.append('UP-MCC is installed without picking its build by the CPU')
+    for cpu in ('68000', '68020'):
+        if not any(n.startswith(cpu + '/Libs/MUI/') for n in efiles) or cpu + '/Libs/up-mcc.library' not in efiles:
+            eproblems.append(f"UP-MCC's {cpu} build is not in the package")
     if '(set #home (tackon #omhome "Extras"))' not in extras:
         eproblems.append('the record is not SYS:OpenMUI/Extras\' own')
     if '" UNINSTALL QUIET HOME="' not in extras:

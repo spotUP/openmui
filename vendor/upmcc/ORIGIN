@@ -1,19 +1,21 @@
 UP-MCC by Spot (spotUP), https://github.com/spotUP/up-mcc
 
-Libs: UP-MCC 5.1.6, released 2026-12-21
-https://github.com/spotUP/up-mcc/releases/tag/v5.1.6
-Release asset: UP-MCC-5.1.6.lha
-SHA256 aa005977527a0b43aa6122f1fa49420505719f1fb6fc7a2736860d0da59d4ca6
-Eleven of its classes, UP-MCC.mcp and up-mcc.library, unchanged from the
-archive (not rebuilt, not stripped). The release holds 102 classes; these
-eleven open only each other and up-mcc.library, so replace them as a set.
+000/Libs and 020/Libs: UP-MCC 5.2.0, released 2026-12-26
+https://github.com/spotUP/up-mcc/releases/tag/v5.2.0
+Release asset: UP-MCC-5.2.0.lha
+SHA256 7c7977e3da5097027e34e4ff3a7ce02d02badfb733ff0da2ce4f762f3f81c40a
+Eleven of its classes, UP-MCC.mcp and up-mcc.library from each of its two
+drawers, 000 (the build for the 68000) and 020 (the build for the 68020),
+unchanged from the archive (not rebuilt, not stripped). The release holds
+102 classes in each drawer; these eleven open only each other and
+up-mcc.library, so replace them as a set, and both drawers together.
 
 Docs, Include, Themes, Fonts and README: UP-MCC 1.0, released 2026-11-12
 https://github.com/spotUP/selecta (plugins/shared/mcc)
 Release asset: UP-MCC.lha
 SHA256 db07096b288d7371cb771030ac7c8cf1e5658d133d53261991f5ad8df4ff154d
 Unchanged from that archive; Docs/updemo.c is its Demo/updemo.c. They
-describe 1.0: for what later versions added, see the 5.1.6 release.
+describe 1.0: for what later versions added, see the 5.2.0 release.
 
 Licences: Docs/LICENSE (MIT, the package code), Docs/LICENSE.Lucide (ISC,
 the Lucide icons baked into up-mcc.library), Docs/LICENSE.Inter (SIL Open

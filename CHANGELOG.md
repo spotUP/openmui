@@ -8,11 +8,21 @@ OpenMUI is not MUI and is not affiliated with MUI's authors.
 
 ## 1.1b7 (not released yet)
 
+### Fixed
+
+- Extras: UP-MCC was 68020 code, but the installer put it on any Amiga
+  and the readme said 68000, so a program opening a UP- class crashed a
+  68000 or 68010. Extras now holds UP-MCC 5.2.0 in two builds, one for
+  the 68000 and one for the 68020, and the installer picks the one for
+  the processor (reported by creep).
+
 ### Changed
 
 - Extras: the eleven UP-MCC classes, UP-MCC.mcp and up-mcc.library are
-  from the UP-MCC 5.1.6 release. UP-Field hides the password in secret
-  mode; 1.0 showed it. UP-Text without MUIA_Text_SetMax is no longer 0
+  from the UP-MCC 5.2.0 release. A window or panel has a 1-pixel edge on
+  screens of 16 to 256 colours, and a window with a list no longer
+  closes and reopens in a loop on a 256-line screen. UP-Field hides the
+  password in secret mode; 1.0 showed it. UP-Text without MUIA_Text_SetMax is no longer 0
   pixels wide when its text is set before the window opens (spotUP).
   UP-MCC.mcp is version 11 now, so its "UP-MCC" page shows in OpenMUI's
   settings (and real MUI's); the 1.0 page hung, this one opens. Its

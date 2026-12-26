@@ -7,7 +7,8 @@
 ; installers treat files the same way.
 ;
 ; What it does:
-; - Spot's UP-MCC: its classes into LIBS:MUI of the first LIBS: directory
+; - Spot's UP-MCC, the build for this Amiga's processor (68000 or 68020;
+;   the package holds both): its classes into LIBS:MUI of the first LIBS: directory
 ;   unless the user has the same or a newer one in a LIBS:MUI drawer (as
 ;   OpenMUI's installer does for its bundled classes; MUI's own drawer is
 ;   not looked at), its up-mcc.library into LIBS: unless the user has the
@@ -64,7 +65,7 @@
 
 ; ---- check the package ----
 (if (or
-        (<> (exists (tackon #package "Libs/up-mcc.library")) 1)
+        (<> (exists (tackon #package "68000/Libs/up-mcc.library")) 1)
         (<> (exists #tool) 1)
     )
     (abort "The package is incomplete. Extract the complete archive again.")
@@ -132,6 +133,17 @@
 (P_SaveRecord)
 (complete 20)
 
+; ---- UP-MCC comes in two builds: 68020 holds bit field and long multiply
+; instructions, which crash a 68000 or 68010; 68000 runs on every
+; processor, so it is also what a processor not named here gets. P_Class
+; reads the classes from #package, so #package is the build's drawer
+; while UP-MCC's classes and library are installed ----
+(set #cpu (database "cpu"))
+(set #up020 (or (or (= #cpu "68020") (= #cpu "68030"))
+                (or (= #cpu "68040") (= #cpu "68060"))))
+(set #wholepackage #package)
+(set #package (if #up020 (tackon #package "68020") (tackon #package "68000")))
+
 ; ---- UP-MCC's classes, with the same care as OpenMUI's bundled ones ----
 (working "Installing UP-MCC...")
 (P_MakeDir #libsmui)
@@ -145,6 +157,7 @@
 ; them. No "theme" (the one in use) is chosen: UP-MCC starts with its
 ; default look ----
 (P_Library (tackon #package "Libs/up-mcc.library") "up-mcc.library")
+(set #package #wholepackage)
 (P_Keep (tackon #package "Fonts/Inter-Regular.ttf") (expandpath "FONTS:")
     "Inter-Regular.ttf")
 (P_MakeDir "ENVARC:UP-MCC")
